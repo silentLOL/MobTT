@@ -87,4 +87,4 @@ No CI exists in the repo yet; this is the shape it needs.
 
 ## Upload
 
-First release: create the app in Play Console, finish the checklist, upload the AAB to **Internal testing**, install from the opt-in link, then promote to Production. The new-account testing requirement for personal developer accounts is in the checklist. Later releases: build with a higher `versionCode`, upload to the track, add release notes (copy from `store/google-play/<locale>/release-notes.txt`).
+First release: create the app in Play Console, finish the checklist, upload the AAB to **Internal testing**, install from the opt-in link, then promote to Production. The new-account testing requirement for personal developer accounts is in the checklist. Later releases: build with a higher `versionCode`, upload to the track, add release notes: `scripts/play-release-notes.sh | pbcopy` assembles `store/google-play/<locale>/release-notes.txt` into Play's `<de-DE>...</de-DE>` multi-language format, ready to paste.
