@@ -28,3 +28,6 @@ GoogleService-Info-*.plist
 *.jks
 *.keystore
 *.p12
+
+# Privacy page with personal details filled in (see store/google-play/README.md)
+store/google-play/web/out/
