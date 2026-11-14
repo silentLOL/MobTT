@@ -20,4 +20,6 @@ sealed interface SettingsAction {
     data object LicensesClicked : SettingsAction
 
     data object SupportClicked : SettingsAction
+
+    data object PrivacyPolicyClicked : SettingsAction
 }

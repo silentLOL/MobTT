@@ -210,6 +210,8 @@
     <string name="settings_about_title">Про застосунок</string>
     <string name="settings_support_title">Пригости мене кавою</string>
     <string name="settings_support_open_cd">Відкрити сторінку чайових у браузері</string>
+    <string name="settings_privacy_title">Політика конфіденційності</string>
+    <string name="settings_privacy_open_cd">Відкрити політику конфіденційності в браузері</string>
     <string name="settings_licenses_title">Ліцензії з відкритим кодом</string>
     <string name="licenses_title">Ліцензії з відкритим кодом</string>
     <string name="licenses_libraries_title">Бібліотеки</string>

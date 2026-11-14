@@ -27,6 +27,8 @@ final class SettingsViewModel {
     @ObservationIgnored private let supportUrl: URL?
     @ObservationIgnored private var eventContinuation: AsyncStream<SettingsEvent>.Continuation?
 
+    static let privacyPolicyUrl = URL(string: "https://www.stefanirndorfer.at/mobtt/privacy.html")!
+
     /// A stream per subscriber, the latest one receiving events: SwiftUI cancels a view's `.task` when another screen
     /// covers it, which ends a stream for good, so the view must be able to subscribe again on return.
     var events: AsyncStream<SettingsEvent> {
@@ -136,6 +138,9 @@ final class SettingsViewModel {
             guard let supportUrl else { return }
             analytics.supportLinkOpened()
             eventContinuation?.yield(.openSupportLink(supportUrl))
+        case .privacyPolicyClicked:
+            analytics.privacyPolicyOpened()
+            eventContinuation?.yield(.openPrivacyPolicy(Self.privacyPolicyUrl))
         case .licensesClicked:
             eventContinuation?.yield(.openLicenses)
         case .usageConsentToggled(let allowed):

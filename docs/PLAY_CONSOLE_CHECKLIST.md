@@ -71,7 +71,7 @@ Basis: `docs/ANALYTICS.md`, ADR-0009, `AndroidManifest.xml`. MobTT has no accoun
 
 ## 4. Privacy policy
 
-Required: the app collects device IDs and crash data through Firebase. Needs a public, non-PDF, always-reachable HTTPS page, linked in Play Console and, ideally, in the app (Settings > About has no row for it yet; the policy URL is not wired into the app). Drafts: `store/google-play/privacy-policy.en.md` and `.de.md`; fill the placeholders (responsible person, address, email), have them read once, publish them, and keep them in sync with `docs/ANALYTICS.md`. Austrian law also expects an **Impressum** on a website you operate.
+Required: the app collects device IDs and crash data through Firebase. Needs a public, non-PDF, always-reachable HTTPS page, linked in Play Console and, ideally, in the app (Settings > About has a Privacy policy row that opens `https://www.stefanirndorfer.at/mobtt/privacy.html`). Drafts: `store/google-play/privacy-policy.en.md` and `.de.md`; fill the placeholders (responsible person, address, email), have them read once, publish them, and keep them in sync with `docs/ANALYTICS.md`. Austrian law also expects an **Impressum** on a website you operate.
 
 ## 5. Pre-launch checks
 

@@ -218,6 +218,8 @@
     <string name="settings_about_title">Über die App</string>
     <string name="settings_support_title">Spendier mir einen Kaffee</string>
     <string name="settings_support_open_cd">Spendenseite im Browser öffnen</string>
+    <string name="settings_privacy_title">Datenschutzerklärung</string>
+    <string name="settings_privacy_open_cd">Datenschutzerklärung im Browser öffnen</string>
     <string name="settings_licenses_title">Open-Source-Lizenzen</string>
     <string name="licenses_title">Open-Source-Lizenzen</string>
     <string name="licenses_libraries_title">Bibliotheken</string>

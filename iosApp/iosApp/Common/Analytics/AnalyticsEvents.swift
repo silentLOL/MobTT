@@ -13,6 +13,7 @@ enum AnalyticsEvent {
     static let fixtureLinkOpened = "fixture_link_opened"
     static let fixtureVenueTapped = "fixture_venue_tapped"
     static let supportLinkOpened = "support_link_opened"
+    static let privacyPolicyOpened = "privacy_policy_opened"
 }
 
 enum AnalyticsParam {
@@ -127,6 +128,10 @@ extension AnalyticsTracker {
 
     func supportLinkOpened() {
         logEvent(AnalyticsEvent.supportLinkOpened, parameters: [:])
+    }
+
+    func privacyPolicyOpened() {
+        logEvent(AnalyticsEvent.privacyPolicyOpened, parameters: [:])
     }
 
     func settingChanged(setting: String, value: String) {

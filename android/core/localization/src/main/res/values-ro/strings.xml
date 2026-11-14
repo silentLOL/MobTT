@@ -210,6 +210,8 @@
     <string name="settings_about_title">Despre</string>
     <string name="settings_support_title">Cumpără-mi o cafea</string>
     <string name="settings_support_open_cd">Deschide pagina de bacșiș în browser</string>
+    <string name="settings_privacy_title">Politica de confidențialitate</string>
+    <string name="settings_privacy_open_cd">Deschide politica de confidențialitate în browser</string>
     <string name="settings_licenses_title">Licențe open source</string>
     <string name="licenses_title">Licențe open source</string>
     <string name="licenses_libraries_title">Biblioteci</string>

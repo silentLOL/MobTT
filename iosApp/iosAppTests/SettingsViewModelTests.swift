@@ -254,6 +254,17 @@ struct SettingsViewModelTests {
         #expect(analytics.events == [LoggedEvent("support_link_opened", [:])])
     }
 
+    @Test func tappingThePrivacyPolicyRowOpensThePolicyAndLogsIt() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(emitting: [], analytics: analytics)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.privacyPolicyClicked)
+
+        #expect(await events.next() == .openPrivacyPolicy(URL(string: "https://www.stefanirndorfer.at/mobtt/privacy.html")!))
+        #expect(analytics.events == [LoggedEvent("privacy_policy_opened", [:])])
+    }
+
     @Test func tappingTheLicensesRowAsksToOpenTheLicenses() async {
         let viewModel = makeViewModel(emitting: [])
         var events = viewModel.events.makeAsyncIterator()

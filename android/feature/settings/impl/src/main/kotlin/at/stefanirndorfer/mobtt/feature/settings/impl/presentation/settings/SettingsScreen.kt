@@ -63,6 +63,7 @@ fun SettingsRoute(onOpenLicenses: () -> Unit, viewModel: SettingsViewModel = koi
         when (event) {
             SettingsEvent.OpenLicenses -> onOpenLicenses()
             is SettingsEvent.OpenSupportLink -> context.openInBrowser(event.url)
+            is SettingsEvent.OpenPrivacyPolicy -> context.openInBrowser(event.url)
         }
     }
     SettingsScreen(state = uiState, onAction = viewModel::onAction)
@@ -147,6 +148,11 @@ private fun AboutSection(showSupportLink: Boolean, onAction: (SettingsAction) ->
     Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
         BatSectionHeader(title = stringResource(R.string.settings_about_title))
         AboutRow(title = stringResource(R.string.settings_licenses_title), onClick = { onAction(SettingsAction.LicensesClicked) })
+        AboutRow(
+            title = stringResource(R.string.settings_privacy_title),
+            onClick = { onAction(SettingsAction.PrivacyPolicyClicked) },
+            onClickLabel = stringResource(R.string.settings_privacy_open_cd),
+        )
         if (showSupportLink) {
             AboutRow(
                 title = stringResource(R.string.settings_support_title),

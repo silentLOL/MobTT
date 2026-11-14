@@ -218,6 +218,8 @@
     <string name="settings_about_title">About</string>
     <string name="settings_support_title">Buy me a coffee</string>
     <string name="settings_support_open_cd">Open the tip page in your browser</string>
+    <string name="settings_privacy_title">Privacy policy</string>
+    <string name="settings_privacy_open_cd">Open the privacy policy in your browser</string>
     <string name="settings_licenses_title">Open source licenses</string>
     <string name="licenses_title">Open source licenses</string>
     <string name="licenses_libraries_title">Libraries</string>

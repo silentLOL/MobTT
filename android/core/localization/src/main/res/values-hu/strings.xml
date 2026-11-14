@@ -210,6 +210,8 @@
     <string name="settings_about_title">Névjegy</string>
     <string name="settings_support_title">Fizess egy kávét</string>
     <string name="settings_support_open_cd">A borravaló oldal megnyitása a böngészőben</string>
+    <string name="settings_privacy_title">Adatvédelmi irányelvek</string>
+    <string name="settings_privacy_open_cd">Az adatvédelmi irányelvek megnyitása a böngészőben</string>
     <string name="settings_licenses_title">Nyílt forráskódú licencek</string>
     <string name="licenses_title">Nyílt forráskódú licencek</string>
     <string name="licenses_libraries_title">Könyvtárak</string>

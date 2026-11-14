@@ -210,6 +210,8 @@
     <string name="settings_about_title">O aplikaciji</string>
     <string name="settings_support_title">Počasti me kavom</string>
     <string name="settings_support_open_cd">Otvori stranicu za napojnicu u pregledniku</string>
+    <string name="settings_privacy_title">Pravila privatnosti</string>
+    <string name="settings_privacy_open_cd">Otvori pravila privatnosti u pregledniku</string>
     <string name="settings_licenses_title">Licencije otvorenog koda</string>
     <string name="licenses_title">Licencije otvorenog koda</string>
     <string name="licenses_libraries_title">Biblioteke</string>

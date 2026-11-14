@@ -15,6 +15,7 @@ object AnalyticsEvent {
     const val FIXTURE_LINK_OPENED = "fixture_link_opened"
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
     const val SUPPORT_LINK_OPENED = "support_link_opened"
+    const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
 }
 
 object AnalyticsParam {
@@ -98,6 +99,8 @@ fun AnalyticsTracker.fixtureShareTapped(status: String) = logEvent(AnalyticsEven
 fun AnalyticsTracker.fixtureVenueTapped(status: String) = logEvent(AnalyticsEvent.FIXTURE_VENUE_TAPPED, mapOf(AnalyticsParam.STATUS to status))
 
 fun AnalyticsTracker.supportLinkOpened() = logEvent(AnalyticsEvent.SUPPORT_LINK_OPENED, emptyMap())
+
+fun AnalyticsTracker.privacyPolicyOpened() = logEvent(AnalyticsEvent.PRIVACY_POLICY_OPENED, emptyMap())
 
 /** Sends the length of [query], never the text. */
 fun AnalyticsTracker.searchPerformed(screen: String, query: String) = logEvent(

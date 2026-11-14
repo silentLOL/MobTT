@@ -4,4 +4,6 @@ sealed interface SettingsEvent {
     data object OpenLicenses : SettingsEvent
 
     data class OpenSupportLink(val url: String) : SettingsEvent
+
+    data class OpenPrivacyPolicy(val url: String) : SettingsEvent
 }

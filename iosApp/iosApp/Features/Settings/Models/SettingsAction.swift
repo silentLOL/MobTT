@@ -10,9 +10,11 @@ enum SettingsAction {
     case usageConsentToggled(Bool)
     case supportClicked
     case licensesClicked
+    case privacyPolicyClicked
 }
 
 enum SettingsEvent: Equatable {
     case openSupportLink(URL)
     case openLicenses
+    case openPrivacyPolicy(URL)
 }

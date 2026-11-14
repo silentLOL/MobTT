@@ -20,6 +20,7 @@ struct SettingsRoute: View {
                     switch event {
                     case .openSupportLink(let url): openURL(url)
                     case .openLicenses: onOpenLicenses()
+                    case .openPrivacyPolicy(let url): openURL(url)
                     }
                 }
             }
@@ -113,6 +114,7 @@ struct SettingsScreen: View {
         VStack(alignment: .leading, spacing: BatSpacing.sm) {
             BatSectionHeaderView(title: String(localized: "settings_about_title"))
             licensesRow
+            privacyRow
             if state.showSupportLink {
                 supportRow
             }
@@ -133,6 +135,23 @@ struct SettingsScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var privacyRow: some View {
+        Button { onAction(.privacyPolicyClicked) } label: {
+            HStack(spacing: BatSpacing.md) {
+                Text("settings_privacy_title")
+                    .batTextStyle(BatTypography.bodyStrong)
+                    .foregroundStyle(BatColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                BatIconView(icon: .arrowForward, tint: BatColor.textSecondary)
+            }
+            .frame(minHeight: BatSizing.minTouchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("settings_privacy_open_cd"))
+        .accessibilityAddTraits(.isLink)
     }
 
     private var supportRow: some View {

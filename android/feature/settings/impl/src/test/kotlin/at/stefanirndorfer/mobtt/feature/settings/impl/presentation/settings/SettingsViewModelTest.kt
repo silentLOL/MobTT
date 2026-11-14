@@ -386,6 +386,18 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun tappingThePrivacyPolicyRowOpensThePolicyAndLogsIt() = runTest {
+        val viewModel = viewModel()
+        val events = mutableListOf<SettingsEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.toList(events) }
+
+        viewModel.onAction(SettingsAction.PrivacyPolicyClicked)
+
+        assertEquals(listOf<SettingsEvent>(SettingsEvent.OpenPrivacyPolicy("https://www.stefanirndorfer.at/mobtt/privacy.html")), events)
+        assertEquals(listOf(LoggedEvent("privacy_policy_opened", emptyMap())), analytics.events.drop(1))
+    }
+
+    @Test
     fun tappingTheCoffeeRowWithoutATipPageDoesNothing() = runTest {
         val viewModel = viewModel()
         val events = mutableListOf<SettingsEvent>()

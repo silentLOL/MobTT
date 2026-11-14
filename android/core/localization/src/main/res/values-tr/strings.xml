@@ -210,6 +210,8 @@
     <string name="settings_about_title">Hakkında</string>
     <string name="settings_support_title">Bana bir kahve ısmarla</string>
     <string name="settings_support_open_cd">Bahşiş sayfasını tarayıcında aç</string>
+    <string name="settings_privacy_title">Gizlilik politikası</string>
+    <string name="settings_privacy_open_cd">Gizlilik politikasını tarayıcında aç</string>
     <string name="settings_licenses_title">Açık kaynak lisansları</string>
     <string name="licenses_title">Açık kaynak lisansları</string>
     <string name="licenses_libraries_title">Kütüphaneler</string>

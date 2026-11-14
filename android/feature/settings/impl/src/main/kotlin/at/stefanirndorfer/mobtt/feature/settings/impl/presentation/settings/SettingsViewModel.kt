@@ -11,6 +11,7 @@ import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.analytics.consentChanged
 import at.stefanirndorfer.mobtt.core.analytics.myClubSelected
 import at.stefanirndorfer.mobtt.core.analytics.myPlayerSelected
+import at.stefanirndorfer.mobtt.core.analytics.privacyPolicyOpened
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.analytics.settingChanged
 import at.stefanirndorfer.mobtt.core.analytics.supportLinkOpened
@@ -132,6 +133,10 @@ class SettingsViewModel(
                 analytics.supportLinkOpened()
                 viewModelScope.launch { eventChannel.send(SettingsEvent.OpenSupportLink(url)) }
             }
+            SettingsAction.PrivacyPolicyClicked -> {
+                analytics.privacyPolicyOpened()
+                viewModelScope.launch { eventChannel.send(SettingsEvent.OpenPrivacyPolicy(PRIVACY_POLICY_URL)) }
+            }
             SettingsAction.ChoosePlayerClicked -> pickerInput.value = PickerInput(PickerKind.PLAYER)
             SettingsAction.ChooseClubClicked -> pickerInput.value = PickerInput(PickerKind.CLUB)
             is SettingsAction.PickerQueryChanged -> {
@@ -235,5 +240,6 @@ class SettingsViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val PRIVACY_POLICY_URL = "https://www.stefanirndorfer.at/mobtt/privacy.html"
     }
 }
