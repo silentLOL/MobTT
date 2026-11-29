@@ -1,5 +1,5 @@
 ---
-status: ready-for-human
+status: resolved
 blocked_by: [2, 4]
 ---
 
@@ -11,8 +11,8 @@ A person runs both apps and checks what no automated test covers: the swipe betw
 
 ## Acceptance criteria
 
-- [ ] Android: swiping and tapping change page; the hero collapses and returns; each page keeps its scroll position
-- [ ] iOS: the same, and the hero does not jump badly when switching between pages scrolled to different depths
-- [ ] At 200% text no tab label is cut off on either platform
-- [ ] The new `league_detail_tab_selected` event appears in Firebase DebugView with the right `tab`
-- [ ] `./gradlew check` passes once the unrelated `domain/review-prompt` failures are fixed
+- [x] Android: swiping and tapping change page; the hero collapses and returns; each page keeps its scroll position
+- [x] iOS: the same, and the hero does not jump badly when switching between pages scrolled to different depths
+- [x] At 200% text no tab label is cut off on either platform
+- [x] The new `league_detail_tab_selected` event appears in Firebase DebugView with the right `tab`
+- [x] `./gradlew check` passes once the unrelated `domain/review-prompt` failures are fixed
