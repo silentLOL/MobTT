@@ -1,0 +1,9 @@
+# Apache: serve link.html for the four link kinds, without redirecting (the path stays for the page to read).
+Options -MultiViews
+RewriteEngine On
+RewriteRule ^(f|p|l|t)/[A-Za-z0-9_-]+/?$ /link.html [L]
+
+# The Apple file has no extension, so say what it is. assetlinks.json is already served as JSON.
+<Files "apple-app-site-association">
+  ForceType application/json
+</Files>

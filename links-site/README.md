@@ -7,7 +7,7 @@ The static site for the links domain (ADR-0011). It is deployed by hand (ticket 
 
 ## Host setup
 
-`_redirects` and `_headers` do this on Netlify and Cloudflare Pages (both read them); on another host, set the equivalent. Rewrite `/f/*`, `/p/*`, `/l/*` and `/t/*` to `/link.html` with status 200 (a rewrite, not a redirect, so the path stays in the address bar for the page to read). `/c/*` stays reserved for Club links and is not served yet.
+`.htaccess` does this on Apache (most FTP hosts; on nginx, add the same rewrite and a `default_type application/json` for the Apple file). `_redirects` and `_headers` do it on Netlify and Cloudflare Pages (both read them); on another host, set the equivalent. Rewrite `/f/*`, `/p/*`, `/l/*` and `/t/*` to `/link.html` with status 200 (a rewrite, not a redirect, so the path stays in the address bar for the page to read). `/c/*` stays reserved for Club links and is not served yet.
 
 ## Before it goes live
 
