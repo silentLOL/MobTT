@@ -37,4 +37,10 @@ data class AppConfig(
 
     /** Sharing a Fixture is on where it can be tried, and off for `beta` and `prod` until MobTT is in both stores. */
     val fixtureSharingEnabled: Boolean = environment == Environment.Deb || environment == Environment.Dev
+
+    /**
+     * Asking for an App Store or Play review is on for `beta` and `prod` only, so a developer is never prompted and the
+     * rate of requests can be checked in `beta` first (ADR-0013). Also a kill switch for the prompt in one place.
+     */
+    val reviewPromptEnabled: Boolean = environment == Environment.Beta || environment == Environment.Prod
 }

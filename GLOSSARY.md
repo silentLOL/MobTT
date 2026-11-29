@@ -98,6 +98,12 @@ _Avoid_: Bookmark, pin, Quick Link
 The user's answer to whether anonymous usage statistics and crash reports may be collected. It is unanswered until the user chooses, then allowed or declined; nothing is collected unless it is allowed. Independent of My Player and My Club.
 _Avoid_: Tracking permission, analytics opt-in, privacy setting
 
+### Feedback
+
+**Review prompt**:
+The operating system's own request to rate the app on the App Store or Google Play. MobTT asks for it, rarely, after a Player has found the Rating history useful; the system decides whether to show it, and the app is never told whether the user rated. Not the same as a Rating, which is a Player's playing strength.
+_Avoid_: Rate us popup, rating dialog, store rating
+
 ## XTTV terms
 
 XTTV, the source of our data, names some things differently. Our terms above stay canonical; XTTV's words appear only where we read its data.
