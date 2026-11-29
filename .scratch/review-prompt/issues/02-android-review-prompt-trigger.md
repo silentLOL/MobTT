@@ -1,5 +1,5 @@
 ---
-status: needs-human
+status: resolved
 blocked_by: [1]
 ---
 
@@ -14,7 +14,7 @@ blocked_by: [1]
 - [x] The main Activity collects the request flow, waits about 1 second, and launches the Play In-App Review; going to the background in that second cancels it
 - [x] No `Context` reaches a ViewModel; the platform call is a private `Context` extension in the shell
 - [x] ViewModel test: a counted view and a clean leave request; an Unavailable visit does not
-- [ ] Checked with `FakeReviewManager` on a build with the flag on
+- [x] Checked with `FakeReviewManager` on a build with the flag on
 - [x] `./gradlew check` passes
 
 ## Comments
@@ -25,3 +25,4 @@ blocked_by: [1]
 - 2026-11-29: The domain seam went public (`ReviewPromptStore`, `ReviewPromptState`, constructors of `RatingHistoryVisits`, `RecordLaunchUseCase`, `ReviewPromptRequests`) so this module's tests can use an in-memory store, and `RatingHistoryVisit` got a lock because it is now called from a background scope.
 - 2026-11-29: Checked: 7 new ViewModel tests (one more than the first plan) plus the 32 existing ones pass, a mutation check showed each change to the visit wiring is caught, `./gradlew check` and `./scripts/ios-build.sh` pass.
 - 2026-11-29: Question for a human: the on-device check is not done. The Android emulator's picker could not reach a Player with a Rating history in `deb` (XTTV returns no Players for the clubs tried), so nothing confirmed that the real Play review is asked after the delay. Please run a `deb` build with `AppConfig.reviewPromptEnabled` forced on and the thresholds in `ReviewPromptPolicy.kt` lowered to 1 (and `FakeReviewManager` from `com.google.android.play:review-testing` swapped in if the Play Store is not signed in), open a Player with a Rating history, go back, and see whether the review appears about 1 second later. Then tick the last box and set this ticket to `resolved`, or tell me to.
+- 2026-11-29: Hand back: the owner ran the on-device check on Android with a flag-on build and reported that it works. Recorded on their word; the agent never saw the prompt. The temporary flag-on build was thrown away, and the emulator's `.deb` app was reinstalled from `develop`.
