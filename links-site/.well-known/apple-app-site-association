@@ -1,0 +1,19 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "REPLACE_WITH_TEAM_ID.at.stefanirndorfer.mobtt",
+          "REPLACE_WITH_TEAM_ID.at.stefanirndorfer.mobtt.beta",
+          "REPLACE_WITH_TEAM_ID.at.stefanirndorfer.mobtt.dev"
+        ],
+        "components": [
+          { "/": "/f/*" },
+          { "/": "/p/*" },
+          { "/": "/l/*" },
+          { "/": "/t/*" }
+        ]
+      }
+    ]
+  }
+}
