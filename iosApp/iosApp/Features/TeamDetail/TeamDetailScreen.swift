@@ -41,7 +41,7 @@ struct TeamDetailRoute: View {
     /// The picture with its short text; the text alone when the picture cannot be drawn.
     private func shareContent(of team: TeamShare) -> ShareContent {
         let text = team.content()
-        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: nil, scale: displayScale) { TeamShareCardView(share: team) })
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: team.link, scale: displayScale) { TeamShareCardView(share: team) })
     }
 }
 

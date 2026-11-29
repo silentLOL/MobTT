@@ -15,6 +15,9 @@ enum AnalyticsEvent {
     static let reviewPromptRequested = "review_prompt_requested"
     static let fixtureShareTapped = "fixture_share_tapped"
     static let fixtureLinkOpened = "fixture_link_opened"
+    static let playerLinkOpened = "player_link_opened"
+    static let leagueLinkOpened = "league_link_opened"
+    static let teamLinkOpened = "team_link_opened"
     static let fixtureVenueTapped = "fixture_venue_tapped"
     static let supportLinkOpened = "support_link_opened"
     static let privacyPolicyOpened = "privacy_policy_opened"
@@ -155,6 +158,18 @@ extension AnalyticsTracker {
 
     func fixtureLinkOpened(start: String) {
         logEvent(AnalyticsEvent.fixtureLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func playerLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.playerLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func leagueLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.leagueLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func teamLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.teamLinkOpened, parameters: [AnalyticsParam.start: start])
     }
 
     func fixtureShareTapped(status: String) {

@@ -219,6 +219,21 @@ struct TeamDetailViewModelTests {
         #expect(analytics.events.contains(LoggedEvent("team_share_tapped", [:])))
     }
 
+    @Test func theSharedTeamCarriesItsLinkWhenThereIsOne() async {
+        let viewModel = makeViewModel(teamShareEnabled: true, linkTo: { "https://links.mobtt.example/t/\($0)" }) { _ in successInLeague }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        guard case .shareTeam(let share) = await events.next() else {
+            Issue.record("Expected a shareTeam event")
+            return
+        }
+        #expect(share.link == "https://links.mobtt.example/t/7")
+    }
+
     @Test func tappingShareWithSharingOffOrNothingLoadedDoesNothing() async {
         let analytics = RecordingAnalyticsTracker()
         let off = makeViewModel(analytics: analytics, teamShareEnabled: false) { _ in success }
@@ -260,6 +275,7 @@ struct TeamDetailViewModelTests {
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         snackbar: SnackbarController? = nil,
         teamShareEnabled: Bool = false,
+        linkTo: @escaping (String) -> String? = { _ in nil },
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> TeamDetailViewModel {
         TeamDetailViewModel(
@@ -274,6 +290,7 @@ struct TeamDetailViewModelTests {
             rememberPlayer: rememberPlayer,
             snackbar: snackbar ?? SnackbarController(),
             teamShareEnabled: teamShareEnabled,
+            linkTo: linkTo,
             analytics: analytics
         )
     }

@@ -18,6 +18,13 @@ struct LeagueTableShareTests {
         #expect(content.text == "League table: 1. Landesliga Herren, as of Nov 29, 2026")
     }
 
+    @Test func aLeagueLinkEndsTheSharedText() {
+        var withLink = share
+        withLink.link = "https://links.mobtt.example/l/9"
+
+        #expect(withLink.content(locale: Locale(identifier: "en")).text == "League table: 1. Landesliga Herren, as of Nov 29, 2026\n\nhttps://links.mobtt.example/l/9")
+    }
+
     @Test func theSharedTextNamesTheLeagueAndWhenTheTableWasDrawnInGerman() {
         let content = share.content(locale: Locale(identifier: "de"))
 

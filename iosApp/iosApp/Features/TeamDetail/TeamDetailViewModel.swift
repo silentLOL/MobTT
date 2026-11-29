@@ -22,6 +22,7 @@ final class TeamDetailViewModel {
     @ObservationIgnored private var clubId: String?
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let teamShareEnabled: Bool
+    @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -34,6 +35,7 @@ final class TeamDetailViewModel {
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         snackbar: SnackbarController = .shared,
         teamShareEnabled: Bool = KoinHelper.shared.isTeamShareEnabled(),
+        linkTo: @escaping (String) -> String? = { KoinHelper.shared.teamLink(teamId: $0) },
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.teamId = teamId
@@ -44,6 +46,7 @@ final class TeamDetailViewModel {
         self.rememberPlayer = rememberPlayer
         self.snackbar = snackbar
         self.teamShareEnabled = teamShareEnabled
+        self.linkTo = linkTo
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.teamDetail)
     }
@@ -96,7 +99,9 @@ final class TeamDetailViewModel {
     private func shareTeam() {
         guard case .content(let detail) = uiState, detail.canShare else { return }
         analytics.teamShareTapped()
-        eventStream.yield(.shareTeam(detail.share))
+        var share = detail.share
+        share.link = linkTo(teamId)
+        eventStream.yield(.shareTeam(share))
     }
 
     private func refreshFavorite() {

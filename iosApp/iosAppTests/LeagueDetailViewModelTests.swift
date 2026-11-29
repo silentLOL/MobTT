@@ -639,6 +639,21 @@ struct LeagueDetailViewModelTests {
         #expect(analytics.events.contains(LoggedEvent("league_table_share_tapped", [:])))
     }
 
+    @Test func theSharedTableCarriesItsLeagueLinkWhenThereIsOne() async {
+        let viewModel = makeViewModel(leagueTableShareEnabled: true, linkTo: { "https://links.mobtt.example/l/\($0)" }) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        guard case .shareLeagueTable(let table) = await events.next() else {
+            Issue.record("Expected a shareLeagueTable event")
+            return
+        }
+        #expect(table.link == "https://links.mobtt.example/l/l1")
+    }
+
     @Test func tappingShareWithSharingOffDoesNothing() async {
         let analytics = RecordingAnalyticsTracker()
         let viewModel = makeViewModel(analytics: analytics, leagueTableShareEnabled: false) { _ in self.twoTeamLeague() }
@@ -678,6 +693,7 @@ struct LeagueDetailViewModelTests {
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         reportsScreenView: Bool = true,
         leagueTableShareEnabled: Bool = false,
+        linkTo: @escaping (String) -> String? = { _ in nil },
         now: @escaping () -> Date = Date.init,
         observeUserContext: AsyncStream<DataResult> = AsyncStream { $0.finish() },
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
@@ -697,6 +713,7 @@ struct LeagueDetailViewModelTests {
             rememberPlayer: rememberPlayer,
             snackbar: snackbar ?? SnackbarController(),
             leagueTableShareEnabled: leagueTableShareEnabled,
+            linkTo: linkTo,
             now: now,
             analytics: analytics,
             reportsScreenView: reportsScreenView

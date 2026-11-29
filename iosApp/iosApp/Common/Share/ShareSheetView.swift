@@ -13,6 +13,13 @@ struct ShareSheetView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
+extension String {
+    /// This text followed by `link` on its own line after a blank one; unchanged without a link.
+    func endingWith(_ link: String?) -> String {
+        link.map { "\(self)\n\n\($0)" } ?? self
+    }
+}
+
 /// A text to share, with the subject for apps that use one and an optional picture, as a sheet's item.
 struct ShareContent: Identifiable, Equatable {
     let subject: String

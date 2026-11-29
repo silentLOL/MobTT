@@ -6,7 +6,7 @@ extension LeagueTableShare {
         let text = ShareStrings(locale: locale)
         return ShareContent(
             subject: text("league_detail_table_share_subject \(leagueName)"),
-            text: text("league_detail_table_share_text \(leagueName) \(drawnOn.shareDayLabel(locale: locale))")
+            text: text("league_detail_table_share_text \(leagueName) \(drawnOn.shareDayLabel(locale: locale))").endingWith(link)
         )
     }
 }

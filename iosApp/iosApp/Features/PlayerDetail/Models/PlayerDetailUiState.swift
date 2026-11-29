@@ -58,6 +58,8 @@ struct RatingHistoryShare: Equatable {
     let points: Int
     let deviation: Int
     let updates: [RatingUpdateUi]
+    /// The Player link (ADR-0011), nil while there is no links domain.
+    var link: String?
 }
 
 /// The Rating history section, always open. `since` is the first day (midnight UTC) the chosen `span` covers, nil for the whole history. `shareEnabled` is whether sharing is switched on.

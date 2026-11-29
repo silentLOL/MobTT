@@ -6,8 +6,8 @@ extension TeamShare {
         let text = ShareStrings(locale: locale)
         return ShareContent(
             subject: text("team_detail_share_subject \(teamName)"),
-            text: leagueName.map { text("team_detail_share_text_league \(teamName) \(clubName) \($0)") }
-                ?? text("team_detail_share_text \(teamName) \(clubName)")
+            text: (leagueName.map { text("team_detail_share_text_league \(teamName) \(clubName) \($0)") }
+                ?? text("team_detail_share_text \(teamName) \(clubName)")).endingWith(link)
         )
     }
 }

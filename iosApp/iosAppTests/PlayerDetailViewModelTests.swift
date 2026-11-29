@@ -416,6 +416,20 @@ struct PlayerDetailViewModelTests {
         #expect(analytics.events.contains(LoggedEvent("rating_history_share_tapped", [:])))
     }
 
+    @Test func theSharedChartCarriesThePlayerLinkWhenThereIsOne() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, linkTo: { "https://links.mobtt.example/p/\($0)" }, loadRatingHistory: { _ in historyOf(old, recent) })
+        await open(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        guard case .shareRatingHistory(let share) = await events.next() else {
+            Issue.record("Expected a shareRatingHistory event")
+            return
+        }
+        #expect(share.link == "https://links.mobtt.example/p/p1")
+    }
+
     @Test func theSharedChartFollowsTheChosenSpan() async {
         let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(old, recent) })
         await open(viewModel)
@@ -441,6 +455,7 @@ struct PlayerDetailViewModelTests {
         },
         ratingHistoryEnabled: Bool = true,
         ratingHistoryShareEnabled: Bool = false,
+        linkTo: @escaping (String) -> String? = { _ in nil },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { _, _ in DataResultSuccess(value: "163468" as NSString) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { _ in history },
         favorites: [Set<AnyHashable>] = [],
@@ -456,6 +471,7 @@ struct PlayerDetailViewModelTests {
             loadTeams: loadTeams,
             ratingHistoryEnabled: ratingHistoryEnabled,
             ratingHistoryShareEnabled: ratingHistoryShareEnabled,
+            linkTo: linkTo,
             loadRatingsCentralId: loadRatingsCentralId,
             loadRatingHistory: loadRatingHistory,
             now: { now },

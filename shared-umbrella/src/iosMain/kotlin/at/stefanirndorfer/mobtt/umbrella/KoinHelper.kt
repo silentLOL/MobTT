@@ -131,6 +131,24 @@ object KoinHelper : KoinComponent {
     /** The Fixture id in [url], or null when [url] is not a Fixture link. */
     fun fixtureIdOfLink(url: String): String? = get<FixtureLinks>().fixtureIdOf(url)
 
+    /** The Player link that opens [playerId] in MobTT, or null while there is no links domain. */
+    fun playerLink(playerId: String): String? = get<FixtureLinks>().playerLinkTo(playerId)
+
+    /** The Player id in [url], or null when [url] is not a Player link. */
+    fun playerIdOfLink(url: String): String? = get<FixtureLinks>().playerIdOf(url)
+
+    /** The League link that opens [leagueId] in MobTT, or null while there is no links domain. */
+    fun leagueLink(leagueId: String): String? = get<FixtureLinks>().leagueLinkTo(leagueId)
+
+    /** The League id in [url], or null when [url] is not a League link. */
+    fun leagueIdOfLink(url: String): String? = get<FixtureLinks>().leagueIdOf(url)
+
+    /** The Team link that opens [teamId] in MobTT, or null while there is no links domain. */
+    fun teamLink(teamId: String): String? = get<FixtureLinks>().teamLinkTo(teamId)
+
+    /** The Team id in [url], or null when [url] is not a Team link. */
+    fun teamIdOfLink(url: String): String? = get<FixtureLinks>().teamIdOf(url)
+
     /** False in builds that may not show Rating histories (ADR-0010); the Player screen then never asks for one. */
     fun isRatingHistoryEnabled(): Boolean = get<GetRatingHistoryUseCase>().isEnabled
 

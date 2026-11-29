@@ -10,4 +10,6 @@ struct TeamShare: Equatable {
     let standing: StandingUi?
     /// Only ever a scheduled Fixture.
     let nextFixture: NextFixtureUi?
+    /// The Team link (ADR-0011), nil while there is no links domain.
+    var link: String?
 }

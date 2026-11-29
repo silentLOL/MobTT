@@ -52,7 +52,7 @@ struct LeagueDetailRoute: View {
     /// The picture with its short text; the text alone when the picture cannot be drawn.
     private func shareContent(of table: LeagueTableShare) -> ShareContent {
         let text = table.content()
-        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: nil, scale: displayScale) { LeagueTableShareCardView(share: table) })
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: table.link, scale: displayScale) { LeagueTableShareCardView(share: table) })
     }
 }
 

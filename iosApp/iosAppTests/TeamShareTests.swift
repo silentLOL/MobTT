@@ -21,6 +21,13 @@ struct TeamShareTests {
         #expect(content.text == "Team: Olympic 1 (TTC Olympic), 1. Landesliga Herren")
     }
 
+    @Test func aTeamLinkEndsTheSharedText() {
+        var withLink = share(leagueName: nil)
+        withLink.link = "https://links.mobtt.example/t/7"
+
+        #expect(withLink.content(locale: Locale(identifier: "en")).text == "Team: Olympic 1 (TTC Olympic)\n\nhttps://links.mobtt.example/t/7")
+    }
+
     @Test func theSharedTextNamesTheTeamAndItsClubInGerman() {
         let content = share(leagueName: nil).content(locale: Locale(identifier: "de"))
 

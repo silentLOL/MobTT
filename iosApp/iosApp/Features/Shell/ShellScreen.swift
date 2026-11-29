@@ -276,6 +276,9 @@ struct ShellScreen: View {
             for await event in fixtureLinkViewModel.events {
                 switch event {
                 case .openFixture(let fixtureId): openFromLink(FixtureDestination(fixtureId: fixtureId))
+                case .openPlayer(let playerId): openFromLink(PlayerDestination(playerId: playerId))
+                case .openLeague(let leagueId): openFromLink(LeagueDestination(leagueId: leagueId, highlightTeamId: nil))
+                case .openTeam(let teamId): openFromLink(TeamDestination(teamId: teamId))
                 }
             }
         }
@@ -365,7 +368,7 @@ extension ShellScreen {
     }
 
     /// Shows `destination` on the Home tab with Home under it, whatever was open before.
-    private func openFromLink(_ destination: FixtureDestination) {
+    private func openFromLink(_ destination: some Hashable) {
         openSettingsIds = []
         selectedTab = .home
         leaguePath = NavigationPath()

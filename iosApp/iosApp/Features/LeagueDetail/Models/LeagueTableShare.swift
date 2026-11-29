@@ -7,4 +7,6 @@ struct LeagueTableShare: Equatable {
     let standings: [StandingRowUi]
     let highlightIsMyTeam: Bool
     let drawnOn: Date
+    /// The League link (ADR-0011), nil while there is no links domain.
+    var link: String?
 }

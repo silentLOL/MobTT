@@ -23,6 +23,7 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let loadTeams: (Player) async throws -> DataResult
     @ObservationIgnored private let ratingHistoryEnabled: Bool
     @ObservationIgnored private let ratingHistoryShareEnabled: Bool
+    @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let loadRatingsCentralId: (String, [String]) async throws -> DataResult
     @ObservationIgnored private let loadRatingHistory: (String) async throws -> DataResult
     @ObservationIgnored private let now: () -> Date
@@ -43,6 +44,7 @@ final class PlayerDetailViewModel {
         loadTeams: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerTeams(player: $0) },
         ratingHistoryEnabled: Bool = KoinHelper.shared.isRatingHistoryEnabled(),
         ratingHistoryShareEnabled: Bool = KoinHelper.shared.isRatingHistoryShareEnabled(),
+        linkTo: @escaping (String) -> String? = { KoinHelper.shared.playerLink(playerId: $0) },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { try await KoinHelper.shared.loadRatingsCentralId(playerId: $0, leagueIds: $1) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadRatingHistory(ratingsCentralId: $0) },
         now: @escaping () -> Date = Date.init,
@@ -60,6 +62,7 @@ final class PlayerDetailViewModel {
         self.loadTeams = loadTeams
         self.ratingHistoryEnabled = ratingHistoryEnabled
         self.ratingHistoryShareEnabled = ratingHistoryShareEnabled
+        self.linkTo = linkTo
         self.loadRatingsCentralId = loadRatingsCentralId
         self.loadRatingHistory = loadRatingHistory
         self.now = now
@@ -145,7 +148,7 @@ final class PlayerDetailViewModel {
     private func shareRatingHistory() {
         guard case .content(let detail) = uiState, let section = detail.ratingHistory, section.canShare, let latest = section.visibleUpdates.last else { return }
         analytics.ratingHistoryShareTapped()
-        eventStream.yield(.shareRatingHistory(RatingHistoryShare(playerName: detail.playerName, points: latest.points, deviation: latest.deviation, updates: section.visibleUpdates)))
+        eventStream.yield(.shareRatingHistory(RatingHistoryShare(playerName: detail.playerName, points: latest.points, deviation: latest.deviation, updates: section.visibleUpdates, link: linkTo(playerId))))
     }
 
     private func refreshFavorite() {

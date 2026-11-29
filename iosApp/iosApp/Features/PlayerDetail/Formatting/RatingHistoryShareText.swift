@@ -6,7 +6,7 @@ extension RatingHistoryShare {
         let text = ShareStrings(locale: locale)
         return ShareContent(
             subject: text("player_detail_rating_history_share_subject \(playerName)"),
-            text: text("player_detail_rating_history_share_text \(playerName) \(points) \(deviation)")
+            text: text("player_detail_rating_history_share_text \(playerName) \(points) \(deviation)").endingWith(link)
         )
     }
 }

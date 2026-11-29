@@ -33,6 +33,7 @@ final class LeagueDetailViewModel {
     @ObservationIgnored private var rankedPlayers: [String: Player] = [:]
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let leagueTableShareEnabled: Bool
+    @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
@@ -49,6 +50,7 @@ final class LeagueDetailViewModel {
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         snackbar: SnackbarController = .shared,
         leagueTableShareEnabled: Bool = KoinHelper.shared.isLeagueTableShareEnabled(),
+        linkTo: @escaping (String) -> String? = { KoinHelper.shared.leagueLink(leagueId: $0) },
         now: @escaping () -> Date = Date.init,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         reportsScreenView: Bool = true
@@ -64,6 +66,7 @@ final class LeagueDetailViewModel {
         self.rememberPlayer = rememberPlayer
         self.snackbar = snackbar
         self.leagueTableShareEnabled = leagueTableShareEnabled
+        self.linkTo = linkTo
         self.now = now
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.leagueDetail)
@@ -125,7 +128,8 @@ final class LeagueDetailViewModel {
             leagueName: detail.leagueName,
             standings: detail.standings,
             highlightIsMyTeam: detail.highlightIsMyTeam,
-            drawnOn: now()
+            drawnOn: now(),
+            link: linkTo(leagueId)
         )))
     }
 
