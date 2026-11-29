@@ -41,10 +41,10 @@ data class AppConfig(
     val teamShareEnabled: Boolean = true
 
     /**
-     * The domain serving Fixture links (ADR-0011), or null until it is registered: Fixtures are then shared without a
-     * link or QR code. Set it together with the Android `linksHost` placeholder and the iOS `LINKS_HOST`.
+     * The domain serving Fixture, Player, League and Team links (ADR-0011). Null would share without a link or QR code.
+     * Change it together with the Android `linksHost` placeholder and the iOS `LINKS_HOST`.
      */
-    val linksHost: String? = null
+    val linksHost: String? = "mobttlinks.stefanirndorfer.at"
 
     /** Sharing a Fixture is on in every build. */
     val fixtureSharingEnabled: Boolean = true

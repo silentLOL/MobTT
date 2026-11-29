@@ -103,9 +103,8 @@ android {
         versionName = appVersionName
         buildConfigField("String", "XTTV_API_KEY", "\"$xttvApiKey\"")
         buildConfigField("String", "SUPPORT_URL", "\"${supportUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        // The Fixture link host (ADR-0011). A .example placeholder until the domain is registered: it never verifies, so no
-        // link reaches the app. Replace it together with AppConfig.linksHost and the iOS LINKS_HOST.
-        manifestPlaceholders["linksHost"] = "links.mobtt.example"
+        // The links host (ADR-0011). Change it together with AppConfig.linksHost and the iOS LINKS_HOST.
+        manifestPlaceholders["linksHost"] = "mobttlinks.stefanirndorfer.at"
     }
     flavorDimensions += "environment"
     productFlavors {

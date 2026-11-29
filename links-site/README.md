@@ -15,6 +15,6 @@ Replace the placeholders: the three release SHA-256 fingerprints in `assetlinks.
 
 `og:image` should become an absolute URL (`https://<links-domain>/logo.png`) when the domain is named, as link previews need one.
 
-The planned host is `mobttlinks.stefanirndorfer.at`. Set it in `AppConfig.linksHost`, `manifestPlaceholders["linksHost"]` and `LINKS_HOST` only after the site is live and `assetlinks.json` is filled in, or shares will link to a dead page.
+The host is `mobttlinks.stefanirndorfer.at`. It is set in `AppConfig.linksHost`, `manifestPlaceholders["linksHost"]` and `LINKS_HOST`; change all three together.
 
 Check before deploying: `grep -rn "REPLACE_WITH\|id0000000000" links-site` must print nothing.
