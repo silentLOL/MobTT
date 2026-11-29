@@ -17,3 +17,5 @@
 
 # Hide the original source file name in the shipped build.
 -renamesourcefileattribute SourceFile
+# Play In-App Review (review-ktx) references a gms compile-time annotation that is not on the classpath.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
