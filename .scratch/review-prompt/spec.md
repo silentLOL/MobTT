@@ -1,4 +1,5 @@
 ---
+status: resolved
 ---
 
 # Ask for an app review after the Rating history proves useful
