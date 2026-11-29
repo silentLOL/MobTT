@@ -13,6 +13,7 @@ import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubRepository
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
@@ -207,6 +208,7 @@ class PlayerDetailViewModelTest {
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
     private var ratingHistoryShareEnabled = true
+    private var linksHost: String? = null
     private val reviewStore = InMemoryReviewStore()
     private val reviewRequests = ReviewPromptRequests()
     private var reviewsAskedFor = 0
@@ -247,6 +249,7 @@ class PlayerDetailViewModelTest {
             snackbar = snackbar,
             analytics = analytics,
             clock = fixedClock,
+            links = FixtureLinks(linksHost, sharingEnabled = true),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -640,10 +643,22 @@ class PlayerDetailViewModelTest {
         viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
 
         assertEquals(
-            PlayerDetailEvent.ShareRatingHistory(RatingHistoryShare(playerName = "Anna Gruber", current = Rating(519, 70), updates = listOf(recent))),
+            PlayerDetailEvent.ShareRatingHistory(RatingHistoryShare(playerName = "Anna Gruber", current = Rating(519, 70), updates = listOf(recent)), link = null),
             viewModel.events.first(),
         )
         assertEquals(listOf(LoggedEvent("rating_history_share_tapped", emptyMap())), analytics.events.drop(1))
+    }
+
+    @Test
+    fun theSharedChartCarriesThePlayerLinkWhenThereIsALinksDomain() = runTest {
+        linksHost = "links.mobtt.example"
+        histories.history = RatingHistory(listOf(update(LocalDate(2026, 10, 25), 519)))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals("https://links.mobtt.example/p/p1", assertIs<PlayerDetailEvent.ShareRatingHistory>(viewModel.events.first()).link)
     }
 
     @Test

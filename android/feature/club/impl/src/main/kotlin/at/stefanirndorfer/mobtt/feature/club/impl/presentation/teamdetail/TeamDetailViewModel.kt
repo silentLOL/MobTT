@@ -14,6 +14,7 @@ import at.stefanirndorfer.mobtt.core.analytics.teamShareTapped
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.NextFixture
@@ -49,6 +50,7 @@ class TeamDetailViewModel(
     private val snackbar: SnackbarController,
     private val teamSharing: TeamSharing,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
+    private val links: FixtureLinks = FixtureLinks(host = null, sharingEnabled = false),
 ) : ViewModel() {
     init {
         analytics.screenView(AnalyticsScreen.TEAM_DETAIL)
@@ -113,7 +115,7 @@ class TeamDetailViewModel(
             standing = detail.standing,
             nextFixture = detail.nextFixture as? NextFixture.Scheduled,
         )
-        viewModelScope.launch { eventChannel.send(TeamDetailEvent.ShareTeam(share)) }
+        viewModelScope.launch { eventChannel.send(TeamDetailEvent.ShareTeam(share, links.teamLinkTo(teamId))) }
     }
 
     private fun toggleFavorite() {

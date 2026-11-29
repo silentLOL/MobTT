@@ -44,6 +44,9 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `support_link_opened` | none | The user taps "Buy me a coffee" in Settings to open the developer's tip page. Whether a browser opened is not known. |
 | `privacy_policy_opened` | none | The user taps "Privacy policy" in Settings to open it in the browser. Whether a browser opened is not known. |
 | `fixture_link_opened` | `start` | The app opens a Fixture from a Fixture link, started by it (`cold`) or already running (`running`). |
+| `player_link_opened` | `start` | The app opens a Player from a Player link, started by it (`cold`) or already running (`running`). |
+| `league_link_opened` | `start` | The app opens a League from a League link, started by it (`cold`) or already running (`running`). |
+| `team_link_opened` | `start` | The app opens a Team from a Team link, started by it (`cold`) or already running (`running`). |
 | `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
 | `no_connection_shown` | `screen` | A load failed because the device has no internet connection and the screen showed the "No internet connection" snackbar. Sent once per snackbar, not per failed section. With `screen` `stale_data` it is the app-wide snackbar for a refresh that failed behind cached data (the screen showed data, so no screen raised it); that one has no Retry. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
@@ -58,7 +61,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | Club | `ClubViewModel` | `ClubViewModel` |
 | Player, Team, League, Fixture detail | the matching `*DetailViewModel` | the matching `*DetailViewModel` |
 | Settings | `SettingsViewModel` | `SettingsViewModel` |
-| Fixture links (`fixture_link_opened` only) | `FixtureLinkViewModel` | `FixtureLinkViewModel` |
+| Fixture, Player, League and Team links (`*_link_opened` only) | `FixtureLinkViewModel` | `FixtureLinkViewModel` |
 | Consent step (`consent_changed` only) | `UsageConsentViewModel` | `UsageConsentViewModel` |
 
 ## Adding tracking to a feature

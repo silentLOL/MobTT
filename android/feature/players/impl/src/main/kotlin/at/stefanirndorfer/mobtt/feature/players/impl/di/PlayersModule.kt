@@ -24,6 +24,7 @@ val playersModule = module {
             appScope = get(visitScope),
             snackbar = get(),
             analytics = get(),
+            links = get(),
         )
     }
 }

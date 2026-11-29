@@ -56,5 +56,11 @@ fun GlobalNavigator.navigateToChooseClub(fromSettings: Boolean = false) = naviga
 
 fun GlobalNavigator.navigateToFixtureDetail(fixtureId: String) = navigate(FixtureDetailDestination(fixtureId))
 
+/** A Team opened from a Team link: on top of the start destination, whatever was open before. */
+fun GlobalNavigator.navigateToTeamFromLink(teamId: String) = navigateFromStart(TeamDetailDestination(teamId))
+
+/** A League opened from a League link: on top of the start destination, whatever was open before. */
+fun GlobalNavigator.navigateToLeagueFromLink(leagueId: String) = navigateFromStart(LeagueDetailDestination(leagueId))
+
 /** A Fixture opened from a Fixture link: on top of the start destination, whatever was open before. */
 fun GlobalNavigator.navigateToFixtureFromLink(fixtureId: String) = navigateFromStart(FixtureDetailDestination(fixtureId))

@@ -18,6 +18,7 @@ import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.section
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
@@ -81,6 +82,7 @@ class PlayerDetailViewModel(
     private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     private val clock: Clock = Clock.System,
+    private val links: FixtureLinks = FixtureLinks(host = null, sharingEnabled = false),
 ) : ViewModel() {
     init {
         analytics.screenView(AnalyticsScreen.PLAYER_DETAIL)
@@ -199,7 +201,7 @@ class PlayerDetailViewModel(
         val updates = section.visibleUpdates
         analytics.ratingHistoryShareTapped()
         val share = RatingHistoryShare(playerName = content.player.name, current = updates.last().after, updates = updates)
-        viewModelScope.launch { eventChannel.send(PlayerDetailEvent.ShareRatingHistory(share)) }
+        viewModelScope.launch { eventChannel.send(PlayerDetailEvent.ShareRatingHistory(share, links.playerLinkTo(playerId))) }
     }
 
     private fun openClub() {

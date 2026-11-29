@@ -27,7 +27,7 @@ class TeamShareTest {
     fun theSharedTextNamesTheTeamItsClubAndLeagueInEnglish() {
         assertEquals(
             ShareContent(subject = "TTC Olympic 1 – Team", text = "Team: TTC Olympic 1 (TTC Olympic), 1. Landesliga Herren"),
-            RuntimeEnvironment.getApplication().teamShare(share),
+            RuntimeEnvironment.getApplication().teamShare(share, link = null),
         )
     }
 
@@ -36,7 +36,7 @@ class TeamShareTest {
     fun theSharedTextNamesTheTeamItsClubAndLeagueInGerman() {
         assertEquals(
             ShareContent(subject = "TTC Olympic 1 – Mannschaft", text = "Mannschaft: TTC Olympic 1 (TTC Olympic), 1. Landesliga Herren"),
-            RuntimeEnvironment.getApplication().teamShare(share),
+            RuntimeEnvironment.getApplication().teamShare(share, link = null),
         )
     }
 
@@ -45,7 +45,7 @@ class TeamShareTest {
     fun aTeamWithoutALeagueIsSharedWithoutOne() {
         assertEquals(
             ShareContent(subject = "TTC Olympic 1 – Team", text = "Team: TTC Olympic 1 (TTC Olympic)"),
-            RuntimeEnvironment.getApplication().teamShare(share.copy(leagueName = null, standing = null)),
+            RuntimeEnvironment.getApplication().teamShare(share.copy(leagueName = null, standing = null), link = null),
         )
     }
 
@@ -54,7 +54,16 @@ class TeamShareTest {
     fun aTeamWithoutALeagueIsSharedWithoutOneInGerman() {
         assertEquals(
             ShareContent(subject = "TTC Olympic 1 – Mannschaft", text = "Mannschaft: TTC Olympic 1 (TTC Olympic)"),
-            RuntimeEnvironment.getApplication().teamShare(share.copy(leagueName = null, standing = null)),
+            RuntimeEnvironment.getApplication().teamShare(share.copy(leagueName = null, standing = null), link = null),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theTeamLinkEndsTheSharedText() {
+        assertEquals(
+            "Team: TTC Olympic 1 (TTC Olympic), 1. Landesliga Herren\n\nhttps://links.mobtt.example/t/t1",
+            RuntimeEnvironment.getApplication().teamShare(share, link = "https://links.mobtt.example/t/t1").text,
         )
     }
 }

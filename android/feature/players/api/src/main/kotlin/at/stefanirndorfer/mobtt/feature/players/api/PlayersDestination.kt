@@ -22,4 +22,7 @@ fun GlobalNavigator.navigateToPlayers() = navigateTopLevel(PlayersDestination)
 
 fun GlobalNavigator.navigateToPlayerDetail(playerId: String) = navigate(PlayerDetailDestination(playerId))
 
+/** A Player opened from a Player link: on top of the start destination, whatever was open before. */
+fun GlobalNavigator.navigateToPlayerFromLink(playerId: String) = navigateFromStart(PlayerDetailDestination(playerId))
+
 fun GlobalNavigator.navigateToChoosePlayer(fromSettings: Boolean = false) = navigate(ChoosePlayerDestination(fromSettings))

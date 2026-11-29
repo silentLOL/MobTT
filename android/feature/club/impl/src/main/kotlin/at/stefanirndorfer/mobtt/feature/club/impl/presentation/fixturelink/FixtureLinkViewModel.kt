@@ -6,6 +6,9 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsStart
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.fixtureLinkOpened
+import at.stefanirndorfer.mobtt.core.analytics.leagueLinkOpened
+import at.stefanirndorfer.mobtt.core.analytics.playerLinkOpened
+import at.stefanirndorfer.mobtt.core.analytics.teamLinkOpened
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.models.FixtureLinkAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.models.FixtureLinkEvent
@@ -15,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-/** Turns a link the app was opened with into the Fixture it names; anything that is not a Fixture link is ignored. */
+/** Turns a link the app was opened with into the Fixture, Player, League or Team it names; any other link is ignored. */
 class FixtureLinkViewModel(
     private val fixtureLinks: FixtureLinks,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
@@ -30,19 +33,30 @@ class FixtureLinkViewModel(
     }
 
     private fun open(url: String, coldStart: Boolean) {
-        val fixtureId = fixtureLinks.fixtureIdOf(url)
-        if (fixtureId == null) {
-            logger.w { "Ignoring a link that is not a Fixture link" }
-            return
-        }
-        logger.i { "Opening Fixture $fixtureId from a Fixture link" }
         val start = if (coldStart) {
             AnalyticsStart.COLD
         } else {
             AnalyticsStart.RUNNING
         }
-        analytics.fixtureLinkOpened(start)
-        viewModelScope.launch { eventChannel.send(FixtureLinkEvent.OpenFixture(fixtureId)) }
+        val opening = fixtureLinks.fixtureIdOf(url)?.let { id ->
+            analytics.fixtureLinkOpened(start)
+            FixtureLinkEvent.OpenFixture(id)
+        } ?: fixtureLinks.playerIdOf(url)?.let { id ->
+            analytics.playerLinkOpened(start)
+            FixtureLinkEvent.OpenPlayer(id)
+        } ?: fixtureLinks.leagueIdOf(url)?.let { id ->
+            analytics.leagueLinkOpened(start)
+            FixtureLinkEvent.OpenLeague(id)
+        } ?: fixtureLinks.teamIdOf(url)?.let { id ->
+            analytics.teamLinkOpened(start)
+            FixtureLinkEvent.OpenTeam(id)
+        }
+        if (opening == null) {
+            logger.w { "Ignoring a link that is not one the app opens" }
+            return
+        }
+        logger.i { "Opening $opening from a link" }
+        viewModelScope.launch { eventChannel.send(opening) }
     }
 
     private companion object {

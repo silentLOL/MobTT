@@ -17,6 +17,7 @@ import at.stefanirndorfer.mobtt.core.ui.section.lazySection
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.Fixture
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
@@ -62,6 +63,7 @@ class LeagueDetailViewModel(
     private val snackbar: SnackbarController,
     private val leagueTableSharing: LeagueTableSharing,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
+    private val links: FixtureLinks = FixtureLinks(host = null, sharingEnabled = false),
     reportsScreenView: Boolean = true,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
@@ -143,7 +145,7 @@ class LeagueDetailViewModel(
             highlightIsMyTeam = content.highlightIsMyTeam,
             drawnOn = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
         )
-        viewModelScope.launch { eventChannel.send(LeagueDetailEvent.ShareLeagueTable(share)) }
+        viewModelScope.launch { eventChannel.send(LeagueDetailEvent.ShareLeagueTable(share, links.leagueLinkTo(leagueId))) }
     }
 
     private fun selectTab(tab: LeagueDetailTab) {

@@ -27,7 +27,7 @@ class RatingHistoryShareTest {
     fun theSharedTextNamesThePlayerAndTheirRatingInEnglish() {
         assertEquals(
             ShareContent(subject = "Anna Gruber – Rating history", text = "Anna Gruber: Rating 519 ±86"),
-            RuntimeEnvironment.getApplication().ratingHistoryShare(share),
+            RuntimeEnvironment.getApplication().ratingHistoryShare(share, link = null),
         )
     }
 
@@ -36,7 +36,16 @@ class RatingHistoryShareTest {
     fun theSharedTextNamesThePlayerAndTheirRatingInGerman() {
         assertEquals(
             ShareContent(subject = "Anna Gruber – Ratingverlauf", text = "Anna Gruber: Rating 519 ±86"),
-            RuntimeEnvironment.getApplication().ratingHistoryShare(share),
+            RuntimeEnvironment.getApplication().ratingHistoryShare(share, link = null),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun thePlayerLinkEndsTheSharedText() {
+        assertEquals(
+            "Anna Gruber: Rating 519 ±86\n\nhttps://links.mobtt.example/p/p1",
+            RuntimeEnvironment.getApplication().ratingHistoryShare(share, link = "https://links.mobtt.example/p/p1").text,
         )
     }
 }

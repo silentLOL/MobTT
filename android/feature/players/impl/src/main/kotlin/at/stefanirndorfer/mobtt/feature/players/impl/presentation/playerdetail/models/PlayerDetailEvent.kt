@@ -9,5 +9,5 @@ sealed interface PlayerDetailEvent {
     data class OpenWebPage(val url: String) : PlayerDetailEvent
 
     /** Opens the share sheet with the Rating history on screen as a picture and a short text. */
-    data class ShareRatingHistory(val share: RatingHistoryShare) : PlayerDetailEvent
+    data class ShareRatingHistory(val share: RatingHistoryShare, val link: String?) : PlayerDetailEvent
 }

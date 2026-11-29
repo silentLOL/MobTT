@@ -6,6 +6,7 @@ import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Fixture
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.FixtureScore
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
@@ -53,6 +54,7 @@ class LeagueDetailViewModelTest {
     private val analytics = RecordingAnalyticsTracker()
     private val snackbar = SnackbarController()
     private var leagueTableShareEnabled = true
+    private var linksHost: String? = null
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -77,6 +79,7 @@ class LeagueDetailViewModelTest {
             snackbar,
             leagueTableSharing = LeagueTableSharing(leagueTableShareEnabled),
             analytics = analytics,
+            links = FixtureLinks(linksHost, sharingEnabled = true),
             reportsScreenView = reportsScreenView,
             clock = object : Clock {
                 override fun now() = Instant.parse("2026-11-29T10:00:00Z")
@@ -466,10 +469,22 @@ class LeagueDetailViewModelTest {
         assertEquals(
             LeagueDetailEvent.ShareLeagueTable(
                 LeagueTableShare(leagueName = "Liga", standings = table, highlightTeamId = "t1", highlightIsMyTeam = true, drawnOn = LocalDate(2026, 11, 29)),
+                link = null,
             ),
             viewModel.events.first(),
         )
         assertEquals(listOf(LoggedEvent("league_table_share_tapped", emptyMap())), analytics.events.filter { it.name == "league_table_share_tapped" })
+    }
+
+    @Test
+    fun theSharedTableCarriesTheLeagueLinkWhenThereIsALinksDomain() = runTest {
+        linksHost = "links.mobtt.example"
+        data.standings = table
+        val viewModel = viewModel()
+
+        viewModel.onAction(LeagueDetailAction.ShareClicked)
+
+        assertEquals("https://links.mobtt.example/l/l1", assertIs<LeagueDetailEvent.ShareLeagueTable>(viewModel.events.first()).link)
     }
 
     @Test

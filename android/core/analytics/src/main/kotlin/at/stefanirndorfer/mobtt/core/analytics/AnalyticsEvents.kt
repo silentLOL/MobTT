@@ -16,6 +16,9 @@ object AnalyticsEvent {
     const val TEAM_SHARE_TAPPED = "team_share_tapped"
     const val FIXTURE_SHARE_TAPPED = "fixture_share_tapped"
     const val FIXTURE_LINK_OPENED = "fixture_link_opened"
+    const val PLAYER_LINK_OPENED = "player_link_opened"
+    const val LEAGUE_LINK_OPENED = "league_link_opened"
+    const val TEAM_LINK_OPENED = "team_link_opened"
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
     const val SUPPORT_LINK_OPENED = "support_link_opened"
     const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
@@ -121,6 +124,12 @@ fun AnalyticsTracker.teamShareTapped() = logEvent(AnalyticsEvent.TEAM_SHARE_TAPP
 fun AnalyticsTracker.reviewPromptRequested() = logEvent(AnalyticsEvent.REVIEW_PROMPT_REQUESTED, emptyMap())
 
 fun AnalyticsTracker.fixtureLinkOpened(start: String) = logEvent(AnalyticsEvent.FIXTURE_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.playerLinkOpened(start: String) = logEvent(AnalyticsEvent.PLAYER_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.leagueLinkOpened(start: String) = logEvent(AnalyticsEvent.LEAGUE_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.teamLinkOpened(start: String) = logEvent(AnalyticsEvent.TEAM_LINK_OPENED, mapOf(AnalyticsParam.START to start))
 
 fun AnalyticsTracker.fixtureShareTapped(status: String) = logEvent(AnalyticsEvent.FIXTURE_SHARE_TAPPED, mapOf(AnalyticsParam.STATUS to status))
 

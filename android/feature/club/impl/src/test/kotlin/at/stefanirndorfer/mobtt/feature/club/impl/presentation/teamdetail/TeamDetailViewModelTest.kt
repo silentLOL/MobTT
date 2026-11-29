@@ -4,6 +4,7 @@ import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.Standing
@@ -48,6 +49,7 @@ class TeamDetailViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private var teamShareEnabled = true
+    private var linksHost: String? = null
 
     private fun TestScope.viewModel(): TeamDetailViewModel {
         val viewModel = TeamDetailViewModel(
@@ -60,6 +62,7 @@ class TeamDetailViewModelTest {
             snackbar = snackbar,
             teamSharing = TeamSharing(teamShareEnabled),
             analytics = analytics,
+            links = FixtureLinks(linksHost, sharingEnabled = true),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -254,11 +257,24 @@ class TeamDetailViewModelTest {
                         standing = Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9),
                         nextFixture = null,
                     ),
+                    link = null,
                 ),
             ),
             events,
         )
         assertEquals(listOf(LoggedEvent("team_share_tapped", emptyMap())), analytics.events.filter { it.name == "team_share_tapped" })
+    }
+
+    @Test
+    fun theSharedTeamCarriesItsLinkWhenThereIsALinksDomain() = runTest {
+        linksHost = "links.mobtt.example"
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertEquals("https://links.mobtt.example/t/t1", assertIs<TeamDetailEvent.ShareTeam>(events.single()).link)
     }
 
     @Test

@@ -27,11 +27,12 @@ val clubModule = module {
             get(),
             leagueTableSharing = get(),
             analytics = get(),
+            links = get(),
             reportsScreenView = params.get<Boolean>(3),
         )
     }
     viewModel { LeagueTabViewModel(get(), get(), get()) }
     viewModel { params -> FixtureDetailViewModel(params.get<String>(), get(), get(), get(), get()) }
     viewModel { FixtureLinkViewModel(get(), get()) }
-    viewModel { params -> TeamDetailViewModel(params.get<String>(), get(), get(), get(), get(), get(), get(), teamSharing = get(), analytics = get()) }
+    viewModel { params -> TeamDetailViewModel(params.get<String>(), get(), get(), get(), get(), get(), get(), teamSharing = get(), analytics = get(), links = get()) }
 }

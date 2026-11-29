@@ -95,11 +95,11 @@ fun PlayerDetailRoute(
         pendingShare?.let { event ->
             // Cleared only once shared: leaving the composition would cancel the save.
             ShareImageCapture(
-                link = null,
+                link = event.link,
                 modifier = Modifier.matchParentSize(),
                 onCaptured = { image ->
                     try {
-                        val content = context.ratingHistoryShare(event.share)
+                        val content = context.ratingHistoryShare(event.share, event.link)
                         context.shareViaChooser(textOnly = content, withImage = content, image = image, chooserTitle = chooserTitle)
                     } finally {
                         pendingShare = null

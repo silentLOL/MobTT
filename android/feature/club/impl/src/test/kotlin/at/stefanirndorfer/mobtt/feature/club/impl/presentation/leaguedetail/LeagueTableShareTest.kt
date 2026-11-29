@@ -28,7 +28,7 @@ class LeagueTableShareTest {
     fun theSharedTextNamesTheLeagueAndWhenTheTableWasDrawnInEnglish() {
         assertEquals(
             ShareContent(subject = "1. Landesliga Herren – League table", text = "League table: 1. Landesliga Herren, as of Nov 29, 2026"),
-            RuntimeEnvironment.getApplication().leagueTableShare(share),
+            RuntimeEnvironment.getApplication().leagueTableShare(share, link = null),
         )
     }
 
@@ -37,7 +37,16 @@ class LeagueTableShareTest {
     fun theSharedTextNamesTheLeagueAndWhenTheTableWasDrawnInGerman() {
         assertEquals(
             ShareContent(subject = "1. Landesliga Herren – Ligatabelle", text = "Ligatabelle: 1. Landesliga Herren, Stand 29.11.2026"),
-            RuntimeEnvironment.getApplication().leagueTableShare(share),
+            RuntimeEnvironment.getApplication().leagueTableShare(share, link = null),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theLeagueLinkEndsTheSharedText() {
+        assertEquals(
+            "League table: 1. Landesliga Herren, as of Nov 29, 2026\n\nhttps://links.mobtt.example/l/l1",
+            RuntimeEnvironment.getApplication().leagueTableShare(share, link = "https://links.mobtt.example/l/l1").text,
         )
     }
 }

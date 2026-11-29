@@ -31,7 +31,7 @@
         <meta-data
             android:name="google_analytics_automatic_screen_reporting_enabled"
             android:value="false" />
-        <!-- singleTask: a Fixture link reaching the running app arrives in onNewIntent instead of a second activity. -->
+        <!-- singleTask: a link reaching the running app arrives in onNewIntent instead of a second activity. -->
         <activity
             android:exported="true"
             android:launchMode="singleTask"
@@ -42,7 +42,7 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Fixture links (ADR-0011), verified against the links domain's assetlinks.json. -->
+            <!-- Fixture, Player, League and Team links (ADR-0011), verified against the links domain's assetlinks.json. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -52,6 +52,9 @@
                 <data android:scheme="https" />
                 <data android:host="${linksHost}" />
                 <data android:pathPrefix="/f/" />
+                <data android:pathPrefix="/p/" />
+                <data android:pathPrefix="/l/" />
+                <data android:pathPrefix="/t/" />
             </intent-filter>
         </activity>
     </application>
