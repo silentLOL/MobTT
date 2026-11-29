@@ -53,6 +53,7 @@ import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShare
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShareCaption
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.mapsWebUrl
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.venueLines
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailEvent
@@ -248,7 +249,7 @@ private fun VenueLink(lines: String, onClick: () -> Unit) {
  */
 private fun Context.openInMaps(query: String) {
     val encoded = Uri.encode(query)
-    val candidates = listOf("geo:0,0?q=$encoded", "https://www.google.com/maps/search/?api=1&query=$encoded")
+    val candidates = listOf("geo:0,0?q=$encoded", mapsWebUrl(query))
     for (uri in candidates) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
