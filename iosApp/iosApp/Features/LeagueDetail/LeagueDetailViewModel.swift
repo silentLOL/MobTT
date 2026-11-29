@@ -32,6 +32,8 @@ final class LeagueDetailViewModel {
     /// The Players of the loaded ranking, by ID, so a tapped one can be saved before their screen opens.
     @ObservationIgnored private var rankedPlayers: [String: Player] = [:]
     @ObservationIgnored private let snackbar: SnackbarController
+    @ObservationIgnored private let leagueTableShareEnabled: Bool
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     private let reportsScreenView: Bool
@@ -46,6 +48,8 @@ final class LeagueDetailViewModel {
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         snackbar: SnackbarController = .shared,
+        leagueTableShareEnabled: Bool = KoinHelper.shared.isLeagueTableShareEnabled(),
+        now: @escaping () -> Date = Date.init,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         reportsScreenView: Bool = true
     ) {
@@ -59,6 +63,8 @@ final class LeagueDetailViewModel {
         self.observeUserContext = observeUserContext
         self.rememberPlayer = rememberPlayer
         self.snackbar = snackbar
+        self.leagueTableShareEnabled = leagueTableShareEnabled
+        self.now = now
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.leagueDetail)
     }
@@ -90,6 +96,8 @@ final class LeagueDetailViewModel {
             }
         case .tabSelected(let tab):
             selectTab(tab)
+        case .shareClicked:
+            shareTable()
         case .teamClicked(let teamId):
             analytics.detailOpened(kind: AnalyticsKind.team, id: teamId, from: AnalyticsScreen.leagueDetail)
             eventStream.yield(.openTeam(teamId: teamId))
@@ -108,6 +116,17 @@ final class LeagueDetailViewModel {
             detail.onlyTeamFixtures = enabled
             uiState = .content(detail)
         }
+    }
+
+    private func shareTable() {
+        guard case .content(let detail) = uiState, detail.canShare else { return }
+        analytics.leagueTableShareTapped()
+        eventStream.yield(.shareLeagueTable(LeagueTableShare(
+            leagueName: detail.leagueName,
+            standings: detail.standings,
+            highlightIsMyTeam: detail.highlightIsMyTeam,
+            drawnOn: now()
+        )))
     }
 
     private func selectTab(_ tab: LeagueDetailTab) {
@@ -221,6 +240,7 @@ final class LeagueDetailViewModel {
         detail.selectedTab = selectedTab
         detail.ranking = ranking
         detail.myPlayerId = myPlayerId
+        detail.shareEnabled = leagueTableShareEnabled
         return detail
     }
 

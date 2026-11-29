@@ -583,6 +583,73 @@ struct LeagueDetailViewModelTests {
         ])
     }
 
+    @Test func aTableCanBeSharedWhenSharingIsOnAndItHasATeam() async {
+        let viewModel = makeViewModel(leagueTableShareEnabled: true) { _ in self.twoTeamLeague() }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else {
+            Issue.record("Expected content")
+            return
+        }
+        #expect(detail.canShare)
+    }
+
+    @Test func aTableCannotBeSharedWhenSharingIsOffOrTheTableIsEmpty() async {
+        let off = makeViewModel(leagueTableShareEnabled: false) { _ in self.twoTeamLeague() }
+        let empty = makeViewModel(leagueTableShareEnabled: true) { _ in
+            DataResultSuccess(value: LeagueDetail(league: League(id: "l1", name: "Liga"), standings: []))
+        }
+
+        off.loadIfNeeded()
+        empty.loadIfNeeded()
+        await settle(off)
+        await settle(empty)
+
+        for viewModel in [off, empty] {
+            guard case .content(let detail) = viewModel.uiState else {
+                Issue.record("Expected content")
+                continue
+            }
+            #expect(!detail.canShare)
+        }
+    }
+
+    @Test func tappingShareLogsItAndSendsTheTableWithTheMarkedTeam() async {
+        let analytics = RecordingAnalyticsTracker()
+        let drawnOn = Date(timeIntervalSince1970: 1_795_000_000)
+        let viewModel = makeViewModel(highlightTeamId: "t2", analytics: analytics, leagueTableShareEnabled: true, now: { drawnOn }) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        let expected = LeagueTableShare(
+            leagueName: "Liga",
+            standings: [
+                StandingRowUi(id: "t1", position: 1, teamName: "One", played: 2, points: 4, isThisTeam: false, opensTeam: true),
+                StandingRowUi(id: "t2", position: 2, teamName: "Two", played: 2, points: 2, isThisTeam: true, opensTeam: true),
+            ],
+            highlightIsMyTeam: true,
+            drawnOn: drawnOn
+        )
+        #expect(await events.next() == .shareLeagueTable(expected))
+        #expect(analytics.events.contains(LoggedEvent("league_table_share_tapped", [:])))
+    }
+
+    @Test func tappingShareWithSharingOffDoesNothing() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, leagueTableShareEnabled: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.shareClicked)
+
+        #expect(!analytics.events.contains(LoggedEvent("league_table_share_tapped", [:])))
+    }
+
     private func twoTeamLeague() -> DataResult {
         DataResultSuccess(value: LeagueDetail(
             league: League(id: "l1", name: "Liga"),
@@ -610,6 +677,8 @@ struct LeagueDetailViewModelTests {
         openedFromTeamId: String? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         reportsScreenView: Bool = true,
+        leagueTableShareEnabled: Bool = false,
+        now: @escaping () -> Date = Date.init,
         observeUserContext: AsyncStream<DataResult> = AsyncStream { $0.finish() },
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         loadRanking: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
@@ -627,6 +696,8 @@ struct LeagueDetailViewModelTests {
             observeUserContext: observeUserContext,
             rememberPlayer: rememberPlayer,
             snackbar: snackbar ?? SnackbarController(),
+            leagueTableShareEnabled: leagueTableShareEnabled,
+            now: now,
             analytics: analytics,
             reportsScreenView: reportsScreenView
         )

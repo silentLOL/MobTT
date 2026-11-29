@@ -58,11 +58,16 @@ struct LeagueDetailUi: Equatable {
     /// A Team highlighted without coming from its own screen is one of My Teams: only the League tab opens a League that way. It is then called "my Team" rather than "this Team".
     var highlightIsMyTeam = false
     var onlyTeamFixtures = false
+    /// Whether sharing the League table is switched on.
+    var shareEnabled = false
     /// Nil until the user picks a list; it is not saved, so the page always starts from its default.
     var chosenFixtureList: LeagueFixtureList?
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
     /// Marks My Player in the ranking.
     var myPlayerId: String?
+
+    /// Sharing is on and at least one Team is in the table, so never while loading, failed or empty.
+    var canShare: Bool { shareEnabled && !standings.isEmpty }
 
     func isMyPlayer(_ playerId: String) -> Bool { playerId == myPlayerId }
 

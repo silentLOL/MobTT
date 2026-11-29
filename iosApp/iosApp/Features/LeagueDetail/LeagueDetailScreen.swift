@@ -6,6 +6,8 @@ struct LeagueDetailRoute: View {
     let onOpenTeam: (_ teamId: String) -> Void
     let onOpenFixture: (_ fixtureId: String) -> Void
     let onOpenPlayer: (_ playerId: String) -> Void
+    @State private var share: ShareContent?
+    @Environment(\.displayScale) private var displayScale
 
     init(
         leagueId: String,
@@ -37,9 +39,20 @@ struct LeagueDetailRoute: View {
                     case .openTeam(let teamId): onOpenTeam(teamId)
                     case .openFixture(let fixtureId): onOpenFixture(fixtureId)
                     case .openPlayer(let playerId): onOpenPlayer(playerId)
+                    case .shareLeagueTable(let table): share = shareContent(of: table)
                     }
                 }
             }
+            .sheet(item: $share) { content in
+                ShareSheetView(content: content)
+                    .presentationDetents([.medium, .large])
+            }
+    }
+
+    /// The picture with its short text; the text alone when the picture cannot be drawn.
+    private func shareContent(of table: LeagueTableShare) -> ShareContent {
+        let text = table.content()
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: nil, scale: displayScale) { LeagueTableShareCardView(share: table) })
     }
 }
 
@@ -88,6 +101,9 @@ private struct ContentView: View {
         detail.highlightIsMyTeam ? String(localized: "league_detail_my_team_badge") : String(localized: "team_detail_this_team_badge")
     }
 
+    /// The Share button belongs to the League table, so it shows on that tab only.
+    private var showsShare: Bool { detail.canShare && detail.selectedTab == .standings }
+
     private var tabTitles: [String] {
         LeagueDetailTab.allCases.map(\.title)
     }
@@ -109,13 +125,18 @@ private struct ContentView: View {
         VStack(spacing: 0) {
             BatHeroCardView {
                 VStack(alignment: .leading, spacing: BatSpacing.sm) {
-                    BatHeroPillRowView(text: String(localized: "league_detail_hero_overline"))
+                    BatHeroPillRowView(text: String(localized: "league_detail_hero_overline")) {
+                        if showsShare {
+                            BatIconButtonView(icon: .share, accessibilityText: String(localized: "league_detail_table_share_button_cd")) { onAction(.shareClicked) }
+                        }
+                    }
                     Text(detail.leagueName)
                         .batTextStyle(BatTypography.display)
                         .foregroundStyle(BatColor.onHero)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                // The Share button keeps its own element, so the hero's text is not combined with it.
+                .accessibilityElement(children: showsShare ? .contain : .combine)
             }
             .padding(BatSpacing.lg)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }

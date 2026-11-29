@@ -10,6 +10,7 @@ enum AnalyticsEvent {
     static let settingChanged = "setting_changed"
     static let ratingInfoOpened = "rating_info_opened"
     static let ratingHistoryShareTapped = "rating_history_share_tapped"
+    static let leagueTableShareTapped = "league_table_share_tapped"
     static let reviewPromptRequested = "review_prompt_requested"
     static let fixtureShareTapped = "fixture_share_tapped"
     static let fixtureLinkOpened = "fixture_link_opened"
@@ -137,6 +138,10 @@ extension AnalyticsTracker {
 
     func ratingHistoryShareTapped() {
         logEvent(AnalyticsEvent.ratingHistoryShareTapped, parameters: [:])
+    }
+
+    func leagueTableShareTapped() {
+        logEvent(AnalyticsEvent.leagueTableShareTapped, parameters: [:])
     }
 
     func reviewPromptRequested() {
