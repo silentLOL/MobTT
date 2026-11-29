@@ -11,7 +11,7 @@ enum FixtureShare {
         timeZone: TimeZone = .current
     ) -> ShareContent {
         let text = Strings(locale: locale)
-        var blocks = [resultAndKickoff(detail, text, timeZone) + [detail.venue, detail.address].compactMap { $0 }]
+        var blocks = [resultAndKickoff(detail, text, timeZone) + detail.venueLines + mapLink(detail)]
         if detail.score != nil {
             let lines = detail.matches.map { match in
                 let kind = match.isDoubles ? text("fixture_detail_match_doubles") : text("fixture_detail_match_singles")
@@ -27,7 +27,8 @@ enum FixtureShare {
         return share(detail, blocks, text)
     }
 
-    /// The short text next to the share image, which carries the rest: the result, the kickoff and any Fixture `link`.
+    /// The short text next to the share image, which carries the rest: the result, the kickoff, the map link of a
+    /// Scheduled Fixture and any Fixture `link`.
     static func caption(
         detail: FixtureDetailUi,
         link: String?,
@@ -35,7 +36,13 @@ enum FixtureShare {
         timeZone: TimeZone = .current
     ) -> ShareContent {
         let text = Strings(locale: locale)
-        return share(detail, [resultAndKickoff(detail, text, timeZone)] + (link.map { [[$0]] } ?? []), text)
+        return share(detail, [resultAndKickoff(detail, text, timeZone) + mapLink(detail)] + (link.map { [[$0]] } ?? []), text)
+    }
+
+    /// Where a Scheduled Fixture is played, as a link that opens a map; empty for a Finished one, or without a Venue name and address.
+    private static func mapLink(_ detail: FixtureDetailUi) -> [String] {
+        guard detail.score == nil, let searchText = detail.venueSearchText else { return [] }
+        return [MapsWeb.searchLink(searchText)]
     }
 
     private static func share(_ detail: FixtureDetailUi, _ blocks: [[String]], _ text: Strings) -> ShareContent {

@@ -18,3 +18,14 @@ enum AppleMaps {
         return components.url!
     }
 }
+
+enum MapsWeb {
+    /// Characters Android's `Uri.encode` leaves as they are, so a link reads the same from either platform.
+    private static let unescaped = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~'()*")
+
+    /// A web page that searches Google Maps for `text`. Opens in any browser, so unlike an Apple Maps link it also works
+    /// when pasted into a chat with someone on Android.
+    static func searchLink(_ text: String) -> String {
+        "https://www.google.com/maps/search/?api=1&query=" + (text.addingPercentEncoding(withAllowedCharacters: unescaped) ?? text)
+    }
+}
