@@ -15,5 +15,6 @@ The Club screen, the League tab and League detail (hero, standings, and the Fixt
 
 - [ ] Club, League tab and League detail (each page) show skeletons while loading, on both platforms
 - [ ] No-connection raises one snackbar per screen; other failures stay inline-only
+- [ ] The Club screen's Association and Club picker reports no connection (pass `onNoConnection` to its `AssociationClubPicker` on Android, the sheet loads on iOS)
 - [ ] `no_connection_shown` is sent with `screen`
 - [ ] The existing League detail ViewModel tests keep passing and cover the new behaviour on both platforms; previews cover each skeleton

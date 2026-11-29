@@ -1,14 +1,12 @@
 package at.stefanirndorfer.mobtt.core.ui.directory
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,13 +109,7 @@ fun AssociationClubSheetContent(
             )
         }
         if (sheet.isLoading) {
-            val loadingLabel = stringResource(R.string.player_detail_loading_cd)
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    modifier = Modifier.semantics { contentDescription = loadingLabel },
-                    color = BatDesign.colors.brand,
-                )
-            }
+            DirectoryListSkeletonView(stringResource(R.string.player_detail_loading_cd))
         } else {
             DirectoryPickerView(
                 query = sheet.query,

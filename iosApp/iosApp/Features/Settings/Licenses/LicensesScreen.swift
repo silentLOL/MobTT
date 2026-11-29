@@ -17,9 +17,7 @@ struct LicensesScreen: View {
     var body: some View {
         Group {
             if state.isLoading {
-                ProgressView()
-                    .accessibilityLabel(Text("licenses_loading_cd"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LicensesSkeletonView(loadingLabel: String(localized: "licenses_loading_cd"))
             } else if state.groups.isEmpty {
                 BatEmptyStateView(
                     icon: .info,

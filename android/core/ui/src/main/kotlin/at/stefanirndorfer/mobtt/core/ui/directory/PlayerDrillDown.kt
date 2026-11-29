@@ -6,6 +6,7 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -21,6 +22,7 @@ class PlayerDrillDown(
     private val listAssociations: ListAssociationsUseCase,
     private val listLeagues: ListLeaguesUseCase,
     private val listLeaguePlayers: ListLeaguePlayersUseCase,
+    private val onNoConnection: () -> Unit = {},
 ) {
     /**
      * An unreachable XTTV reads as an empty step rather than an error. The Players step emits again as Club names
@@ -38,6 +40,9 @@ class PlayerDrillDown(
         }
     }.catch { e ->
         if (e is DataUnavailable) {
+            if (e is NoConnection) {
+                onNoConnection()
+            }
             emit(emptyList())
         } else {
             throw e

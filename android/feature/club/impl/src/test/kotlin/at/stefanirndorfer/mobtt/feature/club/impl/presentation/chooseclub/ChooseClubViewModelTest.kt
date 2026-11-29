@@ -1,6 +1,8 @@
 package at.stefanirndorfer.mobtt.feature.club.impl.presentation.chooseclub
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
@@ -22,6 +24,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChooseClubViewModelTest {
     private val data = FakeClubData()
+    private val snackbar = SnackbarController()
     private val analytics = RecordingAnalyticsTracker()
 
     @Before
@@ -30,7 +33,7 @@ class ChooseClubViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), analytics)
+    private fun viewModel() = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), snackbar, analytics)
 
     @Test
     fun choosingAnAssociationThenAClubSavesMyClubAndFinishes() = runTest {
@@ -43,6 +46,28 @@ class ChooseClubViewModelTest {
 
         assertEquals(listOf<UserSelection>(UserSelection.MyClub("c1")), data.saved)
         assertEquals(ChooseClubEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
+    fun noConnectionWhileASheetLoadsShowsOneSnackbarAndOneEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "choose_club"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aSheetFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(emptyList(), snackbar.messages)
     }
 
     @Test

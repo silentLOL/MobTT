@@ -22,6 +22,7 @@ final class HomeViewModel {
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let searchClubs: (String) async -> [Club]
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     @ObservationIgnored private let searchEvents: SearchEvents
@@ -35,6 +36,7 @@ final class HomeViewModel {
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         playerLoaders: PlayerDrillDownLoaders = .live,
         searchClubs: @escaping (String) async -> [Club] = { (try? await KoinHelper.shared.getSearchClubsUseCase().invoke(query: $0)) ?? [] },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         searchSettle: Duration = .seconds(1)
     ) {
@@ -45,6 +47,7 @@ final class HomeViewModel {
         self.removeFavorite = removeFavorite
         self.playerDrillDown = PlayerDrillDown(loaders: playerLoaders)
         self.searchClubs = searchClubs
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.home)
         self.searchEvents = SearchEvents(tracker: analytics, screen: AnalyticsScreen.home, settle: searchSettle)
@@ -128,7 +131,10 @@ final class HomeViewModel {
         for await result in observeUserContext {
             switch onEnum(of: result) {
             case .success(let success): selection = (success.value as? UserContext)?.toSelectionUi() ?? .none
-            case .unavailable, .noConnection: selection = .unavailable
+            case .unavailable: selection = .unavailable
+            case .noConnection:
+                selection = .unavailable
+                reportNoConnection()
             }
             hasSelection = true
         }
@@ -138,9 +144,19 @@ final class HomeViewModel {
         for await result in observeHomeFavorites {
             switch onEnum(of: result) {
             case .success(let success): favorites = (success.value as? [ResolvedFavorite])?.map { $0.toUi() } ?? []
-            case .unavailable, .noConnection: favorites = []
+            case .unavailable: favorites = []
+            case .noConnection:
+                favorites = []
+                reportNoConnection()
             }
             hasFavorites = true
+        }
+    }
+
+    /// Home has no retry of its own, so the snackbar only says why Home came up empty.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection()) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.home)
         }
     }
 

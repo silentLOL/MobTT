@@ -8,6 +8,7 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
  * Association, then one of its Clubs, each chosen in a bottom sheet. A sheet's entries are loaded when it opens and
  * filtered locally as the user types. A screen owns one, runs it in its ViewModel's [scope], and reacts to the
  * choices through [onAssociationChanged] and [onClubChosen]; both fire only when the choice actually changes.
+ * [onNoConnection] runs when a sheet could not load because the device has no internet connection.
  */
 class AssociationClubPicker(
     private val scope: CoroutineScope,
@@ -27,6 +29,7 @@ class AssociationClubPicker(
     private val listAssociationClubs: ListAssociationClubsUseCase,
     private val onAssociationChanged: () -> Unit = {},
     private val onClubChosen: (PickedUi) -> Unit = {},
+    private val onNoConnection: () -> Unit = {},
 ) {
     private val mutableState = MutableStateFlow(AssociationClubUi())
     val state: StateFlow<AssociationClubUi> = mutableState.asStateFlow()
@@ -94,6 +97,9 @@ class AssociationClubPicker(
             }
         }
     } catch (e: DataUnavailable) {
+        if (e is NoConnection) {
+            onNoConnection()
+        }
         emptyList()
     }
 

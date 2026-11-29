@@ -4,6 +4,8 @@ import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
@@ -17,6 +19,7 @@ import at.stefanirndorfer.mobtt.domain.club.LeagueRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.Standing
 import at.stefanirndorfer.mobtt.domain.club.Team
@@ -68,13 +71,17 @@ private class FakeData :
     UserSelectionRepository,
     FavoritesRepository {
     var unavailable = false
+    var offline = false
     var teams = listOf(Team("t1", "Olympic 1", "c1", "l1"))
 
     private val club = Club("c1", "TTC Olympic", "a1")
 
     private fun <T> read(value: T): T {
         if (unavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return value
     }
@@ -139,6 +146,7 @@ private class FakeData :
 class HomeViewModelTest {
     private val data = FakeData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -158,10 +166,44 @@ class HomeViewModelTest {
             listAssociations = ListAssociationsUseCase(data),
             listLeagues = ListLeaguesUseCase(data),
             listLeaguePlayers = ListLeaguePlayersUseCase(data, data),
+            snackbar = snackbar,
             analytics = analytics,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
+    }
+
+    @Test
+    fun noConnectionShowsOneSnackbarWithoutAnActionAndOneEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(HomeSelectionUi.Unavailable, viewModel.uiState.value.selection)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "home"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun noConnectionWhileTheFavoritePickerSearchesShowsTheSnackbar() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.onAction(HomeAction.AddFavoriteClicked)
+
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
     }
 
     @Test

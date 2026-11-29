@@ -13,7 +13,7 @@ import org.koin.dsl.module
 
 val clubModule = module {
     viewModel { params -> ClubViewModel(params.get<ClubSource>(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { ChooseClubViewModel(get(), get(), get(), get()) }
+    viewModel { ChooseClubViewModel(get(), get(), get(), get(), get()) }
     viewModel { params ->
         LeagueDetailViewModel(
             params.get<String>(0),

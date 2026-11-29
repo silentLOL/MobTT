@@ -10,6 +10,8 @@ import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.analytics.myClubSelected
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
@@ -44,6 +46,7 @@ class ChooseClubViewModel(
     listAssociations: ListAssociationsUseCase,
     listAssociationClubs: ListAssociationClubsUseCase,
     private val setMyClub: SetMyClubUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -56,6 +59,7 @@ class ChooseClubViewModel(
         listAssociations = listAssociations,
         listAssociationClubs = listAssociationClubs,
         onClubChosen = ::save,
+        onNoConnection = { snackbar.showNoConnection(analytics, AnalyticsScreen.CHOOSE_CLUB) },
     )
     val uiState: StateFlow<AssociationClubUi> = picker.state
 

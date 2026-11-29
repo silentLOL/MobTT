@@ -53,6 +53,30 @@ struct PlayersViewModelTests {
         #expect(entryIds(viewModel) == ["a1", "a2"])
     }
 
+    @Test func noConnectionWhileASheetLoadsShowsTheErrorAndOneSnackbarWithTheSheetRetry() async {
+        var failing = true
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(
+            loadAssociations: { failing ? self.noConnection : self.success(self.associations) },
+            snackbar: snackbar,
+            analytics: analytics
+        )
+
+        viewModel.onAction(.associationRowClicked)
+        await waitUntil { viewModel.uiState.sheet?.content != .loading }
+
+        #expect(viewModel.uiState.sheet?.content == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "players"])])
+
+        failing = false
+        snackbar.performAction()
+        await waitUntil { viewModel.uiState.sheet?.content != .loading }
+
+        #expect(entryIds(viewModel) == ["a1", "a2"])
+    }
+
     @Test func choosingAnAssociationClosesTheSheetAndEnablesTheClubRow() async {
         let viewModel = await chooseAssociation(makeViewModel())
 

@@ -157,7 +157,7 @@ final class PlayersViewModel {
             associations = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadAssociations] in
-                let result = await self.read(loadAssociations) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
+                let result = await self.read(loadAssociations, onNoConnection: reportSheetNoConnection) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
                 guard !Task.isCancelled else { return }
                 associations = result
             }
@@ -167,7 +167,7 @@ final class PlayersViewModel {
             clubs = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadClubs] in
-                let result = await self.read({ try await loadClubs(association.id) }) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
+                let result = await self.read({ try await loadClubs(association.id) }, onNoConnection: reportSheetNoConnection) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
                 guard !Task.isCancelled else { return }
                 clubs = result
             }
@@ -249,6 +249,13 @@ final class PlayersViewModel {
     /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
     private func reportNoConnection() {
         if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: screen)
+        }
+    }
+
+    /// A sheet that could not load keeps its error and its own retry; the snackbar says why and offers the same retry.
+    private func reportSheetNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.sheetRetryClicked) })) {
             analytics.noConnectionShown(screen: screen)
         }
     }

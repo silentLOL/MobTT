@@ -26,6 +26,28 @@ struct HomeViewModelSelectionTests {
         #expect(viewModel.uiState.selection == .club(name: "Nussdorf TTC", associationName: "WTTV", clubId: "c1"))
     }
 
+    @Test func noConnectionShowsOneSnackbarWithoutAnActionAndOneEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(userContext: [offline, offline], analytics: analytics, snackbar: snackbar)
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState.selection == .unavailable)
+        #expect(snackbar.messages == [.noConnection()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "home"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(userContext: [DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil))], snackbar: snackbar)
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState.selection == .unavailable)
+        #expect(snackbar.messages.isEmpty)
+    }
+
     @Test func nothingChosenShowsThePromptToChoose() async {
         let viewModel = makeViewModel(userContext: [DataResultSuccess(value: UserContextNone.shared)])
 
@@ -81,7 +103,9 @@ struct HomeViewModelSelectionTests {
     }
 
     private func makeViewModel(
-        userContext: [DataResult] = [DataResultSuccess(value: UserContextNone.shared)]
+        userContext: [DataResult] = [DataResultSuccess(value: UserContextNone.shared)],
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
+        snackbar: SnackbarController? = nil
     ) -> HomeViewModel {
         HomeViewModel(
             observeUserContext: finite(userContext),
@@ -90,9 +114,13 @@ struct HomeViewModelSelectionTests {
             addFavorite: { _ in },
             removeFavorite: { _ in },
             playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in [] }
+            searchClubs: { _ in [] },
+            snackbar: snackbar ?? SnackbarController(),
+            analytics: analytics
         )
     }
+
+    private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private func finite<T>(_ values: [T]) -> AsyncStream<T> {
         AsyncStream { continuation in

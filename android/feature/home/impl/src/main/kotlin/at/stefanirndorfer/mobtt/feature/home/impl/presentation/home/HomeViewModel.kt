@@ -16,9 +16,12 @@ import at.stefanirndorfer.mobtt.core.ui.directory.filteredBy
 import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerPath
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
@@ -75,6 +78,7 @@ class HomeViewModel(
     listAssociations: ListAssociationsUseCase,
     listLeagues: ListLeaguesUseCase,
     listLeaguePlayers: ListLeaguePlayersUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -82,7 +86,7 @@ class HomeViewModel(
     }
 
     private val searchEvents = SearchEvents(viewModelScope, analytics, AnalyticsScreen.HOME)
-    private val drillDown = PlayerDrillDown(listAssociations, listLeagues, listLeaguePlayers)
+    private val drillDown = PlayerDrillDown(listAssociations, listLeagues, listLeaguePlayers, onNoConnection = ::reportNoConnection)
     private val pickerInput = MutableStateFlow<PickerInput?>(null)
     private var loaded: PickerResult? = null
 
@@ -95,8 +99,8 @@ class HomeViewModel(
         }
 
     private val baseState: Flow<HomeUiState> = combine(
-        observeUserContext().map { it.toSelectionUi() }.catchUnavailable(HomeSelectionUi.Unavailable),
-        observeHomeFavorites().catchUnavailable(emptyList()),
+        observeUserContext().map { it.toSelectionUi() }.catchUnavailable(HomeSelectionUi.Unavailable, onNoConnection = ::reportNoConnection),
+        observeHomeFavorites().catchUnavailable(emptyList(), onNoConnection = ::reportNoConnection),
         observeFavorites(),
         pickerInput,
         pickerResult,
@@ -178,12 +182,18 @@ class HomeViewModel(
                 try {
                     searchClubs("").map { DirectoryEntryUi(it.id, it.name, subtitle = null, selected = false) }
                 } catch (e: DataUnavailable) {
+                    if (e is NoConnection) {
+                        reportNoConnection()
+                    }
                     emptyList()
                 },
             )
         }
         is PickerSource.Players -> drillDown.load(source.path)
     }
+
+    /** Home has no retry of its own, so the snackbar only says why Home or its picker came up empty. */
+    private fun reportNoConnection() = snackbar.showNoConnection(analytics, AnalyticsScreen.HOME)
 
     private fun toggle(favorite: Favorite) {
         viewModelScope.launch {

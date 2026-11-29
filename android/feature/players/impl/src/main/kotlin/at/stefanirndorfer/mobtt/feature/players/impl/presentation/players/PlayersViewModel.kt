@@ -17,6 +17,7 @@ import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
@@ -78,6 +79,7 @@ class PlayersViewModel(
         listAssociationClubs = listAssociationClubs,
         onAssociationChanged = ::clearPlayers,
         onClubChosen = ::chooseClub,
+        onNoConnection = { snackbar.showNoConnection(analytics, screen) },
     )
     private val listState = MutableStateFlow(PlayersListState())
 
