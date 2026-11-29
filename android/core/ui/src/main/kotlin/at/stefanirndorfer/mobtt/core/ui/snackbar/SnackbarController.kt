@@ -14,14 +14,20 @@ class SnackbarController {
     private var showing: SnackbarMessage? = null
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
-    fun show(message: SnackbarMessage) {
+    /** What is on screen first, then what waits. */
+    val messages: List<SnackbarMessage>
+        get() = synchronized(lock) { listOfNotNull(showing) + waiting }
+
+    /** Queues [message]; false when it was dropped as a repeat of the one showing or the last one waiting. */
+    fun show(message: SnackbarMessage): Boolean {
         synchronized(lock) {
             if (message == showing || message == waiting.lastOrNull()) {
-                return
+                return false
             }
             waiting.addLast(message)
         }
         wake.trySend(Unit)
+        return true
     }
 
     /** Suspends until a message is waiting and the previous one is [finished], then returns it. */

@@ -59,6 +59,7 @@ fun RatingHistorySectionView(
             loadingLabel = stringResource(R.string.player_detail_rating_history_loading_cd),
             unavailableText = stringResource(R.string.player_detail_rating_history_unavailable_body),
             onRetry = onRetry,
+            skeleton = { RatingHistorySkeletonView(stringResource(R.string.player_detail_rating_history_loading_cd)) },
         ) { history ->
             RatingHistoryView(history, section, onSpanChosen)
         }

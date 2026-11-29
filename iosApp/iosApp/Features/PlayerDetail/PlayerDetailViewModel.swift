@@ -31,6 +31,7 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let reviewVisit: any ReviewVisit
     @ObservationIgnored private var viewCounting: Task<Void, Never>?
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -48,6 +49,7 @@ final class PlayerDetailViewModel {
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         reviewVisit: any ReviewVisit = SharedReviewVisit(),
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.playerId = playerId
@@ -63,6 +65,7 @@ final class PlayerDetailViewModel {
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
         self.reviewVisit = reviewVisit
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.playerDetail)
     }
@@ -193,6 +196,9 @@ final class PlayerDetailViewModel {
             let result = try? await loadTeams(player)
             guard !Task.isCancelled else { return }
             guard let result, case .success(let success) = onEnum(of: result), let teams = success.value as? PlayerTeams else {
+                if let result, case .noConnection = onEnum(of: result) {
+                    reportNoConnection()
+                }
                 updateContent { $0.teams = .unavailable }
                 return
             }
@@ -258,6 +264,20 @@ final class PlayerDetailViewModel {
         }
     }
 
+    /// Sections that fail together produce one snackbar (the controller drops a repeat). Its Retry reloads the sections that are unavailable now, not the ones that loaded.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.retryUnavailableSections() })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.playerDetail)
+        }
+    }
+
+    private func retryUnavailableSections() {
+        guard case .content(let detail) = uiState else { return }
+        if case .unavailable = detail.club { startClub() }
+        if case .unavailable = detail.teams { startTeams() }
+        if let history = detail.ratingHistory?.history, case .unavailable = history { startRatingHistory() }
+    }
+
     private func updateContent(_ change: (inout PlayerDetailUi) -> Void) {
         guard case .content(var detail) = uiState else { return }
         change(&detail)
@@ -274,7 +294,10 @@ final class PlayerDetailViewModel {
             guard !Task.isCancelled else { return nil }
             switch onEnum(of: result) {
             case .success(let success): return .loaded(map(success.value as? Item))
-            case .unavailable, .noConnection: return .unavailable
+            case .unavailable: return .unavailable
+            case .noConnection:
+                reportNoConnection()
+                return .unavailable
             }
         } catch {
             // Only cancellation can throw now.

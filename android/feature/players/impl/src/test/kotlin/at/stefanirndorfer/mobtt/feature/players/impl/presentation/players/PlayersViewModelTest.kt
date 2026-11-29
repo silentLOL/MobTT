@@ -3,6 +3,8 @@ package at.stefanirndorfer.mobtt.feature.players.impl.presentation.players
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetKind
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
@@ -12,6 +14,7 @@ import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -47,6 +50,7 @@ private class FakeDirectory :
     PlayerRepository,
     UserSelectionRepository {
     var unavailable = false
+    var offline = false
     val remembered = mutableListOf<Player>()
     val clubsWithoutTeams = mutableSetOf<String>()
     val saved = mutableListOf<UserSelection>()
@@ -55,7 +59,10 @@ private class FakeDirectory :
 
     private fun <T> read(value: T): T {
         if (unavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return value
     }
@@ -97,6 +104,7 @@ private class FakeDirectory :
 class PlayersViewModelTest {
     private val data = FakeDirectory()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -111,6 +119,7 @@ class PlayersViewModelTest {
         listClubPlayers = ListClubPlayersUseCase(data),
         rememberPlayer = RememberPlayerUseCase(data),
         setMyPlayer = SetMyPlayerUseCase(data, data),
+        snackbar = snackbar,
         analytics = analytics,
     )
 
@@ -228,6 +237,57 @@ class PlayersViewModelTest {
         data.unavailable = false
         viewModel.onAction(PlayersAction.RetryClicked)
         assertIs<PlayersListUi.Loaded>(viewModel.uiState.value.list)
+    }
+
+    @Test
+    fun noConnectionShowsUnavailableAndOneSnackbarAndEvent() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pickClub()
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "players"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+
+        viewModel.pickClub()
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsThePlayers() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pickClub()
+
+        data.unavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<PlayersListUi.Loaded>(viewModel.uiState.value.list)
+    }
+
+    @Test
+    fun aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.RetryClicked)
+
+        assertEquals(1, snackbar.messages.size)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
     }
 
     @Test

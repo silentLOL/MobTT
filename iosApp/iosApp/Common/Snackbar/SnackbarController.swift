@@ -47,13 +47,21 @@ final class SnackbarController {
         self.sleep = sleep
     }
 
-    func show(_ message: SnackbarMessage) {
-        guard message != current, message != waiting.last else { return }
+    /// What is on screen first, then what waits.
+    var messages: [SnackbarMessage] {
+        (current.map { [$0] } ?? []) + waiting
+    }
+
+    /// Queues `message`; false when it was dropped as a repeat of the one showing or the last one waiting.
+    @discardableResult
+    func show(_ message: SnackbarMessage) -> Bool {
+        guard message != current, message != waiting.last else { return false }
         if current == nil {
             present(message)
         } else {
             waiting.append(message)
         }
+        return true
     }
 
     /// The user used the action: it runs, and the message goes.

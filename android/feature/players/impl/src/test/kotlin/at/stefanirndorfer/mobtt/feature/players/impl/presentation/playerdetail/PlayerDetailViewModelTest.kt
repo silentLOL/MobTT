@@ -6,12 +6,15 @@ import androidx.lifecycle.ViewModelStore
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubRepository
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -88,6 +91,7 @@ private class FakePlayerData :
     UserSelectionRepository {
     var unavailable = false
     var clubUnavailable = false
+    var offline = false
     var teamsUnavailable = false
     var teamListReads = 0
 
@@ -120,7 +124,10 @@ private class FakePlayerData :
     override suspend fun getClub(id: String): Club? {
         sectionsGate?.await()
         if (clubUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(Club("c1", "TTC Olympic", "a1").takeIf { it.id == id })
     }
@@ -137,7 +144,10 @@ private class FakePlayerData :
         teamListReads++
         sectionsGate?.await()
         if (teamsUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(teams.filter { it.clubId == clubId })
     }
@@ -192,6 +202,7 @@ private val establishedWithFourViews = ReviewPromptState(
 class PlayerDetailViewModelTest {
     private val data = FakePlayerData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
     private val reviewStore = InMemoryReviewStore()
@@ -231,6 +242,7 @@ class PlayerDetailViewModelTest {
                 timeZone = TimeZone.UTC,
             ),
             appScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+            snackbar = snackbar,
             analytics = analytics,
             clock = fixedClock,
         )
@@ -289,6 +301,46 @@ class PlayerDetailViewModelTest {
 
         assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
         assertEquals(SectionUi.Unavailable, state.teams)
+    }
+
+    @Test
+    fun noConnectionOnSeveralSectionsShowsOneSnackbarAndOneEvent() = runTest {
+        data.clubUnavailable = true
+        data.teamsUnavailable = true
+        data.offline = true
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel().uiState.value)
+
+        assertEquals(SectionUi.Unavailable, state.club)
+        assertEquals(SectionUi.Unavailable, state.teams)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(LoggedEvent("no_connection_shown", mapOf("screen" to "player_detail")), analytics.events.last { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aSectionFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.clubUnavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(0, analytics.events.count { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheUnavailableSectionsOnly() = runTest {
+        data.clubUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+        val teamReadsBefore = data.teamListReads
+
+        data.clubUnavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel.uiState.value)
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
+        assertEquals(teamReadsBefore, data.teamListReads)
     }
 
     @Test

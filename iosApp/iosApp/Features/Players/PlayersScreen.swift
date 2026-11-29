@@ -87,10 +87,7 @@ struct PlayersScreen: View {
                 message: String(localized: "players_pick_club_body")
             )
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("club_loading_cd"))
-                .frame(maxWidth: .infinity)
+            PlayersListSkeletonView(loadingLabel: String(localized: "club_loading_cd"))
         case .error:
             VStack(spacing: BatSpacing.md) {
                 BatEmptyStateView(icon: .search, title: String(localized: "players_error_title"), message: String(localized: "players_error_body"))

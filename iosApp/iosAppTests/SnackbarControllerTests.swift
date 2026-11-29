@@ -109,4 +109,20 @@ struct SnackbarControllerTests {
 
         #expect(controller.current == second)
     }
+
+    @Test func showSaysWhetherTheMessageWasKept() {
+        let controller = makeController()
+
+        #expect(controller.show(first))
+        #expect(!controller.show(SnackbarMessage(text: "first")))
+        #expect(controller.show(second))
+    }
+
+    @Test func messagesListsWhatIsShowingThenWhatWaits() {
+        let controller = makeController()
+        controller.show(first)
+        controller.show(second)
+
+        #expect(controller.messages == [first, second])
+    }
 }

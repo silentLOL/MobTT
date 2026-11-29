@@ -3,17 +3,14 @@ package at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail
 import android.content.Context
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +52,10 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.p
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.preview.playerDetailSectionsLoadingPreview
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.preview.playerDetailSectionsUnavailablePreview
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.preview.playerDetailWithRatingHistoryPreview
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.ClubSectionSkeletonView
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.PlayerDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.RatingHistorySectionView
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.TeamsSectionSkeletonView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -89,20 +89,9 @@ fun PlayerDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        PlayerDetailUiState.Loading -> LoadingView(modifier)
+        PlayerDetailUiState.Loading -> PlayerDetailSkeletonView(stringResource(R.string.player_detail_loading_cd), modifier)
         PlayerDetailUiState.Unavailable -> UnavailableView(modifier)
         is PlayerDetailUiState.Content -> ContentView(state, onAction, modifier)
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.player_detail_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 
@@ -218,6 +207,7 @@ private fun ClubSectionView(club: SectionUi<PlayerClub?>, onAction: (PlayerDetai
             loadingLabel = stringResource(R.string.player_detail_club_loading_cd),
             unavailableText = stringResource(R.string.player_detail_club_unavailable_body),
             onRetry = { onAction(PlayerDetailAction.ClubRetryClicked) },
+            skeleton = { ClubSectionSkeletonView(stringResource(R.string.player_detail_club_loading_cd)) },
         ) { loaded ->
             loaded?.let {
                 LinkRowView(title = it.clubName, detail = it.associationCode, onClick = { onAction(PlayerDetailAction.ClubClicked) })
@@ -239,6 +229,7 @@ private fun TeamsSectionView(teams: SectionUi<PlayerTeams>, onAction: (PlayerDet
             loadingLabel = stringResource(R.string.player_detail_teams_loading_cd),
             unavailableText = stringResource(R.string.player_detail_teams_unavailable_body),
             onRetry = { onAction(PlayerDetailAction.TeamsRetryClicked) },
+            skeleton = { TeamsSectionSkeletonView(stringResource(R.string.player_detail_teams_loading_cd)) },
         ) { loaded ->
             Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
                 loaded.teams.forEach { team ->

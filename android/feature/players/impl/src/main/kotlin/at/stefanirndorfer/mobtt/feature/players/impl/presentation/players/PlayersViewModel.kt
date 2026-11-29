@@ -10,14 +10,18 @@ import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.myPlayerSelected
+import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
 import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyPlayerUseCase
@@ -55,6 +59,7 @@ class PlayersViewModel(
     private val listClubPlayers: ListClubPlayersUseCase,
     private val rememberPlayer: RememberPlayerUseCase,
     private val setMyPlayer: SetMyPlayerUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     private val screen = when (mode) {
@@ -141,7 +146,17 @@ class PlayersViewModel(
                 throw e
             } catch (e: DataUnavailable) {
                 listState.update { it.copy(list = PlayersListUi.Unavailable) }
+                if (e is NoConnection) {
+                    reportNoConnection()
+                }
             }
+        }
+    }
+
+    /** The inline "Can't load" state stays; the snackbar says why, and its Retry is the screen's own. */
+    private fun reportNoConnection() {
+        if (snackbar.show(SnackbarMessage.noConnection(onRetry = { onAction(PlayersAction.RetryClicked) }))) {
+            analytics.noConnectionShown(screen)
         }
     }
 

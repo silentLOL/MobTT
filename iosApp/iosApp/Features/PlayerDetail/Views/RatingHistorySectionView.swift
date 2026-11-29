@@ -17,7 +17,8 @@ struct RatingHistorySectionView: View {
                 section: section.history,
                 loadingLabel: String(localized: "player_detail_rating_history_loading_cd"),
                 unavailableText: String(localized: "player_detail_rating_history_unavailable_body"),
-                onRetry: onRetry
+                onRetry: onRetry,
+                skeleton: { RatingHistorySkeletonView(loadingLabel: String(localized: "player_detail_rating_history_loading_cd")) }
             ) { history in
                 RatingHistoryView(history: history, section: section, onSpanChosen: onSpanChosen)
             }

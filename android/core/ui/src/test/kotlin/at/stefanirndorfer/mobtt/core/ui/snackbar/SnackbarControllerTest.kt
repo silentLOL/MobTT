@@ -101,4 +101,20 @@ class SnackbarControllerTest {
     fun aMessageWithoutAnActionDiffersFromOneWithAnAction() {
         assertFalse(SnackbarMessage.noConnection(onRetry = {}) == SnackbarMessage.noConnection(onRetry = null))
     }
+
+    @Test
+    fun showSaysWhetherTheMessageWasKept() {
+        assertEquals(true, controller.show(first))
+        assertEquals(false, controller.show(SnackbarMessage(textRes = 1)))
+        assertEquals(true, controller.show(second))
+    }
+
+    @Test
+    fun messagesListsWhatIsShowingThenWhatWaits() = runTest {
+        controller.show(first)
+        controller.show(second)
+        controller.next()
+
+        assertEquals(listOf(first, second), controller.messages)
+    }
 }

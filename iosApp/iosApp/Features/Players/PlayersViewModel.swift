@@ -38,6 +38,7 @@ final class PlayersViewModel {
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private let setMyPlayer: (String) async throws -> Void
     @ObservationIgnored private let setMyClub: (String) async throws -> Void
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screen: String
     @ObservationIgnored private let screenViews: ScreenViewReporter
@@ -54,6 +55,7 @@ final class PlayersViewModel {
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         setMyPlayer: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyPlayerUseCase().invoke(playerId: $0) },
         setMyClub: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyClubUseCase().invoke(clubId: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         searchSettle: Duration = .seconds(1)
     ) {
@@ -64,6 +66,7 @@ final class PlayersViewModel {
         self.rememberPlayer = rememberPlayer
         self.setMyPlayer = setMyPlayer
         self.setMyClub = setMyClub
+        self.snackbar = snackbar
         self.analytics = analytics
         let screen = switch mode {
         case .browse: AnalyticsScreen.players
@@ -154,7 +157,7 @@ final class PlayersViewModel {
             associations = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadAssociations] in
-                let result = await Self.read(loadAssociations) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
+                let result = await self.read(loadAssociations) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
                 guard !Task.isCancelled else { return }
                 associations = result
             }
@@ -164,7 +167,7 @@ final class PlayersViewModel {
             clubs = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadClubs] in
-                let result = await Self.read({ try await loadClubs(association.id) }) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
+                let result = await self.read({ try await loadClubs(association.id) }) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
                 guard !Task.isCancelled else { return }
                 clubs = result
             }
@@ -207,7 +210,7 @@ final class PlayersViewModel {
         players = .loading
         playersTask?.cancel()
         playersTask = Task { [loadPlayers] in
-            let result = await Self.read({ try await loadPlayers(club.id) }) { ($0 as? ClubPlayers) }
+            let result = await self.read({ try await loadPlayers(club.id) }, onNoConnection: reportNoConnection) { ($0 as? ClubPlayers) }
             guard !Task.isCancelled else { return }
             players = result
         }
@@ -243,12 +246,22 @@ final class PlayersViewModel {
         }
     }
 
-    /// A rejected read, or a payload of the wrong shape, is a failed load; cancellation never reaches the caller's state.
-    private static func read<Value>(_ load: () async throws -> DataResult, map: (Any?) -> Value?) async -> Loaded<Value> {
+    /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: screen)
+        }
+    }
+
+    /// A rejected read, or a payload of the wrong shape, is a failed load; cancellation never reaches the caller's state. `onNoConnection` runs when the failure was the device having no internet connection.
+    private func read<Value>(_ load: () async throws -> DataResult, onNoConnection: (() -> Void)? = nil, map: (Any?) -> Value?) async -> Loaded<Value> {
         guard let result = try? await load() else { return .failed }
         switch onEnum(of: result) {
         case .success(let success): return map(success.value).map { .ready($0) } ?? .failed
-        case .unavailable, .noConnection: return .failed
+        case .unavailable: return .failed
+        case .noConnection:
+            onNoConnection?()
+            return .failed
         }
     }
 }
