@@ -7,12 +7,14 @@ The static site for the links domain (ADR-0011). It is deployed by hand (ticket 
 
 ## Host setup
 
-Rewrite `/f/*`, `/p/*`, `/l/*` and `/t/*` to `/link.html` with status 200 (a rewrite, not a redirect, so the path stays in the address bar for the page to read). `/c/*` stays reserved for Club links and is not served yet.
+`_redirects` and `_headers` do this on Netlify and Cloudflare Pages (both read them); on another host, set the equivalent. Rewrite `/f/*`, `/p/*`, `/l/*` and `/t/*` to `/link.html` with status 200 (a rewrite, not a redirect, so the path stays in the address bar for the page to read). `/c/*` stays reserved for Club links and is not served yet.
 
 ## Before it goes live
 
 Replace the placeholders: the three release SHA-256 fingerprints in `assetlinks.json`, the Apple Team ID in the association file (`TEAM_ID` in `iosApp/Configuration/Config.xcconfig`), and the two store links in `link.html` once the listings are public. Add a kind's XTTV page to `xttvPages` once its URL is checked.
 
 `og:image` should become an absolute URL (`https://<links-domain>/logo.png`) when the domain is named, as link previews need one.
+
+The planned host is `links.stefanirndorfer.at`. Set it in `AppConfig.linksHost`, `manifestPlaceholders["linksHost"]` and `LINKS_HOST` only after the site is live and `assetlinks.json` is filled in, or shares will link to a dead page.
 
 Check before deploying: `grep -rn "REPLACE_WITH\|id0000000000" links-site` must print nothing.
