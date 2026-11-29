@@ -1,5 +1,5 @@
 ---
-status: ready-for-human
+status: resolved
 blocked_by: [1]
 ---
 
@@ -9,6 +9,6 @@ Open the NÖTTV Club "SG Raiffeisenbank Mistelbach + Sportunion St. Andrä-Wörd
 
 ## Acceptance
 
-- [ ] Android shows "XTTV lists no Teams for this Club" with the hint, announced by TalkBack
-- [ ] iOS shows the same text, announced by VoiceOver
-- [ ] The Club "SG St. Andrä-Wördern / Zeiselmauer" still lists its Players, including Dieter Baurecht
+- [x] Android shows "XTTV lists no Teams for this Club" with the hint, announced by TalkBack
+- [x] iOS shows the same text, announced by VoiceOver
+- [x] The Club "SG St. Andrä-Wördern / Zeiselmauer" still lists its Players, including Dieter Baurecht

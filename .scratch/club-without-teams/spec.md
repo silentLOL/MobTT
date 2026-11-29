@@ -1,4 +1,5 @@
 ---
+status: resolved
 ---
 
 # Player search: Clubs without Teams
