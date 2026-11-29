@@ -25,6 +25,8 @@
     <string name="players_pick_club_body">Обери клуб, щоб шукати його гравців</string>
     <string name="players_unavailable_title">Гравці недоступні</string>
     <string name="players_unavailable_body">Не вдалося зв’язатися з XTTV. Перевір з’єднання та спробуй ще раз.</string>
+    <string name="players_no_teams_title">XTTV не показує команд для цього клубу</string>
+    <string name="players_no_teams_body">Цей клуб може бути спільною командою, яка більше не використовується. Спробуй клуб зі схожою назвою в тій самій асоціації.</string>
     <string name="players_retry_button">Спробувати ще раз</string>
     <string name="settings_title">Налаштування</string>
     <string name="settings_appearance_title">Вигляд</string>

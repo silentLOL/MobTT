@@ -85,7 +85,7 @@ struct PlayersViewModelTests {
 
     @Test func unavailablePlayersShowTheErrorAndRetryReloads() async {
         var failing = true
-        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in failing ? self.unavailable : self.success(self.lineup) })))
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in failing ? self.unavailable : self.listed(self.lineup) })))
         await waitUntil { viewModel.uiState.list != .loading }
         #expect(viewModel.uiState.list == .error)
 
@@ -94,6 +94,20 @@ struct PlayersViewModelTests {
         await waitUntil { viewModel.uiState.list != .loading }
 
         #expect(playerIds(viewModel) == ["p1", "p2"])
+    }
+
+    @Test func aClubWithoutTeamsShowsTheNoTeamsStateNotAnEmptyList() async {
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in self.noTeams })))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(viewModel.uiState.list == .noTeams)
+    }
+
+    @Test func aClubWithTeamsButNoPlayersStillShowsAnEmptyPlayerList() async {
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in self.listed([]) })))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(viewModel.uiState.list == .players([]))
     }
 
     @Test func changingTheAssociationClearsTheClubAndTheSearch() async {
@@ -164,7 +178,7 @@ struct PlayersViewModelTests {
         var playersLoaded = false
         let viewModel = await chooseAssociation(makeViewModel(
             mode: .myClub,
-            loadPlayers: { _ in playersLoaded = true; return self.success(self.lineup) },
+            loadPlayers: { _ in playersLoaded = true; return self.listed(self.lineup) },
             setMyClub: { saved.append($0) }
         ))
         var iterator = viewModel.events.makeAsyncIterator()
@@ -259,7 +273,7 @@ struct PlayersViewModelTests {
             mode: mode,
             loadAssociations: loadAssociations ?? { self.success(self.associations) },
             loadClubs: loadClubs ?? { _ in self.success(self.clubs) },
-            loadPlayers: loadPlayers ?? { _ in self.success(self.lineup) },
+            loadPlayers: loadPlayers ?? { _ in self.listed(self.lineup) },
             rememberPlayer: rememberPlayer,
             setMyPlayer: setMyPlayer,
             setMyClub: setMyClub,
@@ -270,3 +284,5 @@ struct PlayersViewModelTests {
     private func success(_ value: [Any]) -> DataResult { DataResultSuccess(value: value as NSArray) }
     private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
 }
+    private func listed(_ players: [LineupPlayer]) -> DataResult { DataResultSuccess(value: ClubPlayersListed(players: players)) }
+    private var noTeams: DataResult { DataResultSuccess(value: ClubPlayersNoTeams.shared) }

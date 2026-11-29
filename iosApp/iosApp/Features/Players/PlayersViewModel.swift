@@ -28,7 +28,7 @@ final class PlayersViewModel {
     private var sheetQuery = ""
     private var associations: Loaded<[Choice]> = .idle
     private var clubs: Loaded<[Choice]> = .idle
-    private var players: Loaded<[LineupPlayer]> = .idle
+    private var players: Loaded<ClubPlayers> = .idle
 
     @ObservationIgnored private var sheetTask: Task<Void, Never>?
     @ObservationIgnored private var playersTask: Task<Void, Never>?
@@ -114,9 +114,13 @@ final class PlayersViewModel {
         switch players {
         case .idle, .loading: return .loading
         case .failed: return .error
-        case .ready(let all):
-            let matching = all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
-            return .players(matching.map { PlayerRowUi(id: $0.playerId, name: $0.name, rcPoints: $0.rcPoints?.intValue) })
+        case .ready(let clubPlayers):
+            switch onEnum(of: clubPlayers) {
+            case .noTeams: return .noTeams
+            case .listed(let listed):
+                let matching = listed.players.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+                return .players(matching.map { PlayerRowUi(id: $0.playerId, name: $0.name, rcPoints: $0.rcPoints?.intValue) })
+            }
         }
     }
 
@@ -203,7 +207,7 @@ final class PlayersViewModel {
         players = .loading
         playersTask?.cancel()
         playersTask = Task { [loadPlayers] in
-            let result = await Self.read({ try await loadPlayers(club.id) }) { ($0 as? [LineupPlayer]) }
+            let result = await Self.read({ try await loadPlayers(club.id) }) { ($0 as? ClubPlayers) }
             guard !Task.isCancelled else { return }
             players = result
         }

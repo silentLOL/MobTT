@@ -48,6 +48,7 @@ private class FakeDirectory :
     UserSelectionRepository {
     var unavailable = false
     val remembered = mutableListOf<Player>()
+    val clubsWithoutTeams = mutableSetOf<String>()
     val saved = mutableListOf<UserSelection>()
 
     private val clubs = listOf(Club("c1", "TTC Olympic", "a1"), Club("c2", "Nussdorf TTC", "a1"), Club("c3", "Linz AG", "a2"))
@@ -69,7 +70,9 @@ private class FakeDirectory :
 
     override suspend fun getTeam(id: String): Team? = null
 
-    override suspend fun getTeams(clubId: String): List<Team> = read(listOf(Team("t-$clubId", "Team", clubId, "l1")))
+    override suspend fun getTeams(clubId: String): List<Team> = read(teamsOf(clubId))
+
+    private fun teamsOf(clubId: String) = listOf(Team("t-$clubId", "Team", clubId, "l1")).filter { clubId !in clubsWithoutTeams }
 
     override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(
         if (teamId == "t-c1") listOf(LineupPlayer("p2", "Zoe Zeller"), LineupPlayer("p1", "Anna Gruber", 1992)) else listOf(LineupPlayer("p3", "Max Mustermann")),
@@ -174,6 +177,21 @@ class PlayersViewModelTest {
 
     @Test
     fun changingTheAssociationClearsClubAndSearch() = runTest {
+    @Test
+    fun aClubWithoutTeamsShowsTheNoTeamsStateAndFailureStillShowsUnavailable() = runTest {
+        data.clubsWithoutTeams += "c1"
+        val viewModel = viewModel()
+
+        viewModel.pickClub()
+
+        assertEquals(PlayersListUi.NoTeams, viewModel.uiState.value.list)
+
+        data.unavailable = true
+        viewModel.onAction(PlayersAction.RetryClicked)
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+    }
+
         val viewModel = viewModel()
         viewModel.pickClub()
         viewModel.onAction(PlayersAction.QueryChanged("zoe"))

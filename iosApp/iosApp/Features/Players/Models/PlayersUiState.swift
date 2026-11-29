@@ -29,6 +29,8 @@ enum PlayersListUi: Equatable {
     case noClub
     case loading
     case error
+    /// XTTV lists no Teams for the Club, so there is no Player list to search.
+    case noTeams
     case players([PlayerRowUi])
 }
 

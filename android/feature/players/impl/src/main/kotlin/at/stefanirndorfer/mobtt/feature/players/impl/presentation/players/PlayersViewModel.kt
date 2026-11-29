@@ -12,6 +12,7 @@ import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.myPlayerSelected
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
+import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
@@ -126,8 +127,16 @@ class PlayersViewModel(
         playersJob?.cancel()
         playersJob = viewModelScope.launch {
             try {
-                players = listClubPlayers(club.id).map { PlayerEntryUi(it.playerId, it.name, it.rcPoints) }
-                listState.update { it.copy(list = PlayersListUi.Loaded(players.matching(it.query))) }
+                when (val result = listClubPlayers(club.id)) {
+                    ClubPlayers.NoTeams -> {
+                        players = emptyList()
+                        listState.update { it.copy(list = PlayersListUi.NoTeams) }
+                    }
+                    is ClubPlayers.Listed -> {
+                        players = result.players.map { PlayerEntryUi(it.playerId, it.name, it.rcPoints) }
+                        listState.update { it.copy(list = PlayersListUi.Loaded(players.matching(it.query))) }
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataUnavailable) {

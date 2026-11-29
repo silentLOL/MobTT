@@ -133,6 +133,12 @@ private fun PlayersList(state: PlayersUiState, onAction: (PlayersAction) -> Unit
         }
         is PlayersListUi.Loaded -> DirectoryPickerView(
             query = state.query,
+        PlayersListUi.NoTeams -> BatEmptyState(
+            icon = BatIcon.Search,
+            title = stringResource(R.string.players_no_teams_title),
+            body = stringResource(R.string.players_no_teams_body),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
             onQueryChange = { onAction(PlayersAction.QueryChanged(it)) },
             sections = listOf(DirectorySectionUi(title = null, entries = list.entries.map { it.toDirectoryEntry() })),
             onEntryClick = { _, entry -> onAction(PlayersAction.PlayerClicked(entry.id)) },

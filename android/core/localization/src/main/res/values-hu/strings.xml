@@ -25,6 +25,8 @@
     <string name="players_pick_club_body">Válassz klubot a játékosai kereséséhez</string>
     <string name="players_unavailable_title">A játékosok nem érhetők el</string>
     <string name="players_unavailable_body">Az XTTV nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
+    <string name="players_no_teams_title">Az XTTV nem sorol fel csapatot ehhez az egyesülethez</string>
+    <string name="players_no_teams_body">Ez az egyesület lehet egy már nem használt közös csapatbejegyzés. Próbálj meg egy hasonló nevű egyesületet ugyanabban a szövetségben.</string>
     <string name="players_retry_button">Próbáld újra</string>
     <string name="settings_title">Beállítások</string>
     <string name="settings_appearance_title">Megjelenés</string>

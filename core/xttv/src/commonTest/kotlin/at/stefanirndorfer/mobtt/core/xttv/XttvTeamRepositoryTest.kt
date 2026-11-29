@@ -17,6 +17,7 @@ class XttvTeamRepositoryTest {
         mapOf(
             XttvSamples.CLUB_140_URL to XttvSamples.CLUB_140,
             XttvSamples.CLUB_141_URL to XttvSamples.CLUB_141_WITHOUT_TEAMS,
+            XttvSamples.CLUB_360_URL to XttvSamples.CLUB_360_EMPTY_TEAM_LIST,
             XttvSamples.TEAM_501_URL to XttvSamples.TEAM_501,
             XttvSamples.UNKNOWN_TEAM_URL to XttvSamples.UNKNOWN_TEAM,
         ),
@@ -36,6 +37,11 @@ class XttvTeamRepositoryTest {
     @Test
     fun aClubWithNoTeamsIsAnEmptyListNotAnError() = runTest {
         assertEquals(emptyList(), repository.getTeams("141"))
+    }
+
+    @Test
+    fun aSpielgemeinschaftEntryWithAnEmptyTeamListHasNoTeams() = runTest {
+        assertEquals(emptyList(), repository.getTeams("360"))
     }
 
     @Test

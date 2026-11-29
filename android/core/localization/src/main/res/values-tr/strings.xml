@@ -25,6 +25,8 @@
     <string name="players_pick_club_body">Oyuncularını aramak için bir kulüp seç</string>
     <string name="players_unavailable_title">Oyuncular kullanılamıyor</string>
     <string name="players_unavailable_body">XTTV\'ye ulaşılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="players_no_teams_title">XTTV bu kulüp için takım listelemiyor</string>
+    <string name="players_no_teams_body">Bu kulüp artık kullanılmayan ortak bir takım kaydı olabilir. Aynı federasyonda benzer adlı bir kulüp dene.</string>
     <string name="players_retry_button">Tekrar dene</string>
     <string name="settings_title">Ayarlar</string>
     <string name="settings_appearance_title">Görünüm</string>

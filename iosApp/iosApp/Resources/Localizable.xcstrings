@@ -8612,6 +8612,100 @@
         }
       }
     },
+    "players_no_teams_body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Verein ist möglicherweise eine nicht mehr genutzte Spielgemeinschaft. Versuche einen ähnlich benannten Verein im selben Verband."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Club may be a joint team entry that is no longer used. Try a similarly named Club in the same Association."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovaj klub je možda nekorištena zajednička momčad. Pokušaj klub sličnog naziva u istom savezu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez az egyesület lehet egy már nem használt közös csapatbejegyzés. Próbálj meg egy hasonló nevű egyesületet ugyanabban a szövetségben."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acest club poate fi o înregistrare de echipă comună care nu mai este folosită. Încearcă un club cu nume asemănător din aceeași asociație."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kulüp artık kullanılmayan ortak bir takım kaydı olabilir. Aynı federasyonda benzer adlı bir kulüp dene."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей клуб може бути спільною командою, яка більше не використовується. Спробуй клуб зі схожою назвою в тій самій асоціації."
+          }
+        }
+      }
+    },
+    "players_no_teams_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV führt für diesen Verein keine Mannschaften"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV lists no Teams for this Club"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV ne navodi momčadi za ovaj klub"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az XTTV nem sorol fel csapatot ehhez az egyesülethez"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV nu listează echipe pentru acest club"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV bu kulüp için takım listelemiyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XTTV не показує команд для цього клубу"
+          }
+        }
+      }
+    },
     "players_pick_club_body" : {
       "extractionState" : "manual",
       "localizations" : {

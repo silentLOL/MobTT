@@ -25,6 +25,8 @@
     <string name="players_pick_club_body">Alege un club pentru a-i căuta jucătorii</string>
     <string name="players_unavailable_title">Jucători indisponibili</string>
     <string name="players_unavailable_body">XTTV nu a putut fi contactat. Verifică conexiunea și încearcă din nou.</string>
+    <string name="players_no_teams_title">XTTV nu listează echipe pentru acest club</string>
+    <string name="players_no_teams_body">Acest club poate fi o înregistrare de echipă comună care nu mai este folosită. Încearcă un club cu nume asemănător din aceeași asociație.</string>
     <string name="players_retry_button">Încearcă din nou</string>
     <string name="settings_title">Setări</string>
     <string name="settings_appearance_title">Aspect</string>

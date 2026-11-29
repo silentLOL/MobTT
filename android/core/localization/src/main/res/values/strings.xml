@@ -33,6 +33,8 @@
     <string name="players_pick_club_body">Choose a Club to search its Players</string>
     <string name="players_unavailable_title">Players unavailable</string>
     <string name="players_unavailable_body">XTTV could not be reached. Check your connection and try again.</string>
+    <string name="players_no_teams_title">XTTV lists no Teams for this Club</string>
+    <string name="players_no_teams_body">This Club may be a joint team entry that is no longer used. Try a similarly named Club in the same Association.</string>
     <string name="players_retry_button">Try again</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance_title">Appearance</string>

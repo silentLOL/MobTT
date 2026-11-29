@@ -21,6 +21,16 @@ class PlayerSearchScopeTest {
         directory.lineups["t2"] = listOf(LineupPlayer("p1", "anna Gruber", 1500))
         directory.lineups["t3"] = listOf(LineupPlayer("p9", "Not Mine"))
 
-        assertEquals(listOf("p1", "p2"), ListClubPlayersUseCase(directory)("c1").map { it.playerId })
+        val result = ListClubPlayersUseCase(directory)("c1") as ClubPlayers.Listed
+
+        assertEquals(listOf("p1", "p2"), result.players.map { it.playerId })
+    }
+
+    @Test
+    fun aClubWithoutTeamsIsToldApartFromOneWithoutPlayers() = runTest {
+        directory.teams += Team("t1", "TTC 1", "c2", "l1")
+
+        assertEquals(ClubPlayers.NoTeams, ListClubPlayersUseCase(directory)("c1"))
+        assertEquals(ClubPlayers.Listed(emptyList()), ListClubPlayersUseCase(directory)("c2"))
     }
 }

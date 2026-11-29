@@ -25,6 +25,8 @@
     <string name="players_pick_club_body">Odaberi klub da pretražiš njegove igrače</string>
     <string name="players_unavailable_title">Igrači nisu dostupni</string>
     <string name="players_unavailable_body">XTTV nije dostupan. Provjeri vezu i pokušaj ponovo.</string>
+    <string name="players_no_teams_title">XTTV ne navodi momčadi za ovaj klub</string>
+    <string name="players_no_teams_body">Ovaj klub je možda nekorištena zajednička momčad. Pokušaj klub sličnog naziva u istom savezu.</string>
     <string name="players_retry_button">Pokušaj ponovo</string>
     <string name="settings_title">Postavke</string>
     <string name="settings_appearance_title">Izgled</string>
