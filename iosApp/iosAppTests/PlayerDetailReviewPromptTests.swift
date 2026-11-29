@@ -38,6 +38,16 @@ struct PlayerDetailReviewPromptTests {
         #expect(visit.events.isEmpty)
     }
 
+    @Test func aRatingHistoryWithoutAnyRatingUpdateCountsNoView() async {
+        let visit = RecordingReviewVisit()
+        let viewModel = makeViewModel(visit: visit, loadRatingHistory: { _ in DataResultSuccess(value: RatingHistory(updates: [])) })
+
+        await open(viewModel)
+        await settle()
+
+        #expect(visit.events.isEmpty)
+    }
+
     @Test func aScreenThatIsStillOpenHasNotLeft() async {
         let visit = RecordingReviewVisit(asks: true)
         let analytics = RecordingAnalyticsTracker()

@@ -142,8 +142,9 @@ class PlayerDetailViewModel(
     private fun trackVisit(state: PlayerDetailUiState) {
         when (state) {
             PlayerDetailUiState.Loading, PlayerDetailUiState.Unavailable -> Unit
-            is PlayerDetailUiState.Content -> when (state.ratingHistory?.history) {
-                is SectionUi.Loaded -> if (viewCounting == null) {
+            is PlayerDetailUiState.Content -> when (val history = state.ratingHistory?.history) {
+                // A history without a single Rating update shows an empty chart: nothing the user can have found useful.
+                is SectionUi.Loaded -> if (history.value.updates.isNotEmpty() && viewCounting == null) {
                     viewCounting = appScope.launch { visit.onRatingHistoryLoaded() }
                 }
                 SectionUi.Unavailable -> visit.onUnavailable()

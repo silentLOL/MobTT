@@ -246,8 +246,9 @@ final class PlayerDetailViewModel {
     /// Tells the Review prompt what this visit has seen. The view is counted off the main actor, and leaving waits for it.
     private func reportVisit(of section: SectionUiState<RatingHistoryUi>) {
         switch section {
-        case .loaded:
-            guard viewCounting == nil else { return }
+        case .loaded(let history):
+            // A history without a single Rating update shows an empty chart: nothing the user can have found useful.
+            guard !history.updates.isEmpty, viewCounting == nil else { return }
             let visit = reviewVisit
             viewCounting = Task { await visit.ratingHistoryLoaded() }
         case .unavailable:

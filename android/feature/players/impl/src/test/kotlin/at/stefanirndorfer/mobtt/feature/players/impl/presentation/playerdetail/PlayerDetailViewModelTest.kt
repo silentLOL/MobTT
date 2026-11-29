@@ -636,6 +636,18 @@ class PlayerDetailViewModelTest {
     }
 
     @Test
+    fun aRatingHistoryWithoutAnyRatingUpdateCountsNoView() = runTest {
+        reviewStore.state = establishedWithFourViews
+        histories.history = RatingHistory(emptyList())
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
     fun aPlayerWithoutARatingHistoryCountsNoView() = runTest {
         reviewStore.state = establishedWithFourViews
         data.ratingsCentralId = null

@@ -11,6 +11,7 @@ protocol ReviewVisit: Sendable {
 }
 
 /// The shared policy's visit. It can only fail by being cancelled, and a cancelled visit simply asks nothing.
+/// `@unchecked Sendable`: the Kotlin visit is not marked Sendable, but it locks its own state and is built to be called from any thread.
 struct SharedReviewVisit: ReviewVisit, @unchecked Sendable {
     private let visit: RatingHistoryVisit
 

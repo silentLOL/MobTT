@@ -70,3 +70,11 @@ The system prompt is rationed by the OS, so it should be spent on users who have
 - **A request can be lost.** The shell collects requests only while the app is started and waits 1 second before it asks the system, so backing out of the app or sending it to the background in that second drops the request. The counters were already reset, so the 90-day clock has started. That is the price of never showing a prompt on top of a transition; the same holds for a request the system ignores.
 - **Launches are counted per process start,** including starts the user did not make (a broadcast or background work). Close enough for a floor of 3.
 - **Play SDK terms.** Android uses the Play In-App Review library (`review-ktx`), whose license is Google's Play Core SDK terms of service (`PCSDKToS`), not an open source license. It was added to the license allow-list with the owner's approval, see `docs/LICENSES.md`.
+
+## Addendum: the iOS trigger (2026-11-29)
+- **Leaving is the ViewModel being released.** `PlayerDetailRoute` keeps the ViewModel in `@State` inside the navigation stack, so pushing a Club or Team on top, or rotating, keeps it, and popping releases it. Its `deinit` finishes the visit and logs `review_prompt_requested`, the iOS counterpart of Android's `onCleared`, and an exception to the same ADR-0009 rule. `deinit` cannot await, so it starts a task that copies what it needs (not `self`) and waits for the view to be counted first. Each time the route struct is re-initialised it builds a ViewModel that `@State` then discards; its visit never counted a view, so it asks nothing.
+- **The request is collected while the app is active.** A view modifier on the root, `asksForReviews()`, collects the request flow in a task keyed on the scene phase and waits 1 second before it calls `requestReview`. Leaving the foreground cancels the wait, and so do the `inactive` moments (a banner, Control Center, the app switcher). A dropped request still counts, as on Android.
+- **An empty history is not a view.** A Rating history with no Rating update shows an empty chart; on both platforms it counts nothing.
+- **Launches** are counted once per process start, in `iOSApp.init`.
+- **Not verified on a device:** the system decides whether the review is shown, and it appears only in a debug build with the flag on, so the real prompt was not seen.
+
