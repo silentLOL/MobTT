@@ -1,1 +1,5 @@
-Prima versiune MobTT: urmărește-ți jucătorul și clubul, clasamentele ligilor, meciurile și istoricul ratingului.
+Noutăți în 1.1:
+• Distribuie clasamentul ligii, echipa, istoricul de rating sau meciul ca imagine, cu un link care se deschide în aplicație
+• Ecranul ligii cu file: clasament, meciuri viitoare și jucate, clasamentul jucătorilor
+• Indicatoare de încărcare și mesaj clar când ești offline
+• Buy me a coffee și Politica de confidențialitate în Setări > Despre

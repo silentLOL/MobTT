@@ -1,1 +1,5 @@
-MobTT'nin ilk sürümü: oyuncunu ve kulübünü takip et, lig tabloları, karşılaşmalar ve reyting geçmişi.
+1.1'de yeni:
+• Lig tablosunu, takımı, reyting geçmişini veya maçı resim olarak paylaş; bağlantı uygulamada açılır
+• Sekmeli lig ekranı: tablo, gelecek ve oynanan maçlar, oyuncu sıralaması
+• Yüklenirken yer tutucular ve internet yokken net bir mesaj
+• Ayarlar > Hakkında bölümünde Buy me a coffee ve Gizlilik politikası
