@@ -396,6 +396,122 @@ struct LeagueDetailViewModelTests {
         #expect(analytics.events == [LoggedEvent("detail_opened", ["kind": "fixture", "id": "f1", "from": "league_detail"])])
     }
 
+    @Test func theFixturesOpenOnUpcomingSoonestFirstAndPlayedShowsTheLatestResultFirst() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("p2", home: "t1", away: "t3", startsAt: 200, finished: true),
+            fixture("u2", home: "t1", away: "t2", startsAt: 400, finished: false),
+            fixture("u1", home: "t2", away: "t3", startsAt: 300, finished: false),
+        ])
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["u1", "u2"])
+
+        viewModel.onAction(.fixtureListSelected(.played))
+
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["p2", "p1"])
+    }
+
+    @Test func aScheduledFixtureWhoseStartHasPassedStaysUpcoming() async {
+        let viewModel = await fixturesViewModel([
+            fixture("late", home: "t1", away: "t2", startsAt: 1, finished: false),
+            fixture("done", home: "t1", away: "t3", startsAt: 2, finished: true),
+        ])
+
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["late"])
+    }
+
+    @Test func theFixturesOpenOnPlayedWhenNothingIsUpcoming() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("p2", home: "t1", away: "t3", startsAt: 200, finished: true),
+        ])
+
+        #expect(detail(viewModel).shownFixtureList == .played)
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["p2", "p1"])
+    }
+
+    @Test func aChoiceTheUserMadeIsNotOverriddenByTheDefault() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+        ])
+
+        viewModel.onAction(.fixtureListSelected(.upcoming))
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.isEmpty)
+    }
+
+    @Test func aLeagueWithoutFixturesOpensOnUpcomingWithNothingToShow() async {
+        let viewModel = await fixturesViewModel([])
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.isEmpty)
+    }
+
+    @Test func theTeamFilterNarrowsBothLists() async {
+        let viewModel = await fixturesViewModel([
+            fixture("mine-played", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("other-played", home: "t2", away: "t3", startsAt: 200, finished: true),
+            fixture("mine-next", home: "t2", away: "t1", startsAt: 300, finished: false),
+            fixture("other-next", home: "t2", away: "t3", startsAt: 400, finished: false),
+        ], highlightTeamId: "t1")
+
+        viewModel.onAction(.onlyTeamFixturesToggled(true))
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["mine-next"])
+
+        viewModel.onAction(.fixtureListSelected(.played))
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["mine-played"])
+    }
+
+    @Test func theChosenListSurvivesARetry() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("u1", home: "t1", away: "t2", startsAt: 300, finished: false),
+        ])
+        viewModel.onAction(.fixtureListSelected(.played))
+
+        viewModel.onAction(.retryClicked)
+        await settle(viewModel)
+        await settleFixtures(viewModel)
+
+        #expect(detail(viewModel).shownFixtureList == .played)
+    }
+
+    private func detail(_ viewModel: LeagueDetailViewModel) -> LeagueDetailUi {
+        guard case .content(let detail) = viewModel.uiState else {
+            Issue.record("Expected content")
+            return LeagueDetailUi(leagueName: "", standings: [])
+        }
+        return detail
+    }
+
+    private func fixturesViewModel(_ fixtures: [Fixture], highlightTeamId: String? = nil) async -> LeagueDetailViewModel {
+        let viewModel = makeViewModel(highlightTeamId: highlightTeamId, loadFixtures: { _ in
+            DataResultSuccess(value: fixtures as NSArray)
+        }) { _ in
+            DataResultSuccess(value: LeagueDetail(league: League(id: "l1", name: "Liga"), standings: []))
+        }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+        return viewModel
+    }
+
+    private func fixture(_ id: String, home: String, away: String, startsAt: Int64, finished: Bool) -> Fixture {
+        Fixture(
+            id: id,
+            homeTeamId: home,
+            homeTeamName: home,
+            awayTeamId: away,
+            awayTeamName: away,
+            startsAt: KotlinInstant.companion.fromEpochMilliseconds(epochMilliseconds: startsAt * 1000),
+            venue: nil,
+            status: finished ? FixtureStatusFinished(score: FixtureScore(homeMatchesWon: 6, awayMatchesWon: 4)) : FixtureStatusScheduled.shared
+        )
+    }
+
     private func fixture(_ id: String, home: String, away: String) -> Fixture {
         Fixture(
             id: id,

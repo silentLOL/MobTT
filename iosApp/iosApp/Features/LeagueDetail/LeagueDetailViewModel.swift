@@ -11,6 +11,7 @@ final class LeagueDetailViewModel {
     private let highlightTeamId: String?
     private let openedFromTeamId: String?
     private var onlyTeamFixtures = false
+    private var chosenFixtureList: LeagueFixtureList?
     private var loadTask: Task<Void, Never>?
     private var fixturesTask: Task<Void, Never>?
     private var rankingTask: Task<Void, Never>?
@@ -95,6 +96,9 @@ final class LeagueDetailViewModel {
         case .playerClicked(let playerId):
             analytics.detailOpened(kind: AnalyticsKind.player, id: playerId, from: AnalyticsScreen.leagueDetail)
             openPlayer(playerId)
+        case .fixtureListSelected(let list):
+            chosenFixtureList = list
+            applySections()
         case .onlyTeamFixturesToggled(let enabled):
             onlyTeamFixtures = enabled
             guard case .content(var detail) = uiState else { return }
@@ -197,6 +201,7 @@ final class LeagueDetailViewModel {
     private func withSections(_ detail: LeagueDetailUi) -> LeagueDetailUi {
         var detail = detail
         detail.fixtures = fixtures
+        detail.chosenFixtureList = chosenFixtureList
         detail.selectedTab = selectedTab
         detail.ranking = ranking
         detail.myPlayerId = myPlayerId

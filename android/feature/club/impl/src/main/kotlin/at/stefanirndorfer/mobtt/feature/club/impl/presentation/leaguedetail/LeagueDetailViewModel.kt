@@ -13,6 +13,7 @@ import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.lazySection
+import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
@@ -23,6 +24,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mode
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +70,8 @@ class LeagueDetailViewModel(
 
     private val selectedTab = MutableStateFlow(LeagueDetailTab.Standings)
 
+    private val chosenFixtureList = MutableStateFlow<LeagueFixtureList?>(null)
+
     private val fixtures = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Fixtures }) { getLeagueFixtures(leagueId) }
 
     private val ranking = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Ranking }) { getPlayerRanking(leagueId) }
@@ -79,16 +83,17 @@ class LeagueDetailViewModel(
                 emit(load())
             }
         },
-        combine(fixtures, selectedTab, onlyTeamFixtures, ::Triple),
+        combine(fixtures, selectedTab, onlyTeamFixtures, chosenFixtureList, ::FixturesPageState),
         ranking,
         myPlayerId,
-    ) { state, (fixtures, tab, onlyTeam), ranking, myPlayer ->
+    ) { state, page, ranking, myPlayer ->
         if (state is LeagueDetailUiState.Content) {
             state.copy(
-                fixtures = fixtures,
-                onlyTeamFixtures = onlyTeam,
+                fixtures = page.fixtures,
+                onlyTeamFixtures = page.onlyTeam,
+                chosenFixtureList = page.chosenList,
                 ranking = ranking,
-                selectedTab = tab,
+                selectedTab = page.tab,
                 myPlayerId = myPlayer,
             )
         } else {
@@ -108,6 +113,7 @@ class LeagueDetailViewModel(
             is LeagueDetailAction.FixtureInfoClicked -> openFixture(action.fixtureId)
             is LeagueDetailAction.PlayerClicked -> openPlayer(action.playerId)
             is LeagueDetailAction.TabSelected -> selectTab(action.tab)
+            is LeagueDetailAction.FixtureListSelected -> chosenFixtureList.value = action.list
         }
     }
 
@@ -157,6 +163,13 @@ class LeagueDetailViewModel(
             LeagueDetailTab.Fixtures -> AnalyticsTab.FIXTURES
             LeagueDetailTab.Ranking -> AnalyticsTab.RANKING
         }
+
+    private data class FixturesPageState(
+        val fixtures: SectionUi<List<Fixture>>,
+        val tab: LeagueDetailTab,
+        val onlyTeam: Boolean,
+        val chosenList: LeagueFixtureList?,
+    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

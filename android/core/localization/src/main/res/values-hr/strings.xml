@@ -109,6 +109,10 @@
     <string name="league_detail_standing_empty_body">Tablica još nije dostupna.</string>
     <string name="league_detail_fixtures_title">Susreti</string>
     <string name="league_detail_fixtures_empty_body">Još nema zakazanih susreta.</string>
+    <string name="league_detail_fixtures_upcoming_label">Nadolazeći</string>
+    <string name="league_detail_fixtures_played_label">Odigrani</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Nema nadolazećih susreta.</string>
+    <string name="league_detail_fixtures_played_empty_body">Još nema odigranih susreta.</string>
     <string name="league_detail_fixtures_loading_cd">Učitavanje susreta</string>
     <string name="league_detail_fixtures_unavailable_body">Susreti se trenutačno ne mogu učitati.</string>
     <string name="league_detail_fixture_row_cd">%1$s protiv %2$s, %3$s</string>

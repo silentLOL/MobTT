@@ -4,6 +4,7 @@ import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.domain.club.Fixture
+import at.stefanirndorfer.mobtt.domain.club.FixtureScore
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
@@ -20,6 +21,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mode
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -179,16 +181,117 @@ class LeagueDetailViewModelTest {
         assertEquals(0, data.rankingReads)
     }
 
-    private fun fixture(id: String, home: String, away: String) = Fixture(
+    private fun fixture(
+        id: String,
+        home: String,
+        away: String,
+        startsAtSeconds: Long = 1_800_000_000,
+        finished: Boolean = false,
+    ) = Fixture(
         id = id,
         homeTeamId = home,
         homeTeamName = home,
         awayTeamId = away,
         awayTeamName = away,
-        startsAt = Instant.fromEpochSeconds(1_800_000_000),
+        startsAt = Instant.fromEpochSeconds(startsAtSeconds),
         venue = null,
-        status = FixtureStatus.Scheduled,
+        status = if (finished) FixtureStatus.Finished(FixtureScore(6, 4)) else FixtureStatus.Scheduled,
     )
+
+    @Test
+    fun theFixturesTabOpensOnUpcomingWithTheSoonestFixtureFirst() = runTest {
+        data.leagueFixtures = listOf(
+            fixture("later", "t1", "t2", startsAtSeconds = 300),
+            fixture("played", "t1", "t3", startsAtSeconds = 100, finished = true),
+            fixture("soon", "t2", "t3", startsAtSeconds = 200),
+        )
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        val state = viewModel.content()
+        assertEquals(LeagueFixtureList.Upcoming, state.shownFixtureList)
+        assertEquals(listOf("soon", "later"), state.visibleFixtures.map { it.id })
+    }
+
+    @Test
+    fun choosingPlayedShowsTheFinishedFixturesLatestFirst() = runTest {
+        data.leagueFixtures = listOf(
+            fixture("old", "t1", "t2", startsAtSeconds = 100, finished = true),
+            fixture("open", "t2", "t3", startsAtSeconds = 400),
+            fixture("recent", "t1", "t3", startsAtSeconds = 300, finished = true),
+        )
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        viewModel.onAction(LeagueDetailAction.FixtureListSelected(LeagueFixtureList.Played))
+
+        assertEquals(LeagueFixtureList.Played, viewModel.content().shownFixtureList)
+        assertEquals(listOf("recent", "old"), viewModel.content().visibleFixtures.map { it.id })
+    }
+
+    @Test
+    fun aScheduledFixtureWhoseStartHasPassedStaysUpcoming() = runTest {
+        data.leagueFixtures = listOf(fixture("late-result", "t1", "t2", startsAtSeconds = 1))
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        assertEquals(listOf("late-result"), viewModel.content().visibleFixtures.map { it.id })
+    }
+
+    @Test
+    fun withNoUpcomingFixtureTheFixturesTabOpensOnPlayed() = runTest {
+        data.leagueFixtures = listOf(fixture("done", "t1", "t2", finished = true))
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        assertEquals(LeagueFixtureList.Played, viewModel.content().shownFixtureList)
+        assertEquals(listOf("done"), viewModel.content().visibleFixtures.map { it.id })
+    }
+
+    @Test
+    fun theUsersChoiceOfListIsNotOverriddenByTheFallback() = runTest {
+        data.leagueFixtures = listOf(fixture("done", "t1", "t2", finished = true))
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        viewModel.onAction(LeagueDetailAction.FixtureListSelected(LeagueFixtureList.Upcoming))
+
+        assertEquals(LeagueFixtureList.Upcoming, viewModel.content().shownFixtureList)
+        assertTrue(viewModel.content().visibleFixtures.isEmpty())
+    }
+
+    @Test
+    fun aTeamFilterThatEmptiesUpcomingDoesNotSwitchTheListToPlayed() = runTest {
+        data.leagueFixtures = listOf(
+            fixture("other-next", "t2", "t3", startsAtSeconds = 200),
+            fixture("mine-done", "t1", "t2", startsAtSeconds = 100, finished = true),
+        )
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
+
+        assertEquals(LeagueFixtureList.Upcoming, viewModel.content().shownFixtureList)
+        assertTrue(viewModel.content().visibleFixtures.isEmpty())
+    }
+
+    @Test
+    fun theTeamFilterNarrowsBothLists() = runTest {
+        data.leagueFixtures = listOf(
+            fixture("mine-next", "t1", "t2", startsAtSeconds = 300),
+            fixture("other-next", "t2", "t3", startsAtSeconds = 200),
+            fixture("mine-done", "t3", "t1", startsAtSeconds = 100, finished = true),
+            fixture("other-done", "t2", "t3", startsAtSeconds = 50, finished = true),
+        )
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
+        assertEquals(listOf("mine-next"), viewModel.content().visibleFixtures.map { it.id })
+
+        viewModel.onAction(LeagueDetailAction.FixtureListSelected(LeagueFixtureList.Played))
+
+        assertEquals(listOf("mine-done"), viewModel.content().visibleFixtures.map { it.id })
+    }
 
     @Test
     fun everyStandingsRowOpensItsTeamExceptTheTeamTheUserCameFrom() = runTest {

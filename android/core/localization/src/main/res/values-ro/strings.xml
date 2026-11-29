@@ -109,6 +109,10 @@
     <string name="league_detail_standing_empty_body">Încă nu există clasament.</string>
     <string name="league_detail_fixtures_title">Meciuri</string>
     <string name="league_detail_fixtures_empty_body">Încă nu sunt meciuri programate.</string>
+    <string name="league_detail_fixtures_upcoming_label">Viitoare</string>
+    <string name="league_detail_fixtures_played_label">Jucate</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Nu există meciuri viitoare.</string>
+    <string name="league_detail_fixtures_played_empty_body">Niciun meci jucat încă.</string>
     <string name="league_detail_fixtures_loading_cd">Se încarcă meciurile</string>
     <string name="league_detail_fixtures_unavailable_body">Meciurile nu pot fi încărcate acum.</string>
     <string name="league_detail_fixture_row_cd">%1$s împotriva %2$s, %3$s</string>

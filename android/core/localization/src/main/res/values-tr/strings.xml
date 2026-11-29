@@ -109,6 +109,10 @@
     <string name="league_detail_standing_empty_body">Henüz tablo yok.</string>
     <string name="league_detail_fixtures_title">Karşılaşmalar</string>
     <string name="league_detail_fixtures_empty_body">Henüz planlanmış karşılaşma yok.</string>
+    <string name="league_detail_fixtures_upcoming_label">Yaklaşan</string>
+    <string name="league_detail_fixtures_played_label">Oynanan</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Yaklaşan karşılaşma yok.</string>
+    <string name="league_detail_fixtures_played_empty_body">Henüz oynanmış karşılaşma yok.</string>
     <string name="league_detail_fixtures_loading_cd">Karşılaşmalar yükleniyor</string>
     <string name="league_detail_fixtures_unavailable_body">Karşılaşmalar şu anda yüklenemiyor.</string>
     <string name="league_detail_fixture_row_cd">%1$s – %2$s, %3$s</string>

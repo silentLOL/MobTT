@@ -1,6 +1,7 @@
 enum LeagueDetailAction {
     case retryClicked
     case onlyTeamFixturesToggled(Bool)
+    case fixtureListSelected(LeagueFixtureList)
     case teamClicked(teamId: String)
     case fixtureInfoClicked(fixtureId: String)
     case playerClicked(playerId: String)

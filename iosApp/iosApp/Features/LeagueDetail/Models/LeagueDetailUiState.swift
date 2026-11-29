@@ -41,6 +41,12 @@ enum LeagueDetailTab: CaseIterable, Equatable {
     case ranking
 }
 
+/// The two lists of the Fixtures page. A Fixture is played once its result is posted; every other one is upcoming, also when its start time has passed.
+enum LeagueFixtureList: CaseIterable, Equatable {
+    case upcoming
+    case played
+}
+
 struct LeagueDetailUi: Equatable {
     let leagueName: String
     let standings: [StandingRowUi]
@@ -52,16 +58,31 @@ struct LeagueDetailUi: Equatable {
     /// A Team highlighted without coming from its own screen is one of My Teams: only the League tab opens a League that way. It is then called "my Team" rather than "this Team".
     var highlightIsMyTeam = false
     var onlyTeamFixtures = false
+    /// Nil until the user picks a list; it is not saved, so the page always starts from its default.
+    var chosenFixtureList: LeagueFixtureList?
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
     /// Marks My Player in the ranking.
     var myPlayerId: String?
 
     func isMyPlayer(_ playerId: String) -> Bool { playerId == myPlayerId }
 
-    /// Empty until the Fixtures are loaded.
+    /// The user's choice, else Upcoming, or Played when the League has played Fixtures and none left to play.
+    var shownFixtureList: LeagueFixtureList {
+        if let chosenFixtureList { return chosenFixtureList }
+        guard case .loaded(let loaded) = fixtures else { return .upcoming }
+        let hasUpcoming = loaded.contains { $0.score == nil }
+        return !hasUpcoming && !loaded.isEmpty ? .played : .upcoming
+    }
+
+    /// Empty until the Fixtures are loaded. Upcoming is soonest first, played latest first.
     var visibleFixtures: [FixtureRowUi] {
         guard case .loaded(let loaded) = fixtures else { return [] }
-        return onlyTeamFixtures ? loaded.filter(\.isThisTeam) : loaded
+        let shown: [FixtureRowUi]
+        switch shownFixtureList {
+        case .upcoming: shown = loaded.filter { $0.score == nil }.sorted { $0.startsAt < $1.startsAt }
+        case .played: shown = loaded.filter { $0.score != nil }.sorted { $0.startsAt > $1.startsAt }
+        }
+        return onlyTeamFixtures ? shown.filter(\.isThisTeam) : shown
     }
 }
 

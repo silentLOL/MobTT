@@ -109,6 +109,10 @@
     <string name="league_detail_standing_empty_body">Még nincs elérhető táblázat.</string>
     <string name="league_detail_fixtures_title">Találkozók</string>
     <string name="league_detail_fixtures_empty_body">Még nincs ütemezett találkozó.</string>
+    <string name="league_detail_fixtures_upcoming_label">Következő</string>
+    <string name="league_detail_fixtures_played_label">Lejátszott</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Nincs soron következő találkozó.</string>
+    <string name="league_detail_fixtures_played_empty_body">Még nem játszottak le találkozót.</string>
     <string name="league_detail_fixtures_loading_cd">Találkozók betöltése</string>
     <string name="league_detail_fixtures_unavailable_body">A találkozók jelenleg nem tölthetők be.</string>
     <string name="league_detail_fixture_row_cd">%1$s – %2$s, %3$s</string>

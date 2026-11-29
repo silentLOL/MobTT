@@ -109,6 +109,10 @@
     <string name="league_detail_standing_empty_body">Таблиці ще немає.</string>
     <string name="league_detail_fixtures_title">Зустрічі</string>
     <string name="league_detail_fixtures_empty_body">Зустрічей ще не заплановано.</string>
+    <string name="league_detail_fixtures_upcoming_label">Майбутні</string>
+    <string name="league_detail_fixtures_played_label">Зіграні</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Майбутніх зустрічей немає.</string>
+    <string name="league_detail_fixtures_played_empty_body">Зіграних зустрічей ще немає.</string>
     <string name="league_detail_fixtures_loading_cd">Завантаження зустрічей</string>
     <string name="league_detail_fixtures_unavailable_body">Зустрічі зараз не вдається завантажити.</string>
     <string name="league_detail_fixture_row_cd">%1$s проти %2$s, %3$s</string>

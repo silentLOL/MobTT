@@ -49,11 +49,14 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroPillRow
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatList
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatListRow
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatPrimaryButton
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSegmentedControl
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTabRow
+import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.leagueDetailEmptyPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.leagueDetailLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.leagueDetailPreview
@@ -264,6 +267,20 @@ private fun FixturesPage(
         loadingLabel = stringResource(R.string.league_detail_fixtures_loading_cd),
         unavailableText = stringResource(R.string.league_detail_fixtures_unavailable_body),
     ) {
+        if (!state.hasFixtures) {
+            SectionMessage(stringResource(R.string.league_detail_fixtures_empty_body))
+            return@SectionStateView
+        }
+        val lists = LeagueFixtureList.entries
+        BatSegmentedControl(
+            options = listOf(
+                stringResource(R.string.league_detail_fixtures_upcoming_label),
+                stringResource(R.string.league_detail_fixtures_played_label),
+            ),
+            selectedIndex = state.shownFixtureList.ordinal,
+            onSelect = { onAction(LeagueDetailAction.FixtureListSelected(lists[it])) },
+            modifier = Modifier.padding(bottom = BatDesign.spacing.sm),
+        )
         if (state.highlightTeamId != null) {
             TeamFixturesToggleView(
                 label = onlyTeamFixturesLabel,
@@ -273,7 +290,14 @@ private fun FixturesPage(
         }
         val fixtures = state.visibleFixtures
         if (fixtures.isEmpty()) {
-            SectionMessage(stringResource(R.string.league_detail_fixtures_empty_body))
+            SectionMessage(
+                stringResource(
+                    when (state.shownFixtureList) {
+                        LeagueFixtureList.Upcoming -> R.string.league_detail_fixtures_upcoming_empty_body
+                        LeagueFixtureList.Played -> R.string.league_detail_fixtures_played_empty_body
+                    },
+                ),
+            )
         } else {
             BatList {
                 fixtures.forEachIndexed { index, fixture ->
@@ -378,6 +402,54 @@ private fun LeagueDetailScreenRankingPreview() {
                 ranking = SectionUi.Loaded(playerRankingPreview),
                 selectedTab = LeagueDetailTab.Ranking,
                 myPlayerId = "gruber",
+            ),
+            onAction = {},
+        )
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun LeagueDetailScreenPlayedFixturesPreview() {
+    BatPreviewSurface {
+        LeagueDetailScreen(
+            state = LeagueDetailUiState.Content(
+                leagueDetailPreview,
+                fixtures = SectionUi.Loaded(leagueFixturesPreview),
+                selectedTab = LeagueDetailTab.Fixtures,
+                chosenFixtureList = LeagueFixtureList.Played,
+            ),
+            onAction = {},
+        )
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun LeagueDetailScreenNoUpcomingFixturesPreview() {
+    BatPreviewSurface {
+        LeagueDetailScreen(
+            state = LeagueDetailUiState.Content(
+                leagueDetailPreview,
+                fixtures = SectionUi.Loaded(leagueFixturesPreview.filter { it.status is FixtureStatus.Finished }),
+                selectedTab = LeagueDetailTab.Fixtures,
+                chosenFixtureList = LeagueFixtureList.Upcoming,
+            ),
+            onAction = {},
+        )
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun LeagueDetailScreenNoPlayedFixturesPreview() {
+    BatPreviewSurface {
+        LeagueDetailScreen(
+            state = LeagueDetailUiState.Content(
+                leagueDetailPreview,
+                fixtures = SectionUi.Loaded(leagueFixturesPreview.filter { it.status !is FixtureStatus.Finished }),
+                selectedTab = LeagueDetailTab.Fixtures,
+                chosenFixtureList = LeagueFixtureList.Played,
             ),
             onAction = {},
         )

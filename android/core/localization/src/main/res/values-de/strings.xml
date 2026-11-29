@@ -117,6 +117,10 @@
     <string name="league_detail_standing_empty_body">Noch keine Tabelle verfügbar.</string>
     <string name="league_detail_fixtures_title">Begegnungen</string>
     <string name="league_detail_fixtures_empty_body">Noch keine Begegnungen angesetzt.</string>
+    <string name="league_detail_fixtures_upcoming_label">Anstehend</string>
+    <string name="league_detail_fixtures_played_label">Gespielt</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">Keine anstehenden Begegnungen.</string>
+    <string name="league_detail_fixtures_played_empty_body">Noch keine Begegnungen gespielt.</string>
     <string name="league_detail_fixtures_loading_cd">Begegnungen werden geladen</string>
     <string name="league_detail_fixtures_unavailable_body">Die Begegnungen können gerade nicht geladen werden.</string>
     <string name="league_detail_fixture_row_cd">%1$s gegen %2$s, %3$s</string>

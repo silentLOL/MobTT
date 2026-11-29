@@ -186,34 +186,51 @@ private struct ContentView: View {
             section: detail.fixtures,
             loadingLabel: String(localized: "league_detail_fixtures_loading_cd"),
             unavailableText: String(localized: "league_detail_fixtures_unavailable_body")
-        ) { _ in
-            if detail.canFilterToTeam {
-                Toggle(
-                    detail.highlightIsMyTeam
-                        ? LocalizedStringKey("league_detail_only_my_team_fixtures_label")
-                        : LocalizedStringKey("league_detail_only_team_fixtures_label"),
-                    isOn: Binding(
-                        get: { detail.onlyTeamFixtures },
-                        set: { onAction(.onlyTeamFixturesToggled($0)) }
-                    )
-                )
-                .batTextStyle(BatTypography.body)
-                .foregroundStyle(BatColor.textPrimary)
-                .tint(BatColor.brand)
-                .padding(.vertical, BatSpacing.sm)
-            }
-            if detail.visibleFixtures.isEmpty {
+        ) { all in
+            if all.isEmpty {
                 SectionMessageView(key: "league_detail_fixtures_empty_body")
             } else {
-                BatListView {
-                    ForEach(Array(detail.visibleFixtures.enumerated()), id: \.element.id) { index, fixture in
-                        FixtureRowView(
-                            row: fixture,
-                            isStriped: !index.isMultiple(of: 2),
-                            showsThisTeam: !detail.onlyTeamFixtures,
-                            highlightBadge: highlightBadge,
-                            onInfoTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
+                BatSegmentedControlView(
+                    options: [
+                        String(localized: "league_detail_fixtures_upcoming_label"),
+                        String(localized: "league_detail_fixtures_played_label"),
+                    ],
+                    selectedIndex: detail.shownFixtureList == .upcoming ? 0 : 1,
+                    onSelect: { onAction(.fixtureListSelected($0 == 0 ? .upcoming : .played)) }
+                )
+                .padding(.bottom, BatSpacing.sm)
+                if detail.canFilterToTeam {
+                    Toggle(
+                        detail.highlightIsMyTeam
+                            ? LocalizedStringKey("league_detail_only_my_team_fixtures_label")
+                            : LocalizedStringKey("league_detail_only_team_fixtures_label"),
+                        isOn: Binding(
+                            get: { detail.onlyTeamFixtures },
+                            set: { onAction(.onlyTeamFixturesToggled($0)) }
                         )
+                    )
+                    .batTextStyle(BatTypography.body)
+                    .foregroundStyle(BatColor.textPrimary)
+                    .tint(BatColor.brand)
+                    .padding(.vertical, BatSpacing.sm)
+                }
+                if detail.visibleFixtures.isEmpty {
+                    SectionMessageView(
+                        key: detail.shownFixtureList == .upcoming
+                            ? "league_detail_fixtures_upcoming_empty_body"
+                            : "league_detail_fixtures_played_empty_body"
+                    )
+                } else {
+                    BatListView {
+                        ForEach(Array(detail.visibleFixtures.enumerated()), id: \.element.id) { index, fixture in
+                            FixtureRowView(
+                                row: fixture,
+                                isStriped: !index.isMultiple(of: 2),
+                                showsThisTeam: !detail.onlyTeamFixtures,
+                                highlightBadge: highlightBadge,
+                                onInfoTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
+                            )
+                        }
                     }
                 }
             }
@@ -252,6 +269,24 @@ private extension LeagueDetailTab {
 #Preview("Fixtures") {
     BatPreviewMatrix {
         LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesTab), onAction: { _ in })
+    }
+}
+
+#Preview("Fixtures played") {
+    BatPreviewMatrix {
+        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesPlayed), onAction: { _ in })
+    }
+}
+
+#Preview("Fixtures nothing upcoming") {
+    BatPreviewMatrix {
+        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesNothingUpcoming), onAction: { _ in })
+    }
+}
+
+#Preview("Fixtures upcoming empty") {
+    BatPreviewMatrix {
+        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesUpcomingEmpty), onAction: { _ in })
     }
 }
 

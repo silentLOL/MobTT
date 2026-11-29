@@ -96,6 +96,27 @@ enum LeagueDetailPreviewData {
         return detail
     }
 
+    /// The Fixtures tab on Played.
+    static var fixturesPlayed: LeagueDetailUi {
+        var detail = fixturesTab
+        detail.chosenFixtureList = .played
+        return detail
+    }
+
+    /// Only played Fixtures, so the tab opens on Played.
+    static var fixturesNothingUpcoming: LeagueDetailUi {
+        var detail = fixturesTab
+        detail.fixtures = .loaded(fixtureRows.filter { $0.score != nil })
+        return detail
+    }
+
+    /// Only played Fixtures, with Upcoming chosen: the list is empty.
+    static var fixturesUpcomingEmpty: LeagueDetailUi {
+        var detail = fixturesNothingUpcoming
+        detail.chosenFixtureList = .upcoming
+        return detail
+    }
+
     /// The Fixtures tab selected, still loading.
     static var fixturesLoading: LeagueDetailUi {
         var detail = fixturesTab

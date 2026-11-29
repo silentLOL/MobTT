@@ -117,6 +117,10 @@
     <string name="league_detail_standing_empty_body">No table available yet.</string>
     <string name="league_detail_fixtures_title">Fixtures</string>
     <string name="league_detail_fixtures_empty_body">No Fixtures scheduled yet.</string>
+    <string name="league_detail_fixtures_upcoming_label">Upcoming</string>
+    <string name="league_detail_fixtures_played_label">Played</string>
+    <string name="league_detail_fixtures_upcoming_empty_body">No upcoming Fixtures.</string>
+    <string name="league_detail_fixtures_played_empty_body">No Fixtures played yet.</string>
     <string name="league_detail_fixtures_loading_cd">Loading Fixtures</string>
     <string name="league_detail_fixtures_unavailable_body">The Fixtures can\'t be loaded right now.</string>
     <string name="league_detail_fixture_row_cd">%1$s against %2$s, %3$s</string>

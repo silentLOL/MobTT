@@ -32,6 +32,9 @@ _Avoid_: Spieler, athlete, member
 The scheduled encounter between two Teams in a League (German: Begegnung), made up of Matches. Its score counts Matches won, e.g. 4:2.
 _Avoid_: Begegnung, game, encounter, event
 
+**Upcoming Fixture** / **Played Fixture**:
+A Fixture is played once its result is posted, and upcoming until then, so one whose start has passed without a result is still upcoming. The League screen lists them apart: upcoming soonest first, played latest first.
+
 **Match**:
 A single game inside a Fixture, between individual Players or doubles pairs (German: Einzelspiel or Doppel). Its score counts Sets won, e.g. 3:1.
 _Avoid_: Spiel, game
