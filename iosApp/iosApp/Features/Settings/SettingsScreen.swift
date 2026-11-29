@@ -113,11 +113,11 @@ struct SettingsScreen: View {
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: BatSpacing.sm) {
             BatSectionHeaderView(title: String(localized: "settings_about_title"))
-            licensesRow
-            privacyRow
             if state.showSupportLink {
                 supportRow
             }
+            licensesRow
+            privacyRow
             dataSourceCredit
         }
     }

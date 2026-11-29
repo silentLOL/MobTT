@@ -147,12 +147,6 @@ private fun MainContent(state: SettingsUiState, onAction: (SettingsAction) -> Un
 private fun AboutSection(showSupportLink: Boolean, onAction: (SettingsAction) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
         BatSectionHeader(title = stringResource(R.string.settings_about_title))
-        AboutRow(title = stringResource(R.string.settings_licenses_title), onClick = { onAction(SettingsAction.LicensesClicked) })
-        AboutRow(
-            title = stringResource(R.string.settings_privacy_title),
-            onClick = { onAction(SettingsAction.PrivacyPolicyClicked) },
-            onClickLabel = stringResource(R.string.settings_privacy_open_cd),
-        )
         if (showSupportLink) {
             AboutRow(
                 title = stringResource(R.string.settings_support_title),
@@ -160,6 +154,12 @@ private fun AboutSection(showSupportLink: Boolean, onAction: (SettingsAction) ->
                 onClickLabel = stringResource(R.string.settings_support_open_cd),
             )
         }
+        AboutRow(title = stringResource(R.string.settings_licenses_title), onClick = { onAction(SettingsAction.LicensesClicked) })
+        AboutRow(
+            title = stringResource(R.string.settings_privacy_title),
+            onClick = { onAction(SettingsAction.PrivacyPolicyClicked) },
+            onClickLabel = stringResource(R.string.settings_privacy_open_cd),
+        )
         DataSourceCredit()
     }
 }
