@@ -125,4 +125,30 @@ struct SnackbarControllerTests {
 
         #expect(controller.messages == [first, second])
     }
+
+    @Test func aReportShowsOneSnackbarWithoutAnActionAndSendsTheEventOnce() async {
+        let controller = makeController()
+        let analytics = RecordingAnalyticsTracker()
+        let reports = AsyncStream<Void> { continuation in
+            continuation.yield()
+            continuation.yield()
+            continuation.finish()
+        }
+
+        await controller.showNoConnectionWhenReported(reports, analytics: analytics)
+
+        #expect(controller.messages == [.noConnection()])
+        #expect(analytics.events == [LoggedEvent("no_connection_shown", ["screen": "stale_data"])])
+    }
+
+    @Test func nothingIsShownWithoutAReport() async {
+        let controller = makeController()
+        let analytics = RecordingAnalyticsTracker()
+
+        await controller.showNoConnectionWhenReported(AsyncStream<Void> { $0.finish() }, analytics: analytics)
+
+        #expect(controller.messages.isEmpty)
+        #expect(analytics.events.isEmpty)
+    }
 }
+

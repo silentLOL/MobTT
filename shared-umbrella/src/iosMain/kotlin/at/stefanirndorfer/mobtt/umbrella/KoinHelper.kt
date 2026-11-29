@@ -24,6 +24,7 @@ import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.TeamDetail
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -94,6 +95,9 @@ object KoinHelper : KoinComponent {
     fun observeResolvedFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveResolvedFavoritesUseCase().invoke().asDataResult()
 
     fun observeHomeFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveHomeFavoritesUseCase().invoke().asDataResult()
+
+    /** Told when a refresh failed for lack of an internet connection behind cached data, so no screen saw it. */
+    fun observeNoConnectionReports(): Flow<Unit> = get<NoConnectionReports>().events
 
     fun observeMyTeams(): Flow<DataResult<MyTeams>> = getObserveMyTeamsUseCase().invoke().asDataResult()
 

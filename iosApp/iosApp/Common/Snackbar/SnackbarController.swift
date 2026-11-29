@@ -97,3 +97,17 @@ final class SnackbarController {
         }
     }
 }
+
+extension SnackbarController {
+    /// Says "No internet connection" each time the data sources report that a refresh failed behind cached data, so the
+    /// user who sees old data learns why it is not fresh. The message has no Retry: the screen shows data and refreshes
+    /// only when it is opened again. Runs until the calling task is cancelled.
+    func showNoConnectionWhenReported<Reports: AsyncSequence>(_ reports: Reports, analytics: any AnalyticsTracker) async where Reports.Failure == Never {
+        for await _ in reports {
+            if show(.noConnection()) {
+                analytics.noConnectionShown(screen: AnalyticsScreen.staleData)
+            }
+        }
+    }
+}
+

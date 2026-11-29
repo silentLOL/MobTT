@@ -13,10 +13,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.rememberSnackbarHostState
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnectionWhenReported
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatTheme
@@ -27,6 +29,7 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatScreenScaffold
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSnackbarHost
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBar
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBarBack
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToFixtureFromLink
 import at.stefanirndorfer.mobtt.feature.club.impl.navigation.clubGraph
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.FixtureLinkViewModel
@@ -55,6 +58,12 @@ fun MobTTApp(
     snackbarController: SnackbarController = koinInject(),
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarController)
+    // A refresh that failed behind cached data raised no snackbar on its screen, so the app says so once.
+    val noConnectionReports: NoConnectionReports = koinInject()
+    val analytics: AnalyticsTracker = koinInject()
+    LaunchedEffect(snackbarController, noConnectionReports) {
+        snackbarController.showNoConnectionWhenReported(noConnectionReports, analytics)
+    }
     val backStack = rememberNavBackStack(HomeDestination)
     val navigator = remember(backStack) { BackStackGlobalNavigator(HomeDestination, backStack) }
     LaunchedEffect(incomingLinks) {

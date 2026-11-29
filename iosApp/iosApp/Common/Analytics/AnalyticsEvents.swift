@@ -48,6 +48,8 @@ enum AnalyticsScreen {
     static let fixtureDetail = "fixture_detail"
     static let settings = "settings"
     static let licenses = "licenses"
+    /// Not a screen: the app-wide snackbar for a refresh that failed behind cached data.
+    static let staleData = "stale_data"
 }
 
 enum AnalyticsSetting {

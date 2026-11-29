@@ -17,6 +17,7 @@ val ratingsCentralModule = module {
                 maxConcurrentRequests = 1,
             ),
             config.ratingsCentralHost,
+            noConnectionReports = get(),
         )
     }
 }

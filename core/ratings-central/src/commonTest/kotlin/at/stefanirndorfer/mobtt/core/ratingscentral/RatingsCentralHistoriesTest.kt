@@ -2,6 +2,7 @@ package at.stefanirndorfer.mobtt.core.ratingscentral
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.rating.Rating
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingUpdate
@@ -13,6 +14,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -44,8 +49,9 @@ private class FakeRatingsCentral(var body: String = RatingsCentralSamples.HISTOR
 
 class RatingsCentralHistoriesTest {
     private val ratingsCentral = FakeRatingsCentral()
+    private val reports = NoConnectionReports()
     private val timeSource = TestTimeSource()
-    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource, isOffline = { it is OfflineFailure })
+    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource, isOffline = { it is OfflineFailure }, noConnectionReports = reports)
 
     private val recorded = RatingHistory(
         listOf(
@@ -112,6 +118,34 @@ class RatingsCentralHistoriesTest {
 
         val thrown = assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468") }
         assertEquals(false, thrown is NoConnection)
+    }
+
+    private fun TestScope.reported() = mutableListOf<Unit>().also { seen ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reports.events.toList(seen) }
+    }
+
+    @Test
+    fun anOfflineRefreshReportsThatTheHeldHistoryHidIt() = runTest {
+        val seen = reported()
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.offline = true
+
+        histories.getRatingHistory("163468")
+
+        assertEquals(1, seen.size)
+    }
+
+    @Test
+    fun aServerErrorBehindAHeldHistoryIsNotReported() = runTest {
+        val seen = reported()
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.failing = true
+
+        histories.getRatingHistory("163468")
+
+        assertEquals(0, seen.size)
     }
 
     @Test

@@ -49,6 +49,9 @@ object AnalyticsScreen {
     const val FIXTURE_DETAIL = "fixture_detail"
     const val SETTINGS = "settings"
     const val LICENSES = "licenses"
+
+    /** Not a screen: the app-wide snackbar for a refresh that failed behind cached data. */
+    const val STALE_DATA = "stale_data"
 }
 
 object AnalyticsSetting {

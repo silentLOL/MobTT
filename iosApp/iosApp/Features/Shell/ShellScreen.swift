@@ -265,6 +265,8 @@ struct ShellScreen: View {
             }
         }
         .task { await consentViewModel.observe() }
+        // A refresh that failed behind cached data raised no snackbar on its screen, so the app says so once.
+        .task { await SnackbarController.shared.showNoConnectionWhenReported(KoinHelper.shared.observeNoConnectionReports(), analytics: AppAnalytics.tracker) }
         .onAppear { appearedAt = appearedAt ?? .now }
         .onOpenURL { url in
             let coldStart = appearedAt.map { Date.now.timeIntervalSince($0) < Self.coldStartWindow } ?? true

@@ -21,6 +21,7 @@ val xttvModule = module {
                 apiKey = config.xttvApiKey,
                 logRequests = config.environment != Environment.Prod,
             ),
+            noConnectionReports = get(),
         )
     }
     single<AssociationRepository> { XttvAssociationRepository(get(), get<AppConfig>().xttvHost) }

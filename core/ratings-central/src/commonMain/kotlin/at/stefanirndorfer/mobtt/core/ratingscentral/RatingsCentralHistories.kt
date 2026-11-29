@@ -3,6 +3,7 @@ package at.stefanirndorfer.mobtt.core.ratingscentral
 import at.stefanirndorfer.mobtt.core.network.isNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import co.touchlab.kermit.Logger
@@ -34,6 +35,7 @@ class RatingsCentralHistories(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val freshFor: Duration = 24.hours,
     private val isOffline: (Throwable) -> Boolean = Throwable::isNoConnection,
+    private val noConnectionReports: NoConnectionReports = NoConnectionReports(),
 ) : RatingHistoryRepository {
     private class Held(val history: RatingHistory, val storedAt: TimeMark)
 
@@ -79,6 +81,10 @@ class RatingsCentralHistories(
                 }
                 pending.completeExceptionally(unavailable)
                 throw unavailable
+            }
+            if (isOffline(e)) {
+                // The held history hides the failure from the caller, so say it here.
+                noConnectionReports.report()
             }
             pending.complete(fallback)
             fallback
