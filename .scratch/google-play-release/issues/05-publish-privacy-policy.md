@@ -1,5 +1,5 @@
 ---
-status: ready-for-human
+status: resolved
 blocked_by: [4]
 ---
 
@@ -7,5 +7,5 @@ blocked_by: [4]
 
 Fill the placeholders in `store/google-play/privacy-policy.*.md`, publish both on a public HTTPS page, add an Impressum.
 
-- [ ] Policy URL live in English and German
-- [ ] Contact email decided
+- [x] Policy URL live in English and German
+- [x] Contact email decided
