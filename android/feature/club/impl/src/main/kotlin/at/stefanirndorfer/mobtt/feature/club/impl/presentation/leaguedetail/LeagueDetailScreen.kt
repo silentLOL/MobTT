@@ -11,7 +11,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +61,8 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.prev
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.FixtureRowView
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.FixturesPageSkeletonView
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.LeagueDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.PlayerRankingSectionView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.TeamFixturesToggleView
 import org.koin.androidx.compose.koinViewModel
@@ -101,20 +102,9 @@ fun LeagueDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        LeagueDetailUiState.Loading -> LoadingView(modifier)
+        LeagueDetailUiState.Loading -> LeagueDetailSkeletonView(stringResource(R.string.league_detail_loading_cd), modifier)
         LeagueDetailUiState.Error -> ErrorView(onRetry = { onAction(LeagueDetailAction.RetryClicked) }, modifier = modifier)
         is LeagueDetailUiState.Content -> ContentView(state, onAction, modifier)
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.league_detail_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 
@@ -263,6 +253,7 @@ private fun FixturesPage(
         section = state.fixtures,
         loadingLabel = stringResource(R.string.league_detail_fixtures_loading_cd),
         unavailableText = stringResource(R.string.league_detail_fixtures_unavailable_body),
+        skeleton = { FixturesPageSkeletonView(stringResource(R.string.league_detail_fixtures_loading_cd)) },
     ) {
         if (state.highlightTeamId != null) {
             TeamFixturesToggleView(

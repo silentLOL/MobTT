@@ -53,10 +53,7 @@ struct LeagueTabScreen<LeagueContent: View>: View {
         case .league(let leagueId, let teamId):
             league(leagueId, teamId)
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("league_tab_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LeagueTabSkeletonView(loadingLabel: String(localized: "league_tab_loading_cd"))
         case .noMyPlayer:
             message(title: String(localized: "league_tab_no_player_title"), body: String(localized: "league_tab_no_player_body")) {
                 BatPrimaryButtonView(title: String(localized: "league_tab_choose_player_button")) { onAction(.choosePlayerClicked) }

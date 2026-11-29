@@ -90,6 +90,38 @@ struct LeagueTabViewModelTests {
         #expect(viewModel.uiState == .league(leagueId: "l2", teamId: "t2"))
     }
 
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel([DataResultSuccess(value: MyTeamsNoConnection.shared)], analytics: analytics, snackbar: snackbar)
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState == .unavailable)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "league"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel([DataResultSuccess(value: MyTeamsUnavailable.shared)], snackbar: snackbar)
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState == .unavailable)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func theSnackbarRetryAsksTheRouteToObserveAgain() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel([DataResultSuccess(value: MyTeamsNoConnection.shared)], snackbar: snackbar)
+        await viewModel.observe()
+
+        snackbar.performAction()
+
+        #expect(viewModel.retryCount == 1)
+    }
+
     @Test func myTeamsXttvCannotAnswerForShowTheError() async {
         let viewModel = makeViewModel([DataResultSuccess(value: MyTeamsUnavailable.shared)])
 
@@ -157,7 +189,7 @@ struct LeagueTabViewModelTests {
         )
     }
 
-    private func makeViewModel(_ results: [DataResult], analytics: any AnalyticsTracker = NoOpAnalyticsTracker()) -> LeagueTabViewModel {
+    private func makeViewModel(_ results: [DataResult], analytics: any AnalyticsTracker = NoOpAnalyticsTracker(), snackbar: SnackbarController? = nil) -> LeagueTabViewModel {
         LeagueTabViewModel(
             observeMyTeams: {
                 AsyncStream { continuation in
@@ -165,6 +197,7 @@ struct LeagueTabViewModelTests {
                     continuation.finish()
                 }
             },
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }

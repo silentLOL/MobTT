@@ -50,10 +50,7 @@ struct LeagueDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("league_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LeagueDetailSkeletonView(loadingLabel: String(localized: "league_detail_loading_cd"))
         case .error:
             ScrollView {
                 VStack(spacing: BatSpacing.md) {
@@ -185,7 +182,8 @@ private struct ContentView: View {
         SectionStateView(
             section: detail.fixtures,
             loadingLabel: String(localized: "league_detail_fixtures_loading_cd"),
-            unavailableText: String(localized: "league_detail_fixtures_unavailable_body")
+            unavailableText: String(localized: "league_detail_fixtures_unavailable_body"),
+            skeleton: { FixturesPageSkeletonView(loadingLabel: String(localized: "league_detail_fixtures_loading_cd")) }
         ) { _ in
             if detail.canFilterToTeam {
                 Toggle(

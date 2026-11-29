@@ -10,7 +10,8 @@ struct PlayerRankingSectionView: View {
         SectionStateView(
             section: ranking,
             loadingLabel: String(localized: "league_detail_ranking_loading_cd"),
-            unavailableText: String(localized: "league_detail_ranking_unavailable_body")
+            unavailableText: String(localized: "league_detail_ranking_unavailable_body"),
+            skeleton: { PlayerRankingPageSkeletonView(loadingLabel: String(localized: "league_detail_ranking_loading_cd")) }
         ) { rows in
             if rows.isEmpty {
                 SectionMessageView(key: "league_detail_ranking_empty_body")

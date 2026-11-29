@@ -49,10 +49,7 @@ struct ClubScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("club_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ClubSkeletonView(loadingLabel: String(localized: "club_loading_cd"))
         case .noClub where noClubContent != nil:
             noClubContent
         case .noClub:

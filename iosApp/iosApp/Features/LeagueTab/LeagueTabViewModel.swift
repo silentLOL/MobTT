@@ -11,6 +11,7 @@ final class LeagueTabViewModel {
     private(set) var retryCount = 0
 
     @ObservationIgnored private let observeMyTeams: () -> any AsyncSequence<DataResult, Never>
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     @ObservationIgnored private let eventStream = EventChannel<LeagueTabEvent>()
@@ -19,9 +20,11 @@ final class LeagueTabViewModel {
 
     init(
         observeMyTeams: @escaping () -> any AsyncSequence<DataResult, Never> = { KoinHelper.shared.observeMyTeams() },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.observeMyTeams = observeMyTeams
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.league)
     }
@@ -37,9 +40,16 @@ final class LeagueTabViewModel {
         for await result in observeMyTeams() {
             switch onEnum(of: result) {
             case .success(let success):
-                uiState = (success.value as? MyTeams).map(Self.state(of:)) ?? .unavailable
-            case .unavailable, .noConnection:
+                let myTeams = success.value as? MyTeams
+                if let myTeams, case .noConnection = onEnum(of: myTeams) {
+                    reportNoConnection()
+                }
+                uiState = myTeams.map(Self.state(of:)) ?? .unavailable
+            case .unavailable:
                 uiState = .unavailable
+            case .noConnection:
+                uiState = .unavailable
+                reportNoConnection()
             }
         }
     }
@@ -58,11 +68,18 @@ final class LeagueTabViewModel {
         }
     }
 
+    /// The inline "Can't load" state stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.league)
+        }
+    }
+
     private static func state(of myTeams: MyTeams) -> LeagueTabUiState {
         switch onEnum(of: myTeams) {
         case .noMyPlayer:
             return .noMyPlayer
-        case .unavailable:
+        case .unavailable, .noConnection:
             return .unavailable
         case .found(let found):
             let cards = found.teams.compactMap { detail in

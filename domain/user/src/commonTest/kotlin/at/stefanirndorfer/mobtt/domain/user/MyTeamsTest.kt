@@ -12,6 +12,7 @@ import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Standing
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
@@ -42,6 +43,9 @@ private class MyTeamsDirectory(
     FixtureRepository,
     UserSelectionRepository {
     val selection = MutableStateFlow<UserSelection>(UserSelection.None)
+
+    /** With the Club's Teams unavailable, the failure is the device having no internet connection. */
+    var offline = false
     private val club = Club("c1", "TTC Olympic", "a1")
 
     override suspend fun getPlayer(id: String) = players.firstOrNull { it.id == id }
@@ -65,7 +69,10 @@ private class MyTeamsDirectory(
 
     override suspend fun getTeams(clubId: String): List<Team> {
         if (teamsUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return teams.filter { it.clubId == clubId }
     }
@@ -178,6 +185,13 @@ class MyTeamsTest {
         val directory = directory(lineups = mapOf("t1" to lineup(anna)), teamsUnavailable = true)
 
         assertEquals(MyTeams.Unavailable, observeMyTeams(directory)().first())
+    }
+
+    @Test
+    fun noConnectionWhileReadingTheClubsTeamsMakesMyTeamsNoConnection() = runTest {
+        val directory = directory(lineups = mapOf("t1" to lineup(anna)), teamsUnavailable = true).also { it.offline = true }
+
+        assertEquals(MyTeams.NoConnection, observeMyTeams(directory)().first())
     }
 
     @Test

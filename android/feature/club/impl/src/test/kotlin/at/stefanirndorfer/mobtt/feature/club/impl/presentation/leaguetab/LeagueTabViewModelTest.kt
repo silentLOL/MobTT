@@ -2,6 +2,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.Team
@@ -31,6 +33,7 @@ import kotlin.test.assertIs
 class LeagueTabViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
     private val anna = Player("p1", "Anna", clubId = "c1")
     private val bea = Player("p2", "Bea", clubId = "c1")
 
@@ -47,6 +50,7 @@ class LeagueTabViewModelTest {
     private fun TestScope.viewModel(): LeagueTabViewModel {
         val viewModel = LeagueTabViewModel(
             ObserveMyTeamsUseCase(ObserveUserContextUseCase(data, data, data, data), data, GetTeamDetailUseCase(data, data, data, data)),
+            snackbar,
             analytics,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -107,6 +111,45 @@ class LeagueTabViewModelTest {
 
         data.unavailable = false
         viewModel.onAction(LeagueTabAction.RetryClicked)
+
+        assertEquals(LeagueTabUiState.League(leagueId = "l1", teamId = "t1"), viewModel.uiState.value)
+    }
+
+    @Test
+    fun noConnectionShowsUnavailableAndOneSnackbarAndEvent() = runTest {
+        data.selection.value = UserSelection.MyPlayer("p1")
+        data.lineups = mapOf("t1" to lineup(anna))
+        data.teamsUnavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(LeagueTabUiState.Unavailable, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "league"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.selection.value = UserSelection.MyPlayer("p1")
+        data.lineups = mapOf("t1" to lineup(anna))
+        data.teamsUnavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheTab() = runTest {
+        data.selection.value = UserSelection.MyPlayer("p1")
+        data.lineups = mapOf("t1" to lineup(anna))
+        data.teamsUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        data.teamsUnavailable = false
+        snackbar.messages.single().onAction?.invoke()
 
         assertEquals(LeagueTabUiState.League(leagueId = "l1", teamId = "t1"), viewModel.uiState.value)
     }

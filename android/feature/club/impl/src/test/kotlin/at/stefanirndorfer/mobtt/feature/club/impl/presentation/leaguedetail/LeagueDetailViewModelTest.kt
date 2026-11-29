@@ -3,6 +3,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
@@ -42,6 +44,7 @@ import kotlin.time.Instant
 class LeagueDetailViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -63,6 +66,7 @@ class LeagueDetailViewModelTest {
             GetPlayerRankingUseCase(data, data),
             ObserveUserContextUseCase(data, data, data, data),
             RememberPlayerUseCase(data),
+            snackbar,
             analytics,
             reportsScreenView = reportsScreenView,
         )
@@ -87,6 +91,54 @@ class LeagueDetailViewModelTest {
     @Test
     fun anEmptyTableIsContentNotAnError() = runTest {
         assertTrue(viewModel().content().detail.standings.isEmpty())
+    }
+
+    @Test
+    fun noConnectionShowsTheErrorAndOneSnackbarAndEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(LeagueDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "league_detail"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun noConnectionOnTheFixturesAndRankingPagesShowsOneSnackbar() = runTest {
+        data.fixturesUnavailable = true
+        data.rankingUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
+
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheOpenedPages() = runTest {
+        data.fixturesUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        data.fixturesUnavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<SectionUi.Loaded<*>>(viewModel.content().fixtures)
     }
 
     @Test
