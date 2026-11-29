@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -35,6 +36,7 @@ import at.stefanirndorfer.mobtt.designsystem.theme.BatTheme
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatLogoMark
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /** The share image's width; its height follows its content. */
 val ShareImageWidth = 360.dp
@@ -109,18 +111,19 @@ fun ShareImageCapture(
             )
         }
     }
-    LaunchedEffect(recorded) {
-        if (recorded) {
-            val image = try {
-                layer.toImageBitmap()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.withTag("Share").e(e) { "Could not draw the share image; sharing text only" }
-                null
-            }
-            onCaptured(image)
+    // Keyed on Unit and waiting for the first recording: a key that changes would restart the effect and cancel the
+    // share that is already saving its picture.
+    LaunchedEffect(Unit) {
+        snapshotFlow { recorded }.first { it }
+        val image = try {
+            layer.toImageBitmap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.withTag("Share").e(e) { "Could not draw the share image; sharing text only" }
+            null
         }
+        onCaptured(image)
     }
 }
 
