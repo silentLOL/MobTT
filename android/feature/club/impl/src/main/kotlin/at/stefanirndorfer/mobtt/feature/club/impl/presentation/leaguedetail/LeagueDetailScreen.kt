@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +40,8 @@ import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.section.SectionMessage
 import at.stefanirndorfer.mobtt.core.ui.section.SectionStateView
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.share.ShareImageCapture
+import at.stefanirndorfer.mobtt.core.ui.share.shareViaChooser
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
@@ -45,12 +49,14 @@ import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatEmptyState
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroCard
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroPillRow
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatList
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatListRow
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatPrimaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSegmentedControl
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTabRow
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.formatting.leagueTableShare
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
@@ -66,6 +72,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.prev
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.FixtureRowView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.FixturesPageSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.LeagueDetailSkeletonView
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.LeagueTableShareCard
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.PlayerRankingSectionView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.views.TeamFixturesToggleView
 import org.koin.androidx.compose.koinViewModel
@@ -88,14 +95,35 @@ fun LeagueDetailRoute(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.league_detail_table_share_button_cd)
+    var pendingShare by remember { mutableStateOf<LeagueDetailEvent.ShareLeagueTable?>(null) }
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is LeagueDetailEvent.OpenTeam -> onOpenTeam(event.teamId)
             is LeagueDetailEvent.OpenFixture -> onOpenFixture(event.fixtureId)
             is LeagueDetailEvent.OpenPlayer -> onOpenPlayer(event.playerId)
+            is LeagueDetailEvent.ShareLeagueTable -> pendingShare = event
         }
     }
-    LeagueDetailScreen(state = uiState, onAction = viewModel::onAction, modifier = modifier)
+    Box(modifier = modifier) {
+        LeagueDetailScreen(state = uiState, onAction = viewModel::onAction)
+        pendingShare?.let { event ->
+            // Cleared only once shared: leaving the composition would cancel the save.
+            ShareImageCapture(
+                link = null,
+                modifier = Modifier.matchParentSize(),
+                onCaptured = { image ->
+                    try {
+                        val content = context.leagueTableShare(event.share)
+                        context.shareViaChooser(textOnly = content, withImage = content, image = image, chooserTitle = chooserTitle)
+                    } finally {
+                        pendingShare = null
+                    }
+                },
+            ) { LeagueTableShareCard(event.share) }
+        }
+    }
 }
 
 @Composable
@@ -171,7 +199,20 @@ private fun ContentView(state: LeagueDetailUiState.Content, onAction: (LeagueDet
                     modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
                 ) {
-                    BatHeroPillRow(text = stringResource(R.string.league_detail_hero_overline))
+                    BatHeroPillRow(
+                        text = stringResource(R.string.league_detail_hero_overline),
+                        trailing = if (state.canShare && state.selectedTab == LeagueDetailTab.Standings) {
+                            {
+                                BatIconButton(
+                                    icon = BatIcon.Share,
+                                    contentDescription = stringResource(R.string.league_detail_table_share_button_cd),
+                                    onClick = { onAction(LeagueDetailAction.ShareClicked) },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
                     Text(text = detail.league.name, color = BatDesign.colors.onHero, style = BatDesign.typography.display)
                 }
             }

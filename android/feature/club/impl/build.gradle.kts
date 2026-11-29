@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.compose.viewmodel)
     implementation(libs.koin.androidx.compose)
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.datetime)
     testImplementation(project(":domain:player"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)

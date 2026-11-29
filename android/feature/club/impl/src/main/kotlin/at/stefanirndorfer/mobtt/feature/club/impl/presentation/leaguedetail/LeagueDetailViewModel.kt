@@ -9,6 +9,7 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.leagueDetailTabSelected
+import at.stefanirndorfer.mobtt.core.analytics.leagueTableShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
@@ -18,6 +19,7 @@ import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
+import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
@@ -28,6 +30,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mode
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueTableShare
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +46,9 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 class LeagueDetailViewModel(
     private val leagueId: String,
@@ -54,8 +60,10 @@ class LeagueDetailViewModel(
     observeUserContext: ObserveUserContextUseCase,
     private val rememberPlayer: RememberPlayerUseCase,
     private val snackbar: SnackbarController,
+    private val leagueTableSharing: LeagueTableSharing,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     reportsScreenView: Boolean = true,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
     init {
         if (reportsScreenView) {
@@ -112,6 +120,7 @@ class LeagueDetailViewModel(
     fun onAction(action: LeagueDetailAction) {
         when (action) {
             LeagueDetailAction.RetryClicked -> retry.retry()
+            LeagueDetailAction.ShareClicked -> shareTable()
             is LeagueDetailAction.OnlyTeamFixturesToggled -> onlyTeamFixtures.value = action.enabled
             is LeagueDetailAction.TeamClicked -> openTeam(action.teamId)
             is LeagueDetailAction.FixtureInfoClicked -> openFixture(action.fixtureId)
@@ -119,6 +128,22 @@ class LeagueDetailViewModel(
             is LeagueDetailAction.TabSelected -> selectTab(action.tab)
             is LeagueDetailAction.FixtureListSelected -> chosenFixtureList.value = action.list
         }
+    }
+
+    private fun shareTable() {
+        val content = uiState.value as? LeagueDetailUiState.Content ?: return
+        if (!content.canShare) {
+            return
+        }
+        analytics.leagueTableShareTapped()
+        val share = LeagueTableShare(
+            leagueName = content.detail.league.name,
+            standings = content.detail.standings,
+            highlightTeamId = content.highlightTeamId,
+            highlightIsMyTeam = content.highlightIsMyTeam,
+            drawnOn = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+        )
+        viewModelScope.launch { eventChannel.send(LeagueDetailEvent.ShareLeagueTable(share)) }
     }
 
     private fun selectTab(tab: LeagueDetailTab) {
@@ -154,7 +179,7 @@ class LeagueDetailViewModel(
     }
 
     private suspend fun load(): LeagueDetailUiState = try {
-        getLeagueDetail(leagueId)?.let { LeagueDetailUiState.Content(it, highlightTeamId, openedFromTeamId = openedFromTeamId) } ?: LeagueDetailUiState.Error
+        getLeagueDetail(leagueId)?.let { LeagueDetailUiState.Content(it, highlightTeamId, openedFromTeamId = openedFromTeamId, shareEnabled = leagueTableSharing.enabled) } ?: LeagueDetailUiState.Error
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

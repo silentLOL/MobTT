@@ -116,6 +116,10 @@
     <string name="team_detail_favorite_remove_cd">%1$s aus Favoriten entfernen</string>
     <string name="league_detail_hero_overline">Liga</string>
     <string name="league_detail_standing_title">Ligatabelle</string>
+    <string name="league_detail_table_share_button_cd">Ligatabelle teilen</string>
+    <string name="league_detail_table_share_subject">%1$s – Ligatabelle</string>
+    <string name="league_detail_table_share_text">Ligatabelle: %1$s, Stand %2$s</string>
+    <string name="league_detail_table_share_as_of">Stand %1$s</string>
     <string name="league_detail_standing_empty_body">Noch keine Tabelle verfügbar.</string>
     <string name="league_detail_fixtures_title">Begegnungen</string>
     <string name="league_detail_fixtures_empty_body">Noch keine Begegnungen angesetzt.</string>

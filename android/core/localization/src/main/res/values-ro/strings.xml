@@ -108,6 +108,10 @@
     <string name="team_detail_favorite_remove_cd">Elimină din favorite: %1$s</string>
     <string name="league_detail_hero_overline">Ligă</string>
     <string name="league_detail_standing_title">Clasamentul ligii</string>
+    <string name="league_detail_table_share_button_cd">Distribuie clasamentul ligii</string>
+    <string name="league_detail_table_share_subject">%1$s – clasamentul ligii</string>
+    <string name="league_detail_table_share_text">Clasamentul ligii: %1$s, la data de %2$s</string>
+    <string name="league_detail_table_share_as_of">La data de %1$s</string>
     <string name="league_detail_standing_empty_body">Încă nu există clasament.</string>
     <string name="league_detail_fixtures_title">Meciuri</string>
     <string name="league_detail_fixtures_empty_body">Încă nu sunt meciuri programate.</string>

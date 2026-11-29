@@ -108,6 +108,10 @@
     <string name="team_detail_favorite_remove_cd">Видалити з улюблених: %1$s</string>
     <string name="league_detail_hero_overline">Ліга</string>
     <string name="league_detail_standing_title">Турнірна таблиця</string>
+    <string name="league_detail_table_share_button_cd">Поділитися турнірною таблицею</string>
+    <string name="league_detail_table_share_subject">%1$s – турнірна таблиця</string>
+    <string name="league_detail_table_share_text">Турнірна таблиця: %1$s, станом на %2$s</string>
+    <string name="league_detail_table_share_as_of">Станом на %1$s</string>
     <string name="league_detail_standing_empty_body">Таблиці ще немає.</string>
     <string name="league_detail_fixtures_title">Зустрічі</string>
     <string name="league_detail_fixtures_empty_body">Зустрічей ще не заплановано.</string>

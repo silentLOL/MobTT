@@ -43,6 +43,10 @@ _Avoid_: Spiel, game
 The place where a Fixture is played (German: Spiellokal), given by a name such as "Sporthalle Hagenberg" and a postal address. Either can be missing or partial, e.g. only a city.
 _Avoid_: Location, hall, place, Spielort
 
+**League table**:
+A League's Teams ordered by position, with the Fixtures each has played and its points (German: Ligatabelle). One row of it is a Standing in code. The Player ranking is a different list.
+_Avoid_: Standings, table position, Tabelle, ranking
+
 **Player ranking**:
 A League's Players ordered by rank, with their Team and matches won and lost (German: Einzelrangliste). Players below the League's minimum number of games are listed without a rank.
 _Avoid_: Einzelrangliste, single standings, player table

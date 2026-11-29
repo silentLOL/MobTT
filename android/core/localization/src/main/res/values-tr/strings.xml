@@ -108,6 +108,10 @@
     <string name="team_detail_favorite_remove_cd">Favorilerden kaldır: %1$s</string>
     <string name="league_detail_hero_overline">Lig</string>
     <string name="league_detail_standing_title">Lig tablosu</string>
+    <string name="league_detail_table_share_button_cd">Lig tablosunu paylaş</string>
+    <string name="league_detail_table_share_subject">%1$s – lig tablosu</string>
+    <string name="league_detail_table_share_text">Lig tablosu: %1$s, %2$s itibarıyla</string>
+    <string name="league_detail_table_share_as_of">%1$s itibarıyla</string>
     <string name="league_detail_standing_empty_body">Henüz tablo yok.</string>
     <string name="league_detail_fixtures_title">Karşılaşmalar</string>
     <string name="league_detail_fixtures_empty_body">Henüz planlanmış karşılaşma yok.</string>

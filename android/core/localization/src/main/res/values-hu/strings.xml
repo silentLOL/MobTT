@@ -108,6 +108,10 @@
     <string name="team_detail_favorite_remove_cd">Eltávolítás a kedvencek közül: %1$s</string>
     <string name="league_detail_hero_overline">Liga</string>
     <string name="league_detail_standing_title">Ligatáblázat</string>
+    <string name="league_detail_table_share_button_cd">Ligatáblázat megosztása</string>
+    <string name="league_detail_table_share_subject">%1$s – ligatáblázat</string>
+    <string name="league_detail_table_share_text">Ligatáblázat: %1$s, állás: %2$s</string>
+    <string name="league_detail_table_share_as_of">Állás: %1$s</string>
     <string name="league_detail_standing_empty_body">Még nincs elérhető táblázat.</string>
     <string name="league_detail_fixtures_title">Találkozók</string>
     <string name="league_detail_fixtures_empty_body">Még nincs ütemezett találkozó.</string>

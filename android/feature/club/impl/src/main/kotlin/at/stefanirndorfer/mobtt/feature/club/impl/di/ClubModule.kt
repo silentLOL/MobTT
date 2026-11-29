@@ -25,7 +25,8 @@ val clubModule = module {
             get(),
             get(),
             get(),
-            get(),
+            leagueTableSharing = get(),
+            analytics = get(),
             reportsScreenView = params.get<Boolean>(3),
         )
     }

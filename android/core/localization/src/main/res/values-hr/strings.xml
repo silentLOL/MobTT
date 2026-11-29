@@ -108,6 +108,10 @@
     <string name="team_detail_favorite_remove_cd">Ukloni iz favorita: %1$s</string>
     <string name="league_detail_hero_overline">Liga</string>
     <string name="league_detail_standing_title">Tablica lige</string>
+    <string name="league_detail_table_share_button_cd">Podijeli tablicu lige</string>
+    <string name="league_detail_table_share_subject">%1$s – tablica lige</string>
+    <string name="league_detail_table_share_text">Tablica lige: %1$s, stanje na dan %2$s</string>
+    <string name="league_detail_table_share_as_of">Stanje na dan %1$s</string>
     <string name="league_detail_standing_empty_body">Tablica još nije dostupna.</string>
     <string name="league_detail_fixtures_title">Susreti</string>
     <string name="league_detail_fixtures_empty_body">Još nema zakazanih susreta.</string>

@@ -10,6 +10,7 @@ import at.stefanirndorfer.mobtt.domain.club.FixtureScore
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
+import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
 import at.stefanirndorfer.mobtt.domain.club.Standing
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.player.RankedPlayer
@@ -24,15 +25,18 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mode
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueTableShare
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +44,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,6 +52,7 @@ class LeagueDetailViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
     private val snackbar = SnackbarController()
+    private var leagueTableShareEnabled = true
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -69,8 +75,12 @@ class LeagueDetailViewModelTest {
             ObserveUserContextUseCase(data, data, data, data),
             RememberPlayerUseCase(data),
             snackbar,
-            analytics,
+            leagueTableSharing = LeagueTableSharing(leagueTableShareEnabled),
+            analytics = analytics,
             reportsScreenView = reportsScreenView,
+            clock = object : Clock {
+                override fun now() = Instant.parse("2026-11-29T10:00:00Z")
+            },
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -419,6 +429,58 @@ class LeagueDetailViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    private val table = listOf(
+        Standing(position = 1, teamId = "t1", teamName = "Olympic 1", played = 6, points = 10),
+        Standing(position = 2, teamId = "t2", teamName = "Hagenberg 3", played = 6, points = 8),
+    )
+
+    @Test
+    fun aLoadedTableCanBeShared() = runTest {
+        data.standings = table
+
+        assertTrue(viewModel().content().canShare)
+    }
+
+    @Test
+    fun withSharingSwitchedOffTheTableCannotBeShared() = runTest {
+        data.standings = table
+        leagueTableShareEnabled = false
+
+        assertFalse(viewModel().content().canShare)
+    }
+
+    @Test
+    fun anEmptyTableCannotBeShared() = runTest {
+        assertFalse(viewModel().content().canShare)
+    }
+
+    @Test
+    fun sharingTheTableReportsItAndSendsTheTableWithTheMarkedTeam() = runTest {
+        data.standings = table
+        val viewModel = viewModel(highlightTeamId = "t1", openedFromTeamId = null)
+
+        viewModel.onAction(LeagueDetailAction.ShareClicked)
+
+        assertEquals(
+            LeagueDetailEvent.ShareLeagueTable(
+                LeagueTableShare(leagueName = "Liga", standings = table, highlightTeamId = "t1", highlightIsMyTeam = true, drawnOn = LocalDate(2026, 11, 29)),
+            ),
+            viewModel.events.first(),
+        )
+        assertEquals(listOf(LoggedEvent("league_table_share_tapped", emptyMap())), analytics.events.filter { it.name == "league_table_share_tapped" })
+    }
+
+    @Test
+    fun aTableThatCannotBeSharedSendsNothingAndReportsNothing() = runTest {
+        leagueTableShareEnabled = false
+        data.standings = table
+        val viewModel = viewModel()
+
+        viewModel.onAction(LeagueDetailAction.ShareClicked)
+
+        assertTrue(analytics.events.none { it.name == "league_table_share_tapped" })
     }
 
     private fun ranked(id: String, name: String, rank: Int?) = RankedPlayer(Player(id, name, clubId = "c1"), rank = rank, teamId = "t1", gamesPlayed = 4, matchesWon = 6, matchesLost = 2)
