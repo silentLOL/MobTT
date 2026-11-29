@@ -11,6 +11,7 @@ import at.stefanirndorfer.mobtt.domain.app.di.appDomainModule
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.club.di.clubDomainModule
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryAvailability
@@ -43,6 +44,7 @@ private fun configModule(config: AppConfig): Module = module {
     single { RatingHistoryExplanation(config.ratingsCentralExplanationUrl) }
     single { FixtureLinks(config.linksHost, config.fixtureSharingEnabled) }
     single { LeagueTableSharing(config.leagueTableShareEnabled) }
+    single { TeamSharing(config.teamShareEnabled) }
     single { SupportLink(config.supportUrl) }
     single { ReviewPromptSettings(config.reviewPromptEnabled, config.appVersion) }
 }

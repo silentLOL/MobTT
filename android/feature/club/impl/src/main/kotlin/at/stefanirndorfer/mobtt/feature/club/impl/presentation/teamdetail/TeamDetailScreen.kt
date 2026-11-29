@@ -10,8 +10,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -20,6 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
+import at.stefanirndorfer.mobtt.core.ui.share.ShareImageCapture
+import at.stefanirndorfer.mobtt.core.ui.share.shareViaChooser
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
@@ -28,11 +34,13 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatEmptyState
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatFavoriteButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroCard
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroPillRow
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatList
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatListRow
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatPrimaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSectionHeader
 import at.stefanirndorfer.mobtt.domain.club.TeamDetail
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.formatting.teamShare
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailUiState
@@ -43,6 +51,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.previe
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamLeagueCardView
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamShareCard
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -57,14 +66,35 @@ fun TeamDetailRoute(
         parameters = { parametersOf(teamId) },
     ),
 ) {
+    val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.team_detail_share_button_cd)
+    var pendingShare by remember { mutableStateOf<TeamDetailEvent.ShareTeam?>(null) }
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is TeamDetailEvent.OpenLeague -> onOpenLeague(event.leagueId, event.teamId)
             is TeamDetailEvent.OpenPlayer -> onOpenPlayer(event.playerId)
+            is TeamDetailEvent.ShareTeam -> pendingShare = event
         }
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    TeamDetailScreen(state = uiState, onAction = viewModel::onAction, modifier = modifier)
+    Box(modifier = modifier) {
+        TeamDetailScreen(state = uiState, onAction = viewModel::onAction)
+        pendingShare?.let { event ->
+            // Cleared only once shared: leaving the composition would cancel the save.
+            ShareImageCapture(
+                link = null,
+                modifier = Modifier.matchParentSize(),
+                onCaptured = { image ->
+                    try {
+                        val content = context.teamShare(event.share)
+                        context.shareViaChooser(textOnly = content, withImage = content, image = image, chooserTitle = chooserTitle)
+                    } finally {
+                        pendingShare = null
+                    }
+                },
+            ) { TeamShareCard(event.share) }
+        }
+    }
 }
 
 @Composable
@@ -76,7 +106,7 @@ fun TeamDetailScreen(
     when (state) {
         TeamDetailUiState.Loading -> TeamDetailSkeletonView(stringResource(R.string.team_detail_loading_cd), modifier)
         TeamDetailUiState.Error -> ErrorView(onRetry = { onAction(TeamDetailAction.RetryClicked) }, modifier = modifier)
-        is TeamDetailUiState.Content -> ContentView(state.detail, state.isFavorite, onAction, modifier)
+        is TeamDetailUiState.Content -> ContentView(state.detail, state.isFavorite, state.canShare, onAction, modifier)
     }
 }
 
@@ -103,6 +133,7 @@ private fun ErrorView(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 private fun ContentView(
     detail: TeamDetail,
     isFavorite: Boolean,
+    canShare: Boolean,
     onAction: (TeamDetailAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -116,12 +147,29 @@ private fun ContentView(
         BatHeroCard(modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
                 ) {
-                    BatHeroPillRow(text = stringResource(R.string.team_detail_hero_overline))
-                    Text(text = detail.team.name, color = BatDesign.colors.onHero, style = BatDesign.typography.display)
-                    Text(text = detail.clubName, color = BatDesign.colors.onHero, style = BatDesign.typography.body)
+                    BatHeroPillRow(
+                        text = stringResource(R.string.team_detail_hero_overline),
+                        trailing = if (canShare) {
+                            {
+                                // Left of the Favorite button, which sits at the hero's top end.
+                                BatIconButton(
+                                    icon = BatIcon.Share,
+                                    contentDescription = stringResource(R.string.team_detail_share_button_cd),
+                                    onClick = { onAction(TeamDetailAction.ShareClicked) },
+                                    modifier = Modifier.padding(end = BatDesign.sizing.minTouchTarget),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(text = detail.team.name, color = BatDesign.colors.onHero, style = BatDesign.typography.display)
+                        Text(text = detail.clubName, color = BatDesign.colors.onHero, style = BatDesign.typography.body)
+                    }
                 }
                 BatFavoriteButton(
                     isFavorite = isFavorite,
@@ -204,7 +252,7 @@ private fun TeamDetailScreenLoadedPreview() {
 @Composable
 private fun TeamDetailScreenFavoritePreview() {
     BatPreviewSurface {
-        TeamDetailScreen(state = TeamDetailUiState.Content(teamDetailPreview, isFavorite = true), onAction = {})
+        TeamDetailScreen(state = TeamDetailUiState.Content(teamDetailPreview, isFavorite = true, shareEnabled = true), onAction = {})
     }
 }
 

@@ -114,6 +114,10 @@
     <string name="team_detail_error_retry_button">Try again</string>
     <string name="team_detail_favorite_add_cd">Add %1$s to Favorites</string>
     <string name="team_detail_favorite_remove_cd">Remove %1$s from Favorites</string>
+    <string name="team_detail_share_button_cd">Share Team</string>
+    <string name="team_detail_share_subject">%1$s – Team</string>
+    <string name="team_detail_share_text">Team: %1$s (%2$s)</string>
+    <string name="team_detail_share_text_league">Team: %1$s (%2$s), %3$s</string>
     <string name="league_detail_hero_overline">League</string>
     <string name="league_detail_standing_title">League table</string>
     <string name="league_detail_table_share_button_cd">Share League table</string>

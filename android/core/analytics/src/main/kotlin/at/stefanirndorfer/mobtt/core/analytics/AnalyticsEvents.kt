@@ -13,6 +13,7 @@ object AnalyticsEvent {
     const val RATING_INFO_OPENED = "rating_info_opened"
     const val RATING_HISTORY_SHARE_TAPPED = "rating_history_share_tapped"
     const val LEAGUE_TABLE_SHARE_TAPPED = "league_table_share_tapped"
+    const val TEAM_SHARE_TAPPED = "team_share_tapped"
     const val FIXTURE_SHARE_TAPPED = "fixture_share_tapped"
     const val FIXTURE_LINK_OPENED = "fixture_link_opened"
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
@@ -114,6 +115,8 @@ fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OP
 fun AnalyticsTracker.ratingHistoryShareTapped() = logEvent(AnalyticsEvent.RATING_HISTORY_SHARE_TAPPED, emptyMap())
 
 fun AnalyticsTracker.leagueTableShareTapped() = logEvent(AnalyticsEvent.LEAGUE_TABLE_SHARE_TAPPED, emptyMap())
+
+fun AnalyticsTracker.teamShareTapped() = logEvent(AnalyticsEvent.TEAM_SHARE_TAPPED, emptyMap())
 
 fun AnalyticsTracker.reviewPromptRequested() = logEvent(AnalyticsEvent.REVIEW_PROMPT_REQUESTED, emptyMap())
 

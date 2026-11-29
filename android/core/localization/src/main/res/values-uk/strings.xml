@@ -106,6 +106,10 @@
     <string name="team_detail_error_retry_button">Спробувати ще раз</string>
     <string name="team_detail_favorite_add_cd">Додати до улюблених: %1$s</string>
     <string name="team_detail_favorite_remove_cd">Видалити з улюблених: %1$s</string>
+    <string name="team_detail_share_button_cd">Поділитися командою</string>
+    <string name="team_detail_share_subject">%1$s – команда</string>
+    <string name="team_detail_share_text">Команда: %1$s (%2$s)</string>
+    <string name="team_detail_share_text_league">Команда: %1$s (%2$s), %3$s</string>
     <string name="league_detail_hero_overline">Ліга</string>
     <string name="league_detail_standing_title">Турнірна таблиця</string>
     <string name="league_detail_table_share_button_cd">Поділитися турнірною таблицею</string>

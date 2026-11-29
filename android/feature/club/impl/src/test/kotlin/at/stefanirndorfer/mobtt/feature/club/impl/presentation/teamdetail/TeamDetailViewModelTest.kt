@@ -6,6 +6,8 @@ import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.Standing
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
@@ -15,6 +17,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.FakeClubData
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamShare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -44,6 +47,8 @@ class TeamDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private var teamShareEnabled = true
+
     private fun TestScope.viewModel(): TeamDetailViewModel {
         val viewModel = TeamDetailViewModel(
             teamId = "t1",
@@ -53,6 +58,7 @@ class TeamDetailViewModelTest {
             removeFavorite = RemoveFavoriteUseCase(data),
             rememberPlayer = RememberPlayerUseCase(data),
             snackbar = snackbar,
+            teamSharing = TeamSharing(teamShareEnabled),
             analytics = analytics,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -208,5 +214,63 @@ class TeamDetailViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun aLoadedTeamCanBeSharedOnlyWhileSharingIsOn() = runTest {
+        assertTrue(assertIs<TeamDetailUiState.Content>(viewModel().uiState.value).canShare)
+
+        teamShareEnabled = false
+
+        assertFalse(assertIs<TeamDetailUiState.Content>(viewModel().uiState.value).canShare)
+    }
+
+    @Test
+    fun aTeamThatIsNotLoadedCannotBeShared() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertTrue(analytics.events.none { it.name == "team_share_tapped" })
+    }
+
+    @Test
+    fun tappingShareSendsTheTeamWithItsLeagueAndPlaceAndLogsIt() = runTest {
+        data.standings = listOf(Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9))
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertEquals(
+            listOf<TeamDetailEvent>(
+                TeamDetailEvent.ShareTeam(
+                    TeamShare(
+                        teamName = "Olympic 1",
+                        clubName = "TTC Olympic",
+                        leagueName = "Liga",
+                        standing = Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9),
+                        nextFixture = null,
+                    ),
+                ),
+            ),
+            events,
+        )
+        assertEquals(listOf(LoggedEvent("team_share_tapped", emptyMap())), analytics.events.filter { it.name == "team_share_tapped" })
+    }
+
+    @Test
+    fun tappingShareWithSharingOffSendsNothingAndLogsNothing() = runTest {
+        teamShareEnabled = false
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertTrue(events.isEmpty())
+        assertTrue(analytics.events.none { it.name == "team_share_tapped" })
     }
 }

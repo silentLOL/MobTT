@@ -38,6 +38,9 @@ data class AppConfig(
     /** Sharing a League's table is on where it can be tried, and off for `beta` and `prod` until MobTT is in both stores. */
     val leagueTableShareEnabled: Boolean = environment == Environment.Deb || environment == Environment.Dev
 
+    /** Sharing a Team's details is on where it can be tried, and off for `beta` and `prod` until MobTT is in both stores. */
+    val teamShareEnabled: Boolean = environment == Environment.Deb || environment == Environment.Dev
+
     /**
      * The domain serving Fixture links (ADR-0011), or null until it is registered: Fixtures are then shared without a
      * link or QR code. Set it together with the Android `linksHost` placeholder and the iOS `LINKS_HOST`.

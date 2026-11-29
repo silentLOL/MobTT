@@ -33,5 +33,5 @@ val clubModule = module {
     viewModel { LeagueTabViewModel(get(), get(), get()) }
     viewModel { params -> FixtureDetailViewModel(params.get<String>(), get(), get(), get(), get()) }
     viewModel { FixtureLinkViewModel(get(), get()) }
-    viewModel { params -> TeamDetailViewModel(params.get<String>(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> TeamDetailViewModel(params.get<String>(), get(), get(), get(), get(), get(), get(), teamSharing = get(), analytics = get()) }
 }
