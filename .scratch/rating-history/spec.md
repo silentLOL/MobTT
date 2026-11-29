@@ -1,4 +1,5 @@
 ---
+status: resolved
 ---
 
 # Rating history on the Player screen

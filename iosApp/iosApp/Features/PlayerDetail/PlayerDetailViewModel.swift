@@ -22,6 +22,8 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let loadClub: (Player) async throws -> DataResult
     @ObservationIgnored private let loadTeams: (Player) async throws -> DataResult
     @ObservationIgnored private let ratingHistoryEnabled: Bool
+    @ObservationIgnored private let ratingHistoryShareEnabled: Bool
+    @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let loadRatingsCentralId: (String, [String]) async throws -> DataResult
     @ObservationIgnored private let loadRatingHistory: (String) async throws -> DataResult
     @ObservationIgnored private let now: () -> Date
@@ -29,6 +31,9 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
+    @ObservationIgnored private let reviewVisit: any ReviewVisit
+    @ObservationIgnored private var viewCounting: Task<Void, Never>?
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -38,6 +43,8 @@ final class PlayerDetailViewModel {
         loadClub: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerClub(player: $0) },
         loadTeams: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerTeams(player: $0) },
         ratingHistoryEnabled: Bool = KoinHelper.shared.isRatingHistoryEnabled(),
+        ratingHistoryShareEnabled: Bool = KoinHelper.shared.isRatingHistoryShareEnabled(),
+        linkTo: @escaping (String) -> String? = { KoinHelper.shared.playerLink(playerId: $0) },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { try await KoinHelper.shared.loadRatingsCentralId(playerId: $0, leagueIds: $1) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadRatingHistory(ratingsCentralId: $0) },
         now: @escaping () -> Date = Date.init,
@@ -45,6 +52,8 @@ final class PlayerDetailViewModel {
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
+        reviewVisit: any ReviewVisit = SharedReviewVisit(),
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.playerId = playerId
@@ -52,6 +61,8 @@ final class PlayerDetailViewModel {
         self.loadClub = loadClub
         self.loadTeams = loadTeams
         self.ratingHistoryEnabled = ratingHistoryEnabled
+        self.ratingHistoryShareEnabled = ratingHistoryShareEnabled
+        self.linkTo = linkTo
         self.loadRatingsCentralId = loadRatingsCentralId
         self.loadRatingHistory = loadRatingHistory
         self.now = now
@@ -59,8 +70,23 @@ final class PlayerDetailViewModel {
         self.observeFavorites = observeFavorites
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
+        self.reviewVisit = reviewVisit
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.playerDetail)
+    }
+
+    /// The screen was popped (its state is released), which is when the Review prompt's visit ends. Pushing another screen on top does not get here.
+    deinit {
+        let visit = reviewVisit
+        let analytics = analytics
+        let counting = viewCounting
+        Task {
+            await counting?.value
+            if await visit.leave() {
+                analytics.reviewPromptRequested()
+            }
+        }
     }
 
     /// Reports the screen view, once per screen.
@@ -101,6 +127,8 @@ final class PlayerDetailViewModel {
             startTeams()
         case .ratingHistoryRetryClicked:
             startRatingHistory()
+        case .ratingHistoryShareClicked:
+            shareRatingHistory()
         case .ratingInfoClicked:
             updateContent { $0.ratingInfoShown = true }
             analytics.ratingInfoOpened()
@@ -115,6 +143,12 @@ final class PlayerDetailViewModel {
                 $0.ratingHistory?.since = firstDay(of: span)
             }
         }
+    }
+
+    private func shareRatingHistory() {
+        guard case .content(let detail) = uiState, let section = detail.ratingHistory, section.canShare, let latest = section.visibleUpdates.last else { return }
+        analytics.ratingHistoryShareTapped()
+        eventStream.yield(.shareRatingHistory(RatingHistoryShare(playerName: detail.playerName, points: latest.points, deviation: latest.deviation, updates: section.visibleUpdates, link: linkTo(playerId))))
     }
 
     private func refreshFavorite() {
@@ -176,6 +210,9 @@ final class PlayerDetailViewModel {
             let result = try? await loadTeams(player)
             guard !Task.isCancelled else { return }
             guard let result, case .success(let success) = onEnum(of: result), let teams = success.value as? PlayerTeams else {
+                if let result, case .noConnection = onEnum(of: result) {
+                    reportNoConnection()
+                }
                 updateContent { $0.teams = .unavailable }
                 return
             }
@@ -193,7 +230,7 @@ final class PlayerDetailViewModel {
             guard case .success(let success) = onEnum(of: result), let id = success.value as? String else { return }
             ratingsCentralId = id
             // The section is always open, so its Rating history loads straight away.
-            updateContent { $0.ratingHistory = RatingHistorySectionUi(since: firstDay(of: .lastYear)) }
+            updateContent { $0.ratingHistory = RatingHistorySectionUi(since: firstDay(of: .lastYear), shareEnabled: ratingHistoryShareEnabled) }
             startRatingHistory()
         }
     }
@@ -222,7 +259,37 @@ final class PlayerDetailViewModel {
                 history?.toUi() ?? RatingHistoryUi(updates: [])
             }) else { return }
             updateContent { $0.ratingHistory?.history = section }
+            reportVisit(of: section)
         }
+    }
+
+    /// Tells the Review prompt what this visit has seen. The view is counted off the main actor, and leaving waits for it.
+    private func reportVisit(of section: SectionUiState<RatingHistoryUi>) {
+        switch section {
+        case .loaded(let history):
+            // A history without a single Rating update shows an empty chart: nothing the user can have found useful.
+            guard !history.updates.isEmpty, viewCounting == nil else { return }
+            let visit = reviewVisit
+            viewCounting = Task { await visit.ratingHistoryLoaded() }
+        case .unavailable:
+            reviewVisit.ratingHistoryUnavailable()
+        case .loading:
+            break
+        }
+    }
+
+    /// Sections that fail together produce one snackbar (the controller drops a repeat). Its Retry reloads the sections that are unavailable now, not the ones that loaded.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.retryUnavailableSections() })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.playerDetail)
+        }
+    }
+
+    private func retryUnavailableSections() {
+        guard case .content(let detail) = uiState else { return }
+        if case .unavailable = detail.club { startClub() }
+        if case .unavailable = detail.teams { startTeams() }
+        if let history = detail.ratingHistory?.history, case .unavailable = history { startRatingHistory() }
     }
 
     private func updateContent(_ change: (inout PlayerDetailUi) -> Void) {
@@ -242,6 +309,9 @@ final class PlayerDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): return .loaded(map(success.value as? Item))
             case .unavailable: return .unavailable
+            case .noConnection:
+                reportNoConnection()
+                return .unavailable
             }
         } catch {
             // Only cancellation can throw now.

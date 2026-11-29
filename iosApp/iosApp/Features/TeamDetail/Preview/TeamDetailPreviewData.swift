@@ -7,6 +7,12 @@ enum TeamDetailPreviewData {
         return detail
     }
 
+    static var shareable: TeamDetailUi {
+        var detail = favorite
+        detail.shareEnabled = true
+        return detail
+    }
+
     static let loaded = TeamDetailUi(
         teamName: "TTC Olympic 1",
         clubName: "TTC Olympic",

@@ -9,10 +9,20 @@ enum AnalyticsEvent {
     static let consentChanged = "consent_changed"
     static let settingChanged = "setting_changed"
     static let ratingInfoOpened = "rating_info_opened"
+    static let ratingHistoryShareTapped = "rating_history_share_tapped"
+    static let leagueTableShareTapped = "league_table_share_tapped"
+    static let teamShareTapped = "team_share_tapped"
+    static let reviewPromptRequested = "review_prompt_requested"
     static let fixtureShareTapped = "fixture_share_tapped"
     static let fixtureLinkOpened = "fixture_link_opened"
+    static let playerLinkOpened = "player_link_opened"
+    static let leagueLinkOpened = "league_link_opened"
+    static let teamLinkOpened = "team_link_opened"
     static let fixtureVenueTapped = "fixture_venue_tapped"
     static let supportLinkOpened = "support_link_opened"
+    static let privacyPolicyOpened = "privacy_policy_opened"
+    static let leagueDetailTabSelected = "league_detail_tab_selected"
+    static let noConnectionShown = "no_connection_shown"
 }
 
 enum AnalyticsParam {
@@ -27,6 +37,7 @@ enum AnalyticsParam {
     static let value = "value"
     static let status = "status"
     static let start = "start"
+    static let tab = "tab"
 }
 
 enum AnalyticsScreen {
@@ -42,6 +53,8 @@ enum AnalyticsScreen {
     static let fixtureDetail = "fixture_detail"
     static let settings = "settings"
     static let licenses = "licenses"
+    /// Not a screen: the app-wide snackbar for a refresh that failed behind cached data.
+    static let staleData = "stale_data"
 }
 
 enum AnalyticsSetting {
@@ -66,6 +79,12 @@ enum AnalyticsStart {
     static let running = "running"
 }
 
+enum AnalyticsTab {
+    static let standings = "standings"
+    static let fixtures = "fixtures"
+    static let ranking = "ranking"
+}
+
 enum AnalyticsSource {
     static let home = "home"
     static let settings = "settings"
@@ -73,6 +92,10 @@ enum AnalyticsSource {
 }
 
 extension AnalyticsTracker {
+    func leagueDetailTabSelected(tab: String) {
+        logEvent(AnalyticsEvent.leagueDetailTabSelected, parameters: [AnalyticsParam.tab: tab])
+    }
+
     func screenView(_ screen: String) {
         logEvent(AnalyticsEvent.screenView, parameters: [AnalyticsParam.screen: screen])
     }
@@ -109,12 +132,44 @@ extension AnalyticsTracker {
         ])
     }
 
+    func noConnectionShown(screen: String) {
+        logEvent(AnalyticsEvent.noConnectionShown, parameters: [AnalyticsParam.screen: screen])
+    }
+
     func ratingInfoOpened() {
         logEvent(AnalyticsEvent.ratingInfoOpened, parameters: [:])
     }
 
+    func ratingHistoryShareTapped() {
+        logEvent(AnalyticsEvent.ratingHistoryShareTapped, parameters: [:])
+    }
+
+    func leagueTableShareTapped() {
+        logEvent(AnalyticsEvent.leagueTableShareTapped, parameters: [:])
+    }
+
+    func teamShareTapped() {
+        logEvent(AnalyticsEvent.teamShareTapped, parameters: [:])
+    }
+
+    func reviewPromptRequested() {
+        logEvent(AnalyticsEvent.reviewPromptRequested, parameters: [:])
+    }
+
     func fixtureLinkOpened(start: String) {
         logEvent(AnalyticsEvent.fixtureLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func playerLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.playerLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func leagueLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.leagueLinkOpened, parameters: [AnalyticsParam.start: start])
+    }
+
+    func teamLinkOpened(start: String) {
+        logEvent(AnalyticsEvent.teamLinkOpened, parameters: [AnalyticsParam.start: start])
     }
 
     func fixtureShareTapped(status: String) {
@@ -127,6 +182,10 @@ extension AnalyticsTracker {
 
     func supportLinkOpened() {
         logEvent(AnalyticsEvent.supportLinkOpened, parameters: [:])
+    }
+
+    func privacyPolicyOpened() {
+        logEvent(AnalyticsEvent.privacyPolicyOpened, parameters: [:])
     }
 
     func settingChanged(setting: String, value: String) {

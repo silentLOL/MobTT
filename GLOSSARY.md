@@ -32,6 +32,9 @@ _Avoid_: Spieler, athlete, member
 The scheduled encounter between two Teams in a League (German: Begegnung), made up of Matches. Its score counts Matches won, e.g. 4:2.
 _Avoid_: Begegnung, game, encounter, event
 
+**Upcoming Fixture** / **Played Fixture**:
+A Fixture is played once its result is posted, and upcoming until then, so one whose start has passed without a result is still upcoming. The League screen lists them apart: upcoming soonest first, played latest first.
+
 **Match**:
 A single game inside a Fixture, between individual Players or doubles pairs (German: Einzelspiel or Doppel). Its score counts Sets won, e.g. 3:1.
 _Avoid_: Spiel, game
@@ -39,6 +42,10 @@ _Avoid_: Spiel, game
 **Venue**:
 The place where a Fixture is played (German: Spiellokal), given by a name such as "Sporthalle Hagenberg" and a postal address. Either can be missing or partial, e.g. only a city.
 _Avoid_: Location, hall, place, Spielort
+
+**League table**:
+A League's Teams ordered by position, with the Fixtures each has played and its points (German: Ligatabelle). One row of it is a Standing in code. The Player ranking is a different list.
+_Avoid_: Standings, table position, Tabelle, ranking
 
 **Player ranking**:
 A League's Players ordered by rank, with their Team and matches won and lost (German: Einzelrangliste). Players below the League's minimum number of games are listed without a rank.
@@ -52,6 +59,10 @@ _Avoid_: Satz, game, round
 
 **Fixture link**:
 A web address for one Fixture that anyone can open: it shows the Fixture in MobTT when the app is installed, and leads to the app stores otherwise.
+_Avoid_: Deep link, share link, dynamic link, universal link
+
+**Player link**, **League link**, **Team link**:
+The same kind of web address as a Fixture link, for one Player, League or Team. Each shows that screen in MobTT when the app is installed, and leads to the app stores otherwise.
 _Avoid_: Deep link, share link, dynamic link, universal link
 
 ### Rating
@@ -97,6 +108,12 @@ _Avoid_: Bookmark, pin, Quick Link
 **Usage Consent**:
 The user's answer to whether anonymous usage statistics and crash reports may be collected. It is unanswered until the user chooses, then allowed or declined; nothing is collected unless it is allowed. Independent of My Player and My Club.
 _Avoid_: Tracking permission, analytics opt-in, privacy setting
+
+### Feedback
+
+**Review prompt**:
+The operating system's own request to rate the app on the App Store or Google Play. MobTT asks for it, rarely, after a Player has found the Rating history useful; the system decides whether to show it, and the app is never told whether the user rated. Not the same as a Rating, which is a Player's playing strength.
+_Avoid_: Rate us popup, rating dialog, store rating
 
 ## XTTV terms
 

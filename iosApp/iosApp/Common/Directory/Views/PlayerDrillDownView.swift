@@ -18,7 +18,8 @@ struct PlayerDrillDownView: View {
                 onQueryChange: onQueryChange,
                 sections: [DirectorySectionUi(title: nil, entries: drillDown.entries)],
                 onEntryClick: { _, entry in onEntryClick(entry.id) },
-                placeholder: String(localized: "core_filter_placeholder")
+                placeholder: String(localized: "core_filter_placeholder"),
+                failure: drillDown.failure
             )
         }
     }

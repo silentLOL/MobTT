@@ -1,6 +1,8 @@
 package at.stefanirndorfer.mobtt.core.xttv
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -12,6 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -32,6 +38,8 @@ data class SampleClubsXml(val club: List<SampleClubXml> = emptyList())
 @XmlSerialName("club")
 data class SampleClubXml(@XmlElement(true) val name: String)
 
+private class OfflineFailure : Exception("offline")
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class XttvApiTest {
     private val url = "https://example.test/clubs"
@@ -41,15 +49,20 @@ class XttvApiTest {
     private var xml = "<clubs><club><name>TTC Olympic</name></club></clubs>"
     private var status = HttpStatusCode.OK
     private var gate: CompletableDeferred<Unit>? = null
+    private val reports = NoConnectionReports()
+    private var failure: Throwable? = null
     private val api = XttvApi(
         HttpClient(
             MockEngine {
                 requests++
                 gate?.await()
+                failure?.let { throw it }
                 respond(xml, status, headersOf(HttpHeaders.ContentType, "application/xml"))
             },
         ),
         timeSource,
+        isOffline = { it is OfflineFailure },
+        noConnectionReports = reports,
     )
 
     private suspend fun clubNames() = api.get(url, ttl, SampleClubsXml.serializer()).club.map { it.name }
@@ -86,6 +99,68 @@ class XttvApiTest {
         status = HttpStatusCode.ServiceUnavailable
 
         assertFailsWith<DataUnavailable> { clubNames() }
+    }
+
+    @Test
+    fun offlineFailureWithNothingCachedThrowsNoConnection() = runTest {
+        failure = OfflineFailure()
+
+        assertFailsWith<NoConnection> { clubNames() }
+    }
+
+    @Test
+    fun serverErrorWithNothingCachedIsNotNoConnection() = runTest {
+        status = HttpStatusCode.ServiceUnavailable
+
+        val thrown = assertFailsWith<DataUnavailable> { clubNames() }
+        assertEquals(false, thrown is NoConnection)
+    }
+
+    private fun TestScope.reported() = mutableListOf<Unit>().also { seen ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reports.events.toList(seen) }
+    }
+
+    @Test
+    fun offlineFailedRefreshReportsThatTheStaleEntryHidIt() = runTest {
+        val seen = reported()
+        clubNames()
+        failure = OfflineFailure()
+        timeSource += ttl + 1.minutes
+
+        clubNames()
+
+        assertEquals(1, seen.size)
+    }
+
+    @Test
+    fun aServerErrorBehindAStaleEntryIsNotReported() = runTest {
+        val seen = reported()
+        clubNames()
+        status = HttpStatusCode.InternalServerError
+        timeSource += ttl + 1.minutes
+
+        clubNames()
+
+        assertEquals(0, seen.size)
+    }
+
+    @Test
+    fun offlineWithNothingCachedThrowsAndIsNotReported() = runTest {
+        val seen = reported()
+        failure = OfflineFailure()
+
+        assertFailsWith<NoConnection> { clubNames() }
+
+        assertEquals(0, seen.size)
+    }
+
+    @Test
+    fun offlineFailedRefreshStillServesTheStaleEntry() = runTest {
+        clubNames()
+        failure = OfflineFailure()
+        timeSource += ttl + 1.minutes
+
+        assertEquals(listOf("TTC Olympic"), clubNames())
     }
 
     @Test

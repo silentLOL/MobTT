@@ -5,6 +5,8 @@ struct TeamDetailRoute: View {
 
     let onOpenLeague: (_ leagueId: String, _ teamId: String) -> Void
     let onOpenPlayer: (_ playerId: String) -> Void
+    @State private var share: ShareContent?
+    @Environment(\.displayScale) private var displayScale
 
     init(
         teamId: String,
@@ -26,9 +28,20 @@ struct TeamDetailRoute: View {
                     switch event {
                     case .openLeague(let leagueId, let teamId): onOpenLeague(leagueId, teamId)
                     case .openPlayer(let playerId): onOpenPlayer(playerId)
+                    case .shareTeam(let team): share = shareContent(of: team)
                     }
                 }
             }
+            .sheet(item: $share) { content in
+                ShareSheetView(content: content)
+                    .presentationDetents([.medium, .large])
+            }
+    }
+
+    /// The picture with its short text; the text alone when the picture cannot be drawn.
+    private func shareContent(of team: TeamShare) -> ShareContent {
+        let text = team.content()
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: team.link, scale: displayScale) { TeamShareCardView(share: team) })
     }
 }
 
@@ -39,10 +52,7 @@ struct TeamDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("team_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            TeamDetailSkeletonView(loadingLabel: String(localized: "team_detail_loading_cd"))
         case .error:
             ScrollView {
                 VStack(spacing: BatSpacing.md) {
@@ -74,16 +84,24 @@ private struct ContentView: View {
                 BatHeroCardView {
                     ZStack(alignment: .topTrailing) {
                         VStack(alignment: .leading, spacing: BatSpacing.sm) {
-                            BatHeroPillRowView(text: String(localized: "team_detail_hero_overline"))
-                            Text(detail.teamName)
-                                .batTextStyle(BatTypography.display)
-                                .foregroundStyle(BatColor.onHero)
-                            Text(detail.clubName)
-                                .batTextStyle(BatTypography.body)
-                                .foregroundStyle(BatColor.onHero)
+                            BatHeroPillRowView(text: String(localized: "team_detail_hero_overline")) {
+                                if detail.canShare {
+                                    // Left of the Favorite button, which sits at the hero's top end.
+                                    BatIconButtonView(icon: .share, accessibilityText: String(localized: "team_detail_share_button_cd")) { onAction(.shareClicked) }
+                                        .padding(.trailing, BatSizing.minTouchTarget)
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: BatSpacing.sm) {
+                                Text(detail.teamName)
+                                    .batTextStyle(BatTypography.display)
+                                    .foregroundStyle(BatColor.onHero)
+                                Text(detail.clubName)
+                                    .batTextStyle(BatTypography.body)
+                                    .foregroundStyle(BatColor.onHero)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
                         BatFavoriteButtonView(
                             isFavorite: detail.isFavorite,
                             accessibilityText: detail.isFavorite
@@ -152,6 +170,12 @@ private struct SectionMessage: View {
 #Preview("Loaded") {
     BatPreviewMatrix {
         TeamDetailScreen(state: .content(TeamDetailPreviewData.loaded), onAction: { _ in })
+    }
+}
+
+#Preview("Shareable") {
+    BatPreviewMatrix {
+        TeamDetailScreen(state: .content(TeamDetailPreviewData.shareable), onAction: { _ in })
     }
 }
 

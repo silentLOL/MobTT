@@ -59,9 +59,32 @@ class FixtureLinkViewModelTest {
     fun anythingElseChangesNothing() = runTest {
         val events = events()
 
-        viewModel.onAction(FixtureLinkAction.LinkReceived("https://links.mobtt.example/t/8846", coldStart = true))
+        viewModel.onAction(FixtureLinkAction.LinkReceived("https://links.mobtt.example/c/12", coldStart = true))
+        viewModel.onAction(FixtureLinkAction.LinkReceived("https://other.example/t/8846", coldStart = true))
 
         assertEquals(emptyList(), events)
         assertEquals(emptyList(), analytics.events)
+    }
+
+    @Test
+    fun aPlayerLeagueOrTeamLinkOpensItAndReportsItsOwnEvent() = runTest {
+        val events = events()
+
+        viewModel.onAction(FixtureLinkAction.LinkReceived("https://links.mobtt.example/p/20113", coldStart = true))
+        viewModel.onAction(FixtureLinkAction.LinkReceived("https://links.mobtt.example/l/5521", coldStart = false))
+        viewModel.onAction(FixtureLinkAction.LinkReceived("https://links.mobtt.example/t/8846", coldStart = true))
+
+        assertEquals(
+            listOf<FixtureLinkEvent>(FixtureLinkEvent.OpenPlayer("20113"), FixtureLinkEvent.OpenLeague("5521"), FixtureLinkEvent.OpenTeam("8846")),
+            events,
+        )
+        assertEquals(
+            listOf(
+                LoggedEvent("player_link_opened", mapOf("start" to "cold")),
+                LoggedEvent("league_link_opened", mapOf("start" to "running")),
+                LoggedEvent("team_link_opened", mapOf("start" to "cold")),
+            ),
+            analytics.events,
+        )
     }
 }

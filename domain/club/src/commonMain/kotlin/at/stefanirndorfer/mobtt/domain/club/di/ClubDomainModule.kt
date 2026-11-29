@@ -9,11 +9,14 @@ import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 val clubDomainModule = module {
+    singleOf(::NoConnectionReports)
     factoryOf(::SearchClubsUseCase)
     factoryOf(::ListAssociationsUseCase)
     factoryOf(::ListLeaguesUseCase)

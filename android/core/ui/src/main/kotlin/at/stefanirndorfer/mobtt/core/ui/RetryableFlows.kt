@@ -1,6 +1,7 @@
 package at.stefanirndorfer.mobtt.core.ui
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +21,15 @@ class RetryTrigger {
     fun <T> restarting(block: () -> Flow<T>): Flow<T> = count.flatMapLatest { block() }
 }
 
-/** Falls back to [fallback] and ends the stream when XTTV is unreachable and nothing is cached. */
-fun <T> Flow<T>.catchUnavailable(fallback: T): Flow<T> = catch { e ->
+/**
+ * Falls back to [fallback] and ends the stream when XTTV is unreachable and nothing is cached. [onNoConnection] also
+ * runs when the cause was the device having no internet connection, so the screen can say so.
+ */
+fun <T> Flow<T>.catchUnavailable(fallback: T, onNoConnection: () -> Unit = {}): Flow<T> = catch { e ->
     if (e is DataUnavailable) {
+        if (e is NoConnection) {
+            onNoConnection()
+        }
         emit(fallback)
     } else {
         throw e

@@ -1,7 +1,11 @@
 package at.stefanirndorfer.mobtt.feature.club.impl.presentation.chooseclub
 
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyClubUseCase
@@ -22,6 +26,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChooseClubViewModelTest {
     private val data = FakeClubData()
+    private val snackbar = SnackbarController()
     private val analytics = RecordingAnalyticsTracker()
 
     @Before
@@ -30,7 +35,7 @@ class ChooseClubViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), analytics)
+    private fun viewModel(source: String = AnalyticsSource.HOME) = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), source, snackbar, analytics)
 
     @Test
     fun choosingAnAssociationThenAClubSavesMyClubAndFinishes() = runTest {
@@ -43,6 +48,39 @@ class ChooseClubViewModelTest {
 
         assertEquals(listOf<UserSelection>(UserSelection.MyClub("c1")), data.saved)
         assertEquals(ChooseClubEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
+    fun noConnectionWhileASheetLoadsShowsOneSnackbarAndOneEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "choose_club"))), analytics.events.filter { it.name == "no_connection_shown" })
+        assertEquals(DirectoryLoadFailure.NoConnection, viewModel.uiState.value.sheet?.failure)
+    }
+
+    @Test
+    fun aSheetFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(DirectoryLoadFailure.Unavailable, viewModel.uiState.value.sheet?.failure)
+    }
+
+    @Test
+    fun aSheetThatLoadedHasNoFailure() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(null, viewModel.uiState.value.sheet?.failure)
     }
 
     @Test
@@ -70,5 +108,17 @@ class ChooseClubViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun choosingFromSettingsReportsTheChoiceFromSettings() = runTest {
+        val viewModel = viewModel(AnalyticsSource.SETTINGS)
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+        viewModel.onAction(ChooseClubAction.PickerEntryClicked("a1"))
+        viewModel.onAction(ChooseClubAction.ClubRowClicked)
+        viewModel.onAction(ChooseClubAction.PickerEntryClicked("c1"))
+
+        assertEquals(LoggedEvent("my_club_selected", mapOf("source" to "settings")), analytics.events.last())
     }
 }

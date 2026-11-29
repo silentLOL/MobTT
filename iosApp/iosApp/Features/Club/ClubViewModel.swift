@@ -21,6 +21,7 @@ final class ClubViewModel {
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     @ObservationIgnored private let eventStream = EventChannel<ClubEvent>()
@@ -35,6 +36,7 @@ final class ClubViewModel {
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.source = source
@@ -44,6 +46,7 @@ final class ClubViewModel {
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
         self.rememberPlayer = rememberPlayer
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.club)
     }
@@ -74,6 +77,10 @@ final class ClubViewModel {
                 case .unavailable:
                     clubId = nil
                     uiState = .error
+                case .noConnection:
+                    clubId = nil
+                    uiState = .error
+                    reportNoConnection()
                 case .success(let success):
                     clubId = (success.value as? UserContext)?.club?.id
                     if let clubId {
@@ -142,6 +149,13 @@ final class ClubViewModel {
         }
     }
 
+    /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.club)
+        }
+    }
+
     private func load(clubId: String) async {
         uiState = .loading
         do {
@@ -150,6 +164,9 @@ final class ClubViewModel {
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? ClubOverview).map { .content($0.toUi(isFavorite: isFavoriteClub(clubId))) } ?? .error
             case .unavailable: uiState = .error
+            case .noConnection:
+                uiState = .error
+                reportNoConnection()
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

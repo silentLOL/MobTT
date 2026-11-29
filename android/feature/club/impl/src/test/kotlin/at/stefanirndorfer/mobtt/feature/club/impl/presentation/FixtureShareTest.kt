@@ -1,6 +1,7 @@
 package at.stefanirndorfer.mobtt.feature.club.impl.presentation
 
 import at.stefanirndorfer.mobtt.core.ui.fixture.formatKickoff
+import at.stefanirndorfer.mobtt.core.ui.share.ShareContent
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureScore
@@ -11,7 +12,6 @@ import at.stefanirndorfer.mobtt.domain.club.MatchScore
 import at.stefanirndorfer.mobtt.domain.club.VenueAddress
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShare
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShareCaption
-import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureShare
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -22,9 +22,12 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.time.Instant
 
 // SDK 33 like the generated preview tests: Robolectric cannot start the compile SDK on this JDK.
+private const val MAP_LINK = "https://www.google.com/maps/search/?api=1&query=Sporthalle%20Hagenberg%2C%20Hauptstra%C3%9Fe%201%2C%204232%20Hagenberg"
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class FixtureShareTest {
@@ -64,13 +67,13 @@ class FixtureShareTest {
     @After
     fun tearDown() = TimeZone.setDefault(defaultTimeZone)
 
-    private fun share(detail: FixtureDetail): FixtureShare = RuntimeEnvironment.getApplication().fixtureShare(detail, link)
+    private fun share(detail: FixtureDetail): ShareContent = RuntimeEnvironment.getApplication().fixtureShare(detail, link)
 
     @Test
     @Config(qualifiers = "de")
     fun aFinishedFixtureSharesEveryMatchInGerman() {
         assertEquals(
-            FixtureShare(
+            ShareContent(
                 subject = "Hagenberg 3 – Freistadt 6",
                 text = """
                     Hagenberg 3 – Freistadt 6  6 : 4
@@ -99,6 +102,7 @@ class FixtureShareTest {
                 ${formatKickoff(startsAt, Locale.ENGLISH)}
                 Sporthalle Hagenberg
                 Hauptstraße 1, 4232 Hagenberg
+                $MAP_LINK
 
                 https://links.mobtt.example/f/464821
             """.trimIndent(),
@@ -129,7 +133,7 @@ class FixtureShareTest {
     @Config(qualifiers = "de")
     fun theCaptionNextToTheImageIsThePairingTheResultTheKickoffAndTheLink() {
         assertEquals(
-            FixtureShare(
+            ShareContent(
                 subject = "Hagenberg 3 – Freistadt 6",
                 text = """
                     Hagenberg 3 – Freistadt 6  6 : 4
@@ -153,6 +157,7 @@ class FixtureShareTest {
                 ${formatKickoff(startsAt, Locale.ENGLISH)}
                 Sporthalle Hagenberg
                 Hauptstraße 1, 4232 Hagenberg
+                $MAP_LINK
             """.trimIndent(),
             context.fixtureShare(scheduled, link = null).text,
         )
@@ -160,8 +165,92 @@ class FixtureShareTest {
             """
                 Hagenberg 3 – Freistadt 6  Not played yet
                 ${formatKickoff(startsAt, Locale.ENGLISH)}
+                $MAP_LINK
             """.trimIndent(),
             context.fixtureShareCaption(scheduled, link = null).text,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theMapLinkSearchesTheVenueNameAndEveryAddressPartXttvGives() {
+        val context = RuntimeEnvironment.getApplication()
+        val nameOnly = scheduled.copy(address = null)
+        val cityOnly = scheduled.copy(fixture = scheduled.fixture.copy(venue = null), address = VenueAddress(street = null, postalCode = null, city = "Hagenberg"))
+
+        assertEquals(
+            "https://www.google.com/maps/search/?api=1&query=Sporthalle%20Hagenberg",
+            context.fixtureShare(nameOnly, link = null).text.lines().last(),
+        )
+        assertEquals(
+            "https://www.google.com/maps/search/?api=1&query=Hagenberg",
+            context.fixtureShare(cityOnly, link = null).text.lines().last(),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun withNeitherAVenueNameNorAnAddressThereIsNoMapLink() {
+        val context = RuntimeEnvironment.getApplication()
+        val noPlace = scheduled.copy(fixture = scheduled.fixture.copy(venue = null), address = null)
+
+        assertEquals(
+            """
+                Hagenberg 3 – Freistadt 6  Not played yet
+                ${formatKickoff(startsAt, Locale.ENGLISH)}
+            """.trimIndent(),
+            context.fixtureShare(noPlace, link = null).text,
+        )
+        assertEquals(
+            """
+                Hagenberg 3 – Freistadt 6  Not played yet
+                ${formatKickoff(startsAt, Locale.ENGLISH)}
+            """.trimIndent(),
+            context.fixtureShareCaption(noPlace, link = null).text,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun aFinishedFixtureHasNoMapLinkInTextOrCaption() {
+        val context = RuntimeEnvironment.getApplication()
+
+        assertFalse(context.fixtureShare(finished, link).text.contains("google.com/maps"))
+        assertFalse(context.fixtureShareCaption(finished, link).text.contains("google.com/maps"))
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theCaptionOfAScheduledFixtureKeepsTheMapLinkBeforeTheFixtureLink() {
+        assertEquals(
+            """
+                Hagenberg 3 – Freistadt 6  Not played yet
+                ${formatKickoff(startsAt, Locale.ENGLISH)}
+                $MAP_LINK
+
+                https://links.mobtt.example/f/464821
+            """.trimIndent(),
+            RuntimeEnvironment.getApplication().fixtureShareCaption(scheduled, link).text,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun aScheduledFixtureSharesItsMapLinkInGerman() {
+        assertEquals(
+            ShareContent(
+                subject = "Hagenberg 3 – Freistadt 6",
+                text = """
+                    Hagenberg 3 – Freistadt 6  Noch nicht gespielt
+                    15.01.2027, 09:00
+                    Sporthalle Hagenberg
+                    Hauptstraße 1, 4232 Hagenberg
+                    $MAP_LINK
+
+                    https://links.mobtt.example/f/464821
+                """.trimIndent(),
+            ),
+            share(scheduled),
         )
     }
 }

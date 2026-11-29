@@ -8,6 +8,7 @@ import Shared
 @Observable
 final class PlayersViewModel {
     private let mode: PlayersMode
+    private let source: String
 
     private struct Choice {
         let id: String
@@ -28,7 +29,7 @@ final class PlayersViewModel {
     private var sheetQuery = ""
     private var associations: Loaded<[Choice]> = .idle
     private var clubs: Loaded<[Choice]> = .idle
-    private var players: Loaded<[LineupPlayer]> = .idle
+    private var players: Loaded<ClubPlayers> = .idle
 
     @ObservationIgnored private var sheetTask: Task<Void, Never>?
     @ObservationIgnored private var playersTask: Task<Void, Never>?
@@ -38,6 +39,7 @@ final class PlayersViewModel {
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private let setMyPlayer: (String) async throws -> Void
     @ObservationIgnored private let setMyClub: (String) async throws -> Void
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screen: String
     @ObservationIgnored private let screenViews: ScreenViewReporter
@@ -48,22 +50,26 @@ final class PlayersViewModel {
 
     init(
         mode: PlayersMode = .browse,
+        source: String = AnalyticsSource.home,
         loadAssociations: @escaping () async throws -> DataResult = { try await KoinHelper.shared.listAssociations() },
         loadClubs: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listAssociationClubs(associationId: $0) },
         loadPlayers: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listClubPlayers(clubId: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         setMyPlayer: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyPlayerUseCase().invoke(playerId: $0) },
         setMyClub: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyClubUseCase().invoke(clubId: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         searchSettle: Duration = .seconds(1)
     ) {
         self.mode = mode
+        self.source = source
         self.loadAssociations = loadAssociations
         self.loadClubs = loadClubs
         self.loadPlayers = loadPlayers
         self.rememberPlayer = rememberPlayer
         self.setMyPlayer = setMyPlayer
         self.setMyClub = setMyClub
+        self.snackbar = snackbar
         self.analytics = analytics
         let screen = switch mode {
         case .browse: AnalyticsScreen.players
@@ -114,9 +120,13 @@ final class PlayersViewModel {
         switch players {
         case .idle, .loading: return .loading
         case .failed: return .error
-        case .ready(let all):
-            let matching = all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
-            return .players(matching.map { PlayerRowUi(id: $0.playerId, name: $0.name, rcPoints: $0.rcPoints?.intValue) })
+        case .ready(let clubPlayers):
+            switch onEnum(of: clubPlayers) {
+            case .noTeams: return .noTeams
+            case .listed(let listed):
+                let matching = listed.players.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+                return .players(matching.map { PlayerRowUi(id: $0.playerId, name: $0.name, rcPoints: $0.rcPoints?.intValue) })
+            }
         }
     }
 
@@ -150,7 +160,7 @@ final class PlayersViewModel {
             associations = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadAssociations] in
-                let result = await Self.read(loadAssociations) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
+                let result = await self.read(loadAssociations, onNoConnection: reportSheetNoConnection) { ($0 as? [Association])?.map { Choice(id: $0.id, name: $0.code) } }
                 guard !Task.isCancelled else { return }
                 associations = result
             }
@@ -160,7 +170,7 @@ final class PlayersViewModel {
             clubs = .loading
             sheetTask?.cancel()
             sheetTask = Task { [loadClubs] in
-                let result = await Self.read({ try await loadClubs(association.id) }) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
+                let result = await self.read({ try await loadClubs(association.id) }, onNoConnection: reportSheetNoConnection) { ($0 as? [Club])?.map { Choice(id: $0.id, name: $0.name) } }
                 guard !Task.isCancelled else { return }
                 clubs = result
             }
@@ -203,7 +213,7 @@ final class PlayersViewModel {
         players = .loading
         playersTask?.cancel()
         playersTask = Task { [loadPlayers] in
-            let result = await Self.read({ try await loadPlayers(club.id) }) { ($0 as? [LineupPlayer]) }
+            let result = await self.read({ try await loadPlayers(club.id) }, onNoConnection: reportNoConnection) { ($0 as? ClubPlayers) }
             guard !Task.isCancelled else { return }
             players = result
         }
@@ -214,7 +224,7 @@ final class PlayersViewModel {
         Task {
             if mode == .myClub {
                 guard (try? await setMyClub(club.id)) != nil else { return }
-                analytics.myClubSelected(source: AnalyticsSource.home)
+                analytics.myClubSelected(source: source)
                 eventStream.yield(.done)
             } else {
                 eventStream.yield(.clubChosen(clubId: club.id))
@@ -229,7 +239,7 @@ final class PlayersViewModel {
                 // A failed save keeps the screen open so the Player can be tapped again.
                 guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil,
                       (try? await setMyPlayer(playerId)) != nil else { return }
-                analytics.myPlayerSelected(source: AnalyticsSource.home)
+                analytics.myPlayerSelected(source: source)
                 eventStream.yield(.done)
             } else {
                 try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))
@@ -239,12 +249,29 @@ final class PlayersViewModel {
         }
     }
 
-    /// A rejected read, or a payload of the wrong shape, is a failed load; cancellation never reaches the caller's state.
-    private static func read<Value>(_ load: () async throws -> DataResult, map: (Any?) -> Value?) async -> Loaded<Value> {
+    /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: screen)
+        }
+    }
+
+    /// A sheet that could not load keeps its error and its own retry; the snackbar says why and offers the same retry.
+    private func reportSheetNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.sheetRetryClicked) })) {
+            analytics.noConnectionShown(screen: screen)
+        }
+    }
+
+    /// A rejected read, or a payload of the wrong shape, is a failed load; cancellation never reaches the caller's state. `onNoConnection` runs when the failure was the device having no internet connection.
+    private func read<Value>(_ load: () async throws -> DataResult, onNoConnection: (() -> Void)? = nil, map: (Any?) -> Value?) async -> Loaded<Value> {
         guard let result = try? await load() else { return .failed }
         switch onEnum(of: result) {
         case .success(let success): return map(success.value).map { .ready($0) } ?? .failed
         case .unavailable: return .failed
+        case .noConnection:
+            onNoConnection?()
+            return .failed
         }
     }
 }

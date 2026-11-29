@@ -14,6 +14,7 @@ final class HomeViewModel {
     private var browsingPlayers = false
     private let playerDrillDown: PlayerDrillDown
     private var pickerClubs: [Club] = []
+    private var pickerFailure: DirectoryLoadFailure?
     private var searchTask: Task<Void, Never>?
 
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
@@ -21,7 +22,8 @@ final class HomeViewModel {
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
-    @ObservationIgnored private let searchClubs: (String) async -> [Club]
+    @ObservationIgnored private let searchClubs: (String) async -> DirectoryLoad<Club>
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     @ObservationIgnored private let searchEvents: SearchEvents
@@ -34,7 +36,8 @@ final class HomeViewModel {
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         playerLoaders: PlayerDrillDownLoaders = .live,
-        searchClubs: @escaping (String) async -> [Club] = { (try? await KoinHelper.shared.getSearchClubsUseCase().invoke(query: $0)) ?? [] },
+        searchClubs: @escaping (String) async -> DirectoryLoad<Club> = { query in await .read { try await KoinHelper.shared.searchClubs(query: query) } },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         searchSettle: Duration = .seconds(1)
     ) {
@@ -45,9 +48,11 @@ final class HomeViewModel {
         self.removeFavorite = removeFavorite
         self.playerDrillDown = PlayerDrillDown(loaders: playerLoaders)
         self.searchClubs = searchClubs
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.home)
         self.searchEvents = SearchEvents(tracker: analytics, screen: AnalyticsScreen.home, settle: searchSettle)
+        self.playerDrillDown.onNoConnection = { [weak self] in self?.reportNoConnection() }
     }
 
     /// Reports the screen view, once per screen.
@@ -94,6 +99,7 @@ final class HomeViewModel {
         case .addFavoriteClicked:
             browsingPlayers = false
             pickerClubs = []
+            pickerFailure = nil
             updatePickerQuery("")
         case .browsePlayersClicked:
             browsingPlayers = true
@@ -129,6 +135,9 @@ final class HomeViewModel {
             switch onEnum(of: result) {
             case .success(let success): selection = (success.value as? UserContext)?.toSelectionUi() ?? .none
             case .unavailable: selection = .unavailable
+            case .noConnection:
+                selection = .unavailable
+                reportNoConnection()
             }
             hasSelection = true
         }
@@ -139,8 +148,18 @@ final class HomeViewModel {
             switch onEnum(of: result) {
             case .success(let success): favorites = (success.value as? [ResolvedFavorite])?.map { $0.toUi() } ?? []
             case .unavailable: favorites = []
+            case .noConnection:
+                favorites = []
+                reportNoConnection()
             }
             hasFavorites = true
+        }
+    }
+
+    /// Home has no retry of its own, so the snackbar only says why Home or its picker came up empty.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection()) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.home)
         }
     }
 
@@ -165,10 +184,14 @@ final class HomeViewModel {
         pickerQuery = query
         searchTask?.cancel()
         searchTask = Task {
-            let clubs = await searchClubs(query)
+            let load = await searchClubs(query)
             guard !Task.isCancelled else { return }
+            if load.isNoConnection {
+                reportNoConnection()
+            }
             // Results for an earlier query are kept until the new ones arrive, so the list does not flicker empty while typing.
-            pickerClubs = clubs
+            pickerClubs = load.items
+            pickerFailure = load.failure
         }
     }
 
@@ -183,7 +206,8 @@ final class HomeViewModel {
                     selected: favoriteKeys.contains(FavoriteKind.club.key(for: $0.id))
                 )
             },
-            playerDrillDown: browsingPlayers ? playerDrillDown.ui { favoriteKeys.contains(FavoriteKind.player.key(for: $0)) } : nil
+            playerDrillDown: browsingPlayers ? playerDrillDown.ui { favoriteKeys.contains(FavoriteKind.player.key(for: $0)) } : nil,
+            failure: pickerFailure
         )
     }
 }

@@ -21,6 +21,8 @@ roborazzi {
 
 dependencies {
     implementation(project(":android:feature:settings:api"))
+    implementation(project(":android:feature:club:api"))
+    implementation(project(":android:feature:players:api"))
     implementation(project(":android:core:analytics"))
     implementation(project(":android:core:design-system"))
     implementation(project(":android:core:localization"))

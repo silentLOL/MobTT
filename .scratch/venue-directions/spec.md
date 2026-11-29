@@ -37,6 +37,6 @@ XTTV gives no coordinates, only text, so the search finds whatever the maps app 
 
 - An inline map of the Venue.
 - Making the Venue row on the Home "next Fixture" card tappable: the card as a whole opens the Fixture.
-- A maps link in the shared Fixture text or image: messengers turn the address into a link themselves.
+- A maps link in the shared Fixture text or image. Superseded: messengers do not reliably turn a Venue name and partial address into a link, so a Scheduled Fixture's shared text and caption now end their location lines with a maps link (see `.scratch/share-more`).
 - Renaming `Fixture.venue` (the Venue's name) to match the glossary's Venue.
 - A chooser between maps apps on iOS.

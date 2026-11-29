@@ -3,6 +3,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mod
 sealed interface LeagueDetailAction {
     data object RetryClicked : LeagueDetailAction
 
+    data object ShareClicked : LeagueDetailAction
+
     data class OnlyTeamFixturesToggled(val enabled: Boolean) : LeagueDetailAction
 
     data class TeamClicked(val teamId: String) : LeagueDetailAction
@@ -11,7 +13,7 @@ sealed interface LeagueDetailAction {
 
     data class PlayerClicked(val playerId: String) : LeagueDetailAction
 
-    data object FixturesToggled : LeagueDetailAction
+    data class TabSelected(val tab: LeagueDetailTab) : LeagueDetailAction
 
-    data object RankingToggled : LeagueDetailAction
+    data class FixtureListSelected(val list: LeagueFixtureList) : LeagueDetailAction
 }

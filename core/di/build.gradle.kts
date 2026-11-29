@@ -13,6 +13,7 @@ kotlin {
         implementation(project(":domain:app"))
         implementation(project(":domain:club"))
         implementation(project(":domain:rating"))
+        implementation(project(":domain:review-prompt"))
         implementation(project(":domain:user"))
     }
 }

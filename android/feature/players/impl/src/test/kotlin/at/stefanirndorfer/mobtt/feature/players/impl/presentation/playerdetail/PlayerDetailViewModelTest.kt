@@ -1,14 +1,21 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubRepository
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -22,6 +29,11 @@ import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryAvailability
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryExplanation
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import at.stefanirndorfer.mobtt.domain.rating.RatingUpdate
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptSettings
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptState
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptStore
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
@@ -38,8 +50,10 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +68,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -78,6 +93,7 @@ private class FakePlayerData :
     UserSelectionRepository {
     var unavailable = false
     var clubUnavailable = false
+    var offline = false
     var teamsUnavailable = false
     var teamListReads = 0
 
@@ -110,7 +126,10 @@ private class FakePlayerData :
     override suspend fun getClub(id: String): Club? {
         sectionsGate?.await()
         if (clubUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(Club("c1", "TTC Olympic", "a1").takeIf { it.id == id })
     }
@@ -127,7 +146,10 @@ private class FakePlayerData :
         teamListReads++
         sectionsGate?.await()
         if (teamsUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(teams.filter { it.clubId == clubId })
     }
@@ -160,12 +182,36 @@ private class FakeRatingHistories : RatingHistoryRepository {
     }
 }
 
+/** The Review prompt's counters, kept in memory. */
+private class InMemoryReviewStore(var state: ReviewPromptState = ReviewPromptState()) : ReviewPromptStore {
+    override suspend fun read() = state
+
+    override suspend fun update(transform: (ReviewPromptState) -> ReviewPromptState) {
+        state = transform(state)
+    }
+}
+
+/** Established for weeks, with four Rating history views over two days: the next view makes five. */
+private val establishedWithFourViews = ReviewPromptState(
+    firstLaunch = Instant.parse("2026-10-01T10:00:00Z"),
+    launchCount = 5,
+    viewCount = 4,
+    viewDayCount = 2,
+    lastViewDay = LocalDate(2026, 11, 6),
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerDetailViewModelTest {
     private val data = FakePlayerData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
+    private var ratingHistoryShareEnabled = true
+    private var linksHost: String? = null
+    private val reviewStore = InMemoryReviewStore()
+    private val reviewRequests = ReviewPromptRequests()
+    private var reviewsAskedFor = 0
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -174,6 +220,10 @@ class PlayerDetailViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(playerId: String = "p1"): PlayerDetailViewModel {
+        val fixedClock = object : Clock {
+            override fun now() = Instant.parse("2026-11-07T10:00:00Z")
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reviewRequests.requests.collect { reviewsAskedFor++ } }
         val viewModel = PlayerDetailViewModel(
             playerId = playerId,
             getPlayer = GetPlayerUseCase(data),
@@ -182,16 +232,24 @@ class PlayerDetailViewModelTest {
             getRatingsCentralId = GetRatingsCentralIdUseCase(data),
             getRatingHistory = GetRatingHistoryUseCase(
                 histories,
-                RatingHistoryAvailability(ratingHistoryEnabled),
+                RatingHistoryAvailability(ratingHistoryEnabled, ratingHistoryShareEnabled),
                 RatingHistoryExplanation("https://www.ratingscentral.com/HowItWorks.php"),
             ),
             observeFavorites = ObserveFavoritesUseCase(data),
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
+            ratingHistoryVisits = RatingHistoryVisits(
+                store = reviewStore,
+                settings = ReviewPromptSettings(enabled = true, appVersion = "1.0"),
+                requests = reviewRequests,
+                clock = fixedClock,
+                timeZone = TimeZone.UTC,
+            ),
+            appScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+            snackbar = snackbar,
             analytics = analytics,
-            clock = object : Clock {
-                override fun now() = Instant.parse("2026-11-07T10:00:00Z")
-            },
+            clock = fixedClock,
+            links = FixtureLinks(linksHost, sharingEnabled = true),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -248,6 +306,46 @@ class PlayerDetailViewModelTest {
 
         assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
         assertEquals(SectionUi.Unavailable, state.teams)
+    }
+
+    @Test
+    fun noConnectionOnSeveralSectionsShowsOneSnackbarAndOneEvent() = runTest {
+        data.clubUnavailable = true
+        data.teamsUnavailable = true
+        data.offline = true
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel().uiState.value)
+
+        assertEquals(SectionUi.Unavailable, state.club)
+        assertEquals(SectionUi.Unavailable, state.teams)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(LoggedEvent("no_connection_shown", mapOf("screen" to "player_detail")), analytics.events.last { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aSectionFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.clubUnavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(0, analytics.events.count { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheUnavailableSectionsOnly() = runTest {
+        data.clubUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+        val teamReadsBefore = data.teamListReads
+
+        data.clubUnavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel.uiState.value)
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
+        assertEquals(teamReadsBefore, data.teamListReads)
     }
 
     @Test
@@ -376,7 +474,7 @@ class PlayerDetailViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7)),
+            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7), shareEnabled = true),
             viewModel.content().ratingHistory,
         )
         assertEquals(listOf("163468"), histories.reads)
@@ -502,6 +600,82 @@ class PlayerDetailViewModelTest {
     }
 
     @Test
+    fun aLoadedRatingHistoryCanBeShared() = runTest {
+        assertTrue(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun withSharingSwitchedOffTheRatingHistoryCannotBeShared() = runTest {
+        ratingHistoryShareEnabled = false
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anUnavailableRatingHistoryCannotBeShared() = runTest {
+        histories.unavailable = true
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anEmptyRatingHistoryCannotBeShared() = runTest {
+        histories.history = RatingHistory(emptyList())
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun aRatingHistoryWithoutAnUpdateInTheChosenSpanCannotBeShared() = runTest {
+        histories.history = RatingHistory(listOf(update(LocalDate(2024, 3, 2), 331)))
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun sharingTheRatingHistoryReportsItAndSendsTheChartOnScreen() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(
+            PlayerDetailEvent.ShareRatingHistory(RatingHistoryShare(playerName = "Anna Gruber", current = Rating(519, 70), updates = listOf(recent)), link = null),
+            viewModel.events.first(),
+        )
+        assertEquals(listOf(LoggedEvent("rating_history_share_tapped", emptyMap())), analytics.events.drop(1))
+    }
+
+    @Test
+    fun theSharedChartCarriesThePlayerLinkWhenThereIsALinksDomain() = runTest {
+        linksHost = "links.mobtt.example"
+        histories.history = RatingHistory(listOf(update(LocalDate(2026, 10, 25), 519)))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals("https://links.mobtt.example/p/p1", assertIs<PlayerDetailEvent.ShareRatingHistory>(viewModel.events.first()).link)
+    }
+
+    @Test
+    fun theSharedChartFollowsTheChosenSpan() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(listOf(old, recent), (viewModel.events.first() as PlayerDetailEvent.ShareRatingHistory).share.updates)
+    }
+
+    @Test
     fun theInfoButtonOpensTheExplanationAndReportsIt() = runTest {
         val viewModel = viewModel()
 
@@ -528,5 +702,114 @@ class PlayerDetailViewModelTest {
         viewModel.onAction(PlayerDetailAction.RatingInfoLinkClicked)
 
         assertEquals(PlayerDetailEvent.OpenWebPage("https://www.ratingscentral.com/HowItWorks.php"), viewModel.events.first())
+    }
+
+    /** The user leaves Player detail: the screen is popped and its ViewModel cleared. */
+    private fun PlayerDetailViewModel.leave() {
+        val store = ViewModelStore()
+        val viewModel = this
+        ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
+            },
+        )[PlayerDetailViewModel::class.java]
+        store.clear()
+    }
+
+    private val reviewPromptEvent = LoggedEvent("review_prompt_requested", emptyMap())
+
+    @Test
+    fun leavingAfterTheFifthRatingHistoryViewAsksForAReviewAndLogsIt() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel()
+        assertEquals(0, reviewsAskedFor)
+
+        viewModel.leave()
+
+        assertEquals(1, reviewsAskedFor)
+        assertEquals(listOf(reviewPromptEvent), analytics.events.filter { it.name == "review_prompt_requested" })
+    }
+
+    @Test
+    fun leavingBeforeEnoughViewsDoesNotAsk() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(1, reviewStore.state.viewCount)
+        assertTrue(analytics.events.none { it.name == "review_prompt_requested" })
+    }
+
+    @Test
+    fun aRatingHistoryThatCouldNotBeLoadedNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        histories.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun aRatingHistoryThatFailsToReloadAfterBeingViewedNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel()
+        assertEquals(5, reviewStore.state.viewCount)
+
+        histories.unavailable = true
+        viewModel.onAction(PlayerDetailAction.RatingHistoryRetryClicked)
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+    }
+
+    @Test
+    fun aRatingHistoryWithoutAnyRatingUpdateCountsNoView() = runTest {
+        reviewStore.state = establishedWithFourViews
+        histories.history = RatingHistory(emptyList())
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun aPlayerWithoutARatingHistoryCountsNoView() = runTest {
+        reviewStore.state = establishedWithFourViews
+        data.ratingsCentralId = null
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun reloadingTheRatingHistoryCountsOneViewPerVisit() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+        viewModel.onAction(PlayerDetailAction.RatingHistoryRetryClicked)
+        viewModel.onAction(PlayerDetailAction.FavoriteClicked)
+
+        assertEquals(1, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun aPlayerThatCannotBeFoundNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel("gone")
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
     }
 }

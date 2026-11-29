@@ -1,6 +1,8 @@
 package at.stefanirndorfer.mobtt.core.ratingscentral
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.rating.Rating
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingUpdate
@@ -12,6 +14,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -20,12 +26,18 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.TestTimeSource
 
+private class OfflineFailure : Exception("offline")
+
 private class FakeRatingsCentral(var body: String = RatingsCentralSamples.HISTORY_163468) {
     val requests = mutableListOf<String>()
     var failing = false
+    var offline = false
     val client = HttpClient(
         MockEngine { request ->
             requests += request.url.toString()
+            if (offline) {
+                throw OfflineFailure()
+            }
             if (failing || request.url.toString() != RatingsCentralSamples.HISTORY_URL_163468) {
                 respond("", HttpStatusCode.ServiceUnavailable)
             } else {
@@ -37,8 +49,9 @@ private class FakeRatingsCentral(var body: String = RatingsCentralSamples.HISTOR
 
 class RatingsCentralHistoriesTest {
     private val ratingsCentral = FakeRatingsCentral()
+    private val reports = NoConnectionReports()
     private val timeSource = TestTimeSource()
-    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource)
+    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource, isOffline = { it is OfflineFailure }, noConnectionReports = reports)
 
     private val recorded = RatingHistory(
         listOf(
@@ -90,6 +103,58 @@ class RatingsCentralHistoriesTest {
         ratingsCentral.failing = true
 
         assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468") }
+    }
+
+    @Test
+    fun anOfflineDeviceIsNoConnection() = runTest {
+        ratingsCentral.offline = true
+
+        assertFailsWith<NoConnection> { histories.getRatingHistory("163468") }
+    }
+
+    @Test
+    fun aServerErrorIsNotNoConnection() = runTest {
+        ratingsCentral.failing = true
+
+        val thrown = assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468") }
+        assertEquals(false, thrown is NoConnection)
+    }
+
+    private fun TestScope.reported() = mutableListOf<Unit>().also { seen ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reports.events.toList(seen) }
+    }
+
+    @Test
+    fun anOfflineRefreshReportsThatTheHeldHistoryHidIt() = runTest {
+        val seen = reported()
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.offline = true
+
+        histories.getRatingHistory("163468")
+
+        assertEquals(1, seen.size)
+    }
+
+    @Test
+    fun aServerErrorBehindAHeldHistoryIsNotReported() = runTest {
+        val seen = reported()
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.failing = true
+
+        histories.getRatingHistory("163468")
+
+        assertEquals(0, seen.size)
+    }
+
+    @Test
+    fun anOfflineRefreshServesTheHeldHistory() = runTest {
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.offline = true
+
+        assertEquals(recorded, histories.getRatingHistory("163468"))
     }
 
     @Test

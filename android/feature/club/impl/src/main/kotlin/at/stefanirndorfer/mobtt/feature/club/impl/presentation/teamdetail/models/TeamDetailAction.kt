@@ -7,6 +7,8 @@ sealed interface TeamDetailAction {
 
     data object FavoriteClicked : TeamDetailAction
 
+    data object ShareClicked : TeamDetailAction
+
     data class LeagueClicked(val leagueId: String) : TeamDetailAction
 
     data class PlayerClicked(val player: LineupPlayer) : TeamDetailAction

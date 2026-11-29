@@ -41,10 +41,7 @@ struct HomeScreen: View {
 
     var body: some View {
         if state.isLoading {
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("home_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HomeSkeletonView(loadingLabel: String(localized: "home_loading_cd"))
         } else {
             content
         }

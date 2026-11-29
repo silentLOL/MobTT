@@ -1,6 +1,6 @@
 # ADR-0011: Fixture links on our own domain, self-hosted
 
-**Status:** Proposed (accepted once the links domain is registered and named here)
+**Status:** Accepted
 **Date:** 2026-11-07
 **Deciders:** Stefan Irndorfer
 
@@ -60,3 +60,5 @@ The point of the links is to bring people into MobTT. Option A does that for any
 ## Update 2026-11-07: links wait for the domain
 The domain cannot be registered yet, and sharing should not wait for it. `AppConfig.linksHost` is null until it is: Fixtures are then shared without a link or QR code, and nothing reads as a Fixture link. The Android intent filter and the iOS Associated Domain keep the `.example` placeholder, which never verifies. Registering the domain is a configuration change in those three places; this ADR is accepted once the domain is named here.
 
+## Update 2026-11-29: the domain is named
+The links host is `mobttlinks.stefanirndorfer.at`, a subdomain of a domain the owner already holds, served as a static site from shared web hosting with an Apache `.htaccess` rewrite (no redirect). `AppConfig.linksHost`, the Android `linksHost` manifest placeholder and the iOS `LINKS_HOST` now carry it, so shares include a link and QR code. The site also serves `/p/`, `/l/` and `/t/` (see the share-more spec). The Apple Team ID in the association file stays a placeholder until iOS ships.

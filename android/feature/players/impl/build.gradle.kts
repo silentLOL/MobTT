@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":android:core:ui"))
     implementation(project(":domain:club"))
     implementation(project(":domain:rating"))
+    implementation(project(":domain:review-prompt"))
     implementation(project(":domain:user"))
     implementation(libs.androidx.browser)
     implementation(libs.androidx.compose.material3)

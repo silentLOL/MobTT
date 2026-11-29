@@ -8,7 +8,7 @@ import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatCollapsibleSectionHeader
 
-/** A collapsible section that shows its own loading and failure while open; [content] draws the loaded value. */
+/** A collapsible section that shows its own loading and failure while open; [content] draws the loaded value. [skeleton] is shown while it loads (see [SectionStateView]). */
 @Composable
 fun <T> LazySectionView(
     title: String,
@@ -19,6 +19,7 @@ fun <T> LazySectionView(
     unavailableText: String,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
+    skeleton: @Composable () -> Unit = { SectionSkeleton(loadingLabel) },
     content: @Composable (T) -> Unit,
 ) {
     Column(modifier = modifier) {
@@ -29,6 +30,7 @@ fun <T> LazySectionView(
                 loadingLabel = loadingLabel,
                 unavailableText = unavailableText,
                 onRetry = onRetry,
+                skeleton = skeleton,
                 content = content,
             )
         }

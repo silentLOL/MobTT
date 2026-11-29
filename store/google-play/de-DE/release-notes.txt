@@ -1,1 +1,5 @@
-Erste Version von MobTT: Folge deinem Spieler und Verein, Ligatabellen, Begegnungen und Ratingverlauf.
+Neu in 1.1:
+• Ligatabelle, Team, Ratingverlauf oder Begegnung als Bild teilen, mit Link, der in der App öffnet
+• Liga-Bildschirm mit Tabs: Tabelle, Kommende und Gespielte Begegnungen, Spielerranking
+• Platzhalter beim Laden und klarer Hinweis ohne Internet
+• Buy me a coffee und Datenschutzerklärung unter Einstellungen > Über

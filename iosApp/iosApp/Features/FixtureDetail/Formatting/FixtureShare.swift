@@ -10,8 +10,8 @@ enum FixtureShare {
         locale: Locale = .current,
         timeZone: TimeZone = .current
     ) -> ShareContent {
-        let text = Strings(locale: locale)
-        var blocks = [resultAndKickoff(detail, text, timeZone) + [detail.venue, detail.address].compactMap { $0 }]
+        let text = ShareStrings(locale: locale)
+        var blocks = [resultAndKickoff(detail, text, timeZone) + detail.venueLines + mapLink(detail)]
         if detail.score != nil {
             let lines = detail.matches.map { match in
                 let kind = match.isDoubles ? text("fixture_detail_match_doubles") : text("fixture_detail_match_singles")
@@ -27,46 +27,36 @@ enum FixtureShare {
         return share(detail, blocks, text)
     }
 
-    /// The short text next to the share image, which carries the rest: the result, the kickoff and any Fixture `link`.
+    /// The short text next to the share image, which carries the rest: the result, the kickoff, the map link of a
+    /// Scheduled Fixture and any Fixture `link`.
     static func caption(
         detail: FixtureDetailUi,
         link: String?,
         locale: Locale = .current,
         timeZone: TimeZone = .current
     ) -> ShareContent {
-        let text = Strings(locale: locale)
-        return share(detail, [resultAndKickoff(detail, text, timeZone)] + (link.map { [[$0]] } ?? []), text)
+        let text = ShareStrings(locale: locale)
+        return share(detail, [resultAndKickoff(detail, text, timeZone) + mapLink(detail)] + (link.map { [[$0]] } ?? []), text)
     }
 
-    private static func share(_ detail: FixtureDetailUi, _ blocks: [[String]], _ text: Strings) -> ShareContent {
+    /// Where a Scheduled Fixture is played, as a link that opens a map; empty for a Finished one, or without a Venue name and address.
+    private static func mapLink(_ detail: FixtureDetailUi) -> [String] {
+        guard detail.score == nil, let searchText = detail.venueSearchText else { return [] }
+        return [MapsWeb.searchLink(searchText)]
+    }
+
+    private static func share(_ detail: FixtureDetailUi, _ blocks: [[String]], _ text: ShareStrings) -> ShareContent {
         ShareContent(subject: pairing(detail, text), text: blocks.map { $0.joined(separator: "\n") }.joined(separator: "\n\n"))
     }
 
-    private static func pairing(_ detail: FixtureDetailUi, _ text: Strings) -> String {
+    private static func pairing(_ detail: FixtureDetailUi, _ text: ShareStrings) -> String {
         text("fixture_detail_share_pairing \(detail.homeTeamName) \(detail.awayTeamName)")
     }
 
     /// The pairing with the score, or "Not played yet", then the kickoff as the Fixture card shows it.
-    private static func resultAndKickoff(_ detail: FixtureDetailUi, _ text: Strings, _ timeZone: TimeZone) -> [String] {
+    private static func resultAndKickoff(_ detail: FixtureDetailUi, _ text: ShareStrings, _ timeZone: TimeZone) -> [String] {
         let result = detail.score.map { text("fixture_detail_score \($0.home) \($0.away)") } ?? text("fixture_detail_not_played")
         let kickoff = detail.startsAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: text.locale, timeZone: timeZone))
         return [text("fixture_detail_share_with_result \(pairing(detail, text)) \(result)"), kickoff]
-    }
-
-    /// Looks strings up in `locale`'s language, so the text does not depend on the device's.
-    private struct Strings {
-        let locale: Locale
-        private let bundle: Bundle
-
-        init(locale: Locale) {
-            self.locale = locale
-            bundle = locale.language.languageCode
-                .flatMap { Bundle.main.path(forResource: $0.identifier, ofType: "lproj") }
-                .flatMap(Bundle.init(path:)) ?? .main
-        }
-
-        func callAsFunction(_ value: String.LocalizationValue) -> String {
-            String(localized: value, bundle: bundle, locale: locale)
-        }
     }
 }

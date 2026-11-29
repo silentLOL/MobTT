@@ -1,6 +1,9 @@
 package at.stefanirndorfer.mobtt.core.xttv
 
+import at.stefanirndorfer.mobtt.core.network.isNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import co.touchlab.kermit.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -29,11 +32,14 @@ private val REJECTED_API_KEY = Regex("""^\s*(<\?xml[^>]*\?>\s*)?<!--\s*Invalid A
 /**
  * The one door to XTTV: fetches [get]'s `url`, parses the XML and caches the result for its `ttl`.
  * A zero `ttl` is not cached at all. A failed refresh serves the stale entry and leaves XTTV alone for a minute at most; with nothing cached
- * it throws [DataUnavailable].
+ * it throws [DataUnavailable], or [NoConnection] when the device is offline ([isOffline] decides). A stale entry served
+ * because the device is offline is reported to [noConnectionReports].
  */
 class XttvApi(
     private val client: HttpClient,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val isOffline: (Throwable) -> Boolean = Throwable::isNoConnection,
+    private val noConnectionReports: NoConnectionReports = NoConnectionReports(),
 ) {
     private class CacheEntry(val value: Any, val storedAt: TimeMark, val freshFor: Duration) {
         fun isFresh() = storedAt.elapsedNow() < freshFor
@@ -62,7 +68,15 @@ class XttvApi(
             val fallback = cached?.let { "serving stale entry" } ?: "nothing cached"
             log.w(e) { "Refresh failed for ${url.substringBefore('?')}; $fallback" }
             if (cached == null) {
-                throw DataUnavailable("XTTV is unavailable for $url", e)
+                val message = "XTTV is unavailable for $url"
+                throw when {
+                    isOffline(e) -> NoConnection(message, e)
+                    else -> DataUnavailable(message, e)
+                }
+            }
+            if (isOffline(e)) {
+                // The stale entry hides the failure from the caller, so say it here.
+                noConnectionReports.report()
             }
             store(url, cached.value, minOf(ttl, FAILED_REFRESH_BACKOFF))
             cached.value as T

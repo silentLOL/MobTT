@@ -16,6 +16,38 @@ struct ClubViewModelTests {
         #expect(viewModel.uiState == .error)
     }
 
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeSpecificViewModel(analytics: analytics, snackbar: snackbar) { _ in noConnection }
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "club"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeSpecificViewModel(snackbar: snackbar) { _ in unavailable }
+
+        await viewModel.observe()
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func theSnackbarRetryAsksTheRouteToObserveAgain() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeSpecificViewModel(snackbar: snackbar) { _ in noConnection }
+        await viewModel.observe()
+
+        snackbar.performAction()
+
+        #expect(viewModel.retryCount == 1)
+    }
+
     @Test func clubWithoutTeamsIsContentNotAnError() async {
         let overview = ClubOverview(club: club, association: association, teams: [], players: [])
         let viewModel = makeSpecificViewModel { _ in DataResultSuccess(value: overview) }
@@ -197,6 +229,7 @@ struct ClubViewModelTests {
         addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         removeFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
+        snackbar: SnackbarController? = nil,
         loadOverview: @escaping (String) async throws -> DataResult
     ) -> ClubViewModel {
         ClubViewModel(
@@ -205,6 +238,7 @@ struct ClubViewModelTests {
             observeFavorites: finite(favorites),
             addFavorite: addFavorite,
             removeFavorite: removeFavorite,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }
@@ -225,6 +259,8 @@ struct ClubViewModelTests {
     private var success: DataResult {
         DataResultSuccess(value: ClubOverview(club: club, association: association, teams: [], players: []))
     }
+
+    private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
 }

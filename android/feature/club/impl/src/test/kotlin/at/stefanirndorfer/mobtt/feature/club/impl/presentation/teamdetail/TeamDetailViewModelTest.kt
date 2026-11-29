@@ -2,8 +2,13 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.Standing
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
@@ -13,6 +18,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.FakeClubData
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamShare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -34,12 +40,16 @@ import kotlin.test.assertTrue
 class TeamDetailViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    private var teamShareEnabled = true
+    private var linksHost: String? = null
 
     private fun TestScope.viewModel(): TeamDetailViewModel {
         val viewModel = TeamDetailViewModel(
@@ -49,7 +59,10 @@ class TeamDetailViewModelTest {
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
             rememberPlayer = RememberPlayerUseCase(data),
+            snackbar = snackbar,
+            teamSharing = TeamSharing(teamShareEnabled),
             analytics = analytics,
+            links = FixtureLinks(linksHost, sharingEnabled = true),
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -65,6 +78,53 @@ class TeamDetailViewModelTest {
         viewModel.onAction(TeamDetailAction.RetryClicked)
 
         assertIs<TeamDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun noConnectionShowsTheErrorAndOneSnackbarAndEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(TeamDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "team_detail"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+
+        val viewModel = viewModel()
+
+        assertEquals(TeamDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheTeam() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        data.unavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<TeamDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(TeamDetailAction.RetryClicked)
+
+        assertEquals(1, snackbar.messages.size)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
     }
 
     @Test
@@ -157,5 +217,76 @@ class TeamDetailViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun aLoadedTeamCanBeSharedOnlyWhileSharingIsOn() = runTest {
+        assertTrue(assertIs<TeamDetailUiState.Content>(viewModel().uiState.value).canShare)
+
+        teamShareEnabled = false
+
+        assertFalse(assertIs<TeamDetailUiState.Content>(viewModel().uiState.value).canShare)
+    }
+
+    @Test
+    fun aTeamThatIsNotLoadedCannotBeShared() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertTrue(analytics.events.none { it.name == "team_share_tapped" })
+    }
+
+    @Test
+    fun tappingShareSendsTheTeamWithItsLeagueAndPlaceAndLogsIt() = runTest {
+        data.standings = listOf(Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9))
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertEquals(
+            listOf<TeamDetailEvent>(
+                TeamDetailEvent.ShareTeam(
+                    TeamShare(
+                        teamName = "Olympic 1",
+                        clubName = "TTC Olympic",
+                        leagueName = "Liga",
+                        standing = Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9),
+                        nextFixture = null,
+                    ),
+                    link = null,
+                ),
+            ),
+            events,
+        )
+        assertEquals(listOf(LoggedEvent("team_share_tapped", emptyMap())), analytics.events.filter { it.name == "team_share_tapped" })
+    }
+
+    @Test
+    fun theSharedTeamCarriesItsLinkWhenThereIsALinksDomain() = runTest {
+        linksHost = "links.mobtt.example"
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertEquals("https://links.mobtt.example/t/t1", assertIs<TeamDetailEvent.ShareTeam>(events.single()).link)
+    }
+
+    @Test
+    fun tappingShareWithSharingOffSendsNothingAndLogsNothing() = runTest {
+        teamShareEnabled = false
+        val viewModel = viewModel()
+        val events = mutableListOf<TeamDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.onAction(TeamDetailAction.ShareClicked)
+
+        assertTrue(events.isEmpty())
+        assertTrue(analytics.events.none { it.name == "team_share_tapped" })
     }
 }

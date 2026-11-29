@@ -2,6 +2,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
@@ -32,6 +34,7 @@ import kotlin.time.Instant
 class FixtureDetailViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
     private val detail = FixtureDetail(
         fixture = Fixture(
             id = "f1",
@@ -55,7 +58,7 @@ class FixtureDetailViewModelTest {
 
     private fun TestScope.viewModel(sharingEnabled: Boolean = true, linksHost: String? = "links.mobtt.example"): FixtureDetailViewModel {
         val links = FixtureLinks(host = linksHost, sharingEnabled = sharingEnabled)
-        val viewModel = FixtureDetailViewModel("f1", GetFixtureDetailUseCase(data), links, analytics)
+        val viewModel = FixtureDetailViewModel("f1", GetFixtureDetailUseCase(data), links, snackbar, analytics)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
     }
@@ -83,6 +86,54 @@ class FixtureDetailViewModelTest {
         viewModel.onAction(FixtureDetailAction.RetryClicked)
 
         assertIs<FixtureDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun noConnectionShowsTheErrorAndOneSnackbarAndEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(FixtureDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "fixture_detail"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+
+        val viewModel = viewModel()
+
+        assertEquals(FixtureDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheFixture() = runTest {
+        data.fixtureDetail = detail
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        data.unavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<FixtureDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(FixtureDetailAction.RetryClicked)
+
+        assertEquals(1, snackbar.messages.size)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
     }
 
     @Test

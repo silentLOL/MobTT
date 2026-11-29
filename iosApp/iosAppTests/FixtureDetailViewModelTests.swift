@@ -68,6 +68,61 @@ struct FixtureDetailViewModelTests {
         #expect(detail.matches.isEmpty)
     }
 
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar) { _ in self.noConnection }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "fixture_detail"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar) { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func theSnackbarRetryReloads() async {
+        var offline = true
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar) { _ in offline ? self.noConnection : DataResultSuccess(value: FixtureDetail(fixture: self.fixture(status: FixtureStatusScheduled.shared), address: nil, matches: [])) }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        offline = false
+        snackbar.performAction()
+        for _ in 0..<100 where viewModel.uiState == .error || viewModel.uiState == .loading {
+            await Task.yield()
+        }
+
+        #expect(viewModel.uiState != .error)
+        #expect(viewModel.uiState != .loading)
+    }
+
+    @Test func aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar) { _ in self.noConnection }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.retryClicked)
+        await settle(viewModel)
+
+        #expect(snackbar.messages.count == 1)
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+    }
+
     @Test func retryLoadsAgain() async {
         var calls = 0
         let viewModel = makeViewModel { _ in
@@ -245,10 +300,13 @@ struct FixtureDetailViewModelTests {
         )
     }
 
+    private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
+
     private func makeViewModel(
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         sharingEnabled: Bool = false,
         linkTo: @escaping (String) -> String? = { "https://links.mobtt.example/f/\($0)" },
+        snackbar: SnackbarController? = nil,
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> FixtureDetailViewModel {
         FixtureDetailViewModel(
@@ -256,6 +314,7 @@ struct FixtureDetailViewModelTests {
             loadDetail: loadDetail,
             sharingEnabled: sharingEnabled,
             linkTo: linkTo,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }

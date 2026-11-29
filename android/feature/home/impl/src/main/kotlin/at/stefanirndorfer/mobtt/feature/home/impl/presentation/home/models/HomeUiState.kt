@@ -1,6 +1,7 @@
 package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models
 
 import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
 
@@ -35,6 +36,8 @@ data class FavoritePickerUi(
     val step: PlayerStep? = null,
     val breadcrumb: String? = null,
     val entries: List<DirectoryEntryUi> = emptyList(),
+    /** Set when the list could not load, so an empty list is not read as "no matches". */
+    val failure: DirectoryLoadFailure? = null,
 )
 
 data class HomeUiState(

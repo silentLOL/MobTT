@@ -15,7 +15,7 @@ aboutLibraries {
     // A dependency under any other license, or under none, fails the build until it is looked at and listed here.
     license {
         strictMode = com.mikepenz.aboutlibraries.plugin.StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "MIT", "BSD-3-Clause", "OFL-1.1", "ASDKL")
+        allowedLicenses.addAll("Apache-2.0", "MIT", "BSD-3-Clause", "OFL-1.1", "ASDKL", "PCSDKToS")
     }
 }
 
@@ -52,8 +52,8 @@ fun releaseSetting(name: String): String? = localProperties.getProperty("release
     ?: System.getenv("RELEASE_${name.uppercase().replace('.', '_')}")
 
 // Play rejects a versionCode it has seen. Bump it in this file, or override per build with `-PversionCode=N`.
-val appVersionCode: Int = (findProperty("versionCode") as String?)?.toInt() ?: 1
-val appVersionName: String = (findProperty("versionName") as String?) ?: "1.0"
+val appVersionCode: Int = (findProperty("versionCode") as String?)?.toInt() ?: 3
+val appVersionName: String = (findProperty("versionName") as String?) ?: "1.1.0"
 
 kotlin {
     compilerOptions {
@@ -63,6 +63,7 @@ kotlin {
 dependencies {
     implementation(project(":core:di"))
     implementation(project(":core:network"))
+    implementation(project(":domain:review-prompt"))
     implementation(project(":domain:user"))
     implementation(project(":android:core:analytics"))
     implementation(project(":android:core:design-system"))
@@ -79,6 +80,7 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
+    implementation(libs.play.review.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
@@ -101,9 +103,8 @@ android {
         versionName = appVersionName
         buildConfigField("String", "XTTV_API_KEY", "\"$xttvApiKey\"")
         buildConfigField("String", "SUPPORT_URL", "\"${supportUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-        // The Fixture link host (ADR-0011). A .example placeholder until the domain is registered: it never verifies, so no
-        // link reaches the app. Replace it together with AppConfig.linksHost and the iOS LINKS_HOST.
-        manifestPlaceholders["linksHost"] = "links.mobtt.example"
+        // The links host (ADR-0011). Change it together with AppConfig.linksHost and the iOS LINKS_HOST.
+        manifestPlaceholders["linksHost"] = "mobttlinks.stefanirndorfer.at"
     }
     flavorDimensions += "environment"
     productFlavors {

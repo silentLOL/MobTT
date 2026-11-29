@@ -11,14 +11,14 @@ final class LeagueDetailViewModel {
     private let highlightTeamId: String?
     private let openedFromTeamId: String?
     private var onlyTeamFixtures = false
+    private var chosenFixtureList: LeagueFixtureList?
     private var loadTask: Task<Void, Never>?
     private var fixturesTask: Task<Void, Never>?
     private var rankingTask: Task<Void, Never>?
     private var contextTask: Task<Void, Never>?
     private var fixtures = SectionUiState<[FixtureRowUi]>.loading
-    private var fixturesExpanded = false
+    private var selectedTab = LeagueDetailTab.standings
     private var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
-    private var rankingExpanded = false
     private var myPlayerId: String?
     @ObservationIgnored private let eventStream = EventChannel<LeagueDetailEvent>()
 
@@ -31,6 +31,10 @@ final class LeagueDetailViewModel {
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     /// The Players of the loaded ranking, by ID, so a tapped one can be saved before their screen opens.
     @ObservationIgnored private var rankedPlayers: [String: Player] = [:]
+    @ObservationIgnored private let snackbar: SnackbarController
+    @ObservationIgnored private let leagueTableShareEnabled: Bool
+    @ObservationIgnored private let linkTo: (String) -> String?
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     private let reportsScreenView: Bool
@@ -44,6 +48,10 @@ final class LeagueDetailViewModel {
         loadRanking: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerRanking(leagueId: $0) },
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
+        snackbar: SnackbarController = .shared,
+        leagueTableShareEnabled: Bool = KoinHelper.shared.isLeagueTableShareEnabled(),
+        linkTo: @escaping (String) -> String? = { KoinHelper.shared.leagueLink(leagueId: $0) },
+        now: @escaping () -> Date = Date.init,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         reportsScreenView: Bool = true
     ) {
@@ -56,6 +64,10 @@ final class LeagueDetailViewModel {
         self.loadRanking = loadRanking
         self.observeUserContext = observeUserContext
         self.rememberPlayer = rememberPlayer
+        self.snackbar = snackbar
+        self.leagueTableShareEnabled = leagueTableShareEnabled
+        self.linkTo = linkTo
+        self.now = now
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.leagueDetail)
     }
@@ -78,25 +90,17 @@ final class LeagueDetailViewModel {
         case .retryClicked:
             loadTask?.cancel()
             loadTask = Task { await load() }
-            // Only the sections already opened load again; the others still wait for their first opening.
+            // Only the tabs already opened load again; the others still wait for their first selection.
             if fixturesTask != nil {
                 startFixtures()
             }
             if rankingTask != nil {
                 startRanking()
             }
-        case .fixturesToggled:
-            fixturesExpanded.toggle()
-            if fixturesExpanded && fixturesTask == nil {
-                startFixtures()
-            }
-            applySections()
-        case .rankingToggled:
-            rankingExpanded.toggle()
-            if rankingExpanded && rankingTask == nil {
-                startRanking()
-            }
-            applySections()
+        case .tabSelected(let tab):
+            selectTab(tab)
+        case .shareClicked:
+            shareTable()
         case .teamClicked(let teamId):
             analytics.detailOpened(kind: AnalyticsKind.team, id: teamId, from: AnalyticsScreen.leagueDetail)
             eventStream.yield(.openTeam(teamId: teamId))
@@ -106,12 +110,39 @@ final class LeagueDetailViewModel {
         case .playerClicked(let playerId):
             analytics.detailOpened(kind: AnalyticsKind.player, id: playerId, from: AnalyticsScreen.leagueDetail)
             openPlayer(playerId)
+        case .fixtureListSelected(let list):
+            chosenFixtureList = list
+            applySections()
         case .onlyTeamFixturesToggled(let enabled):
             onlyTeamFixtures = enabled
             guard case .content(var detail) = uiState else { return }
             detail.onlyTeamFixtures = enabled
             uiState = .content(detail)
         }
+    }
+
+    private func shareTable() {
+        guard case .content(let detail) = uiState, detail.canShare else { return }
+        analytics.leagueTableShareTapped()
+        eventStream.yield(.shareLeagueTable(LeagueTableShare(
+            leagueName: detail.leagueName,
+            standings: detail.standings,
+            highlightIsMyTeam: detail.highlightIsMyTeam,
+            drawnOn: now(),
+            link: linkTo(leagueId)
+        )))
+    }
+
+    private func selectTab(_ tab: LeagueDetailTab) {
+        guard tab != selectedTab else { return }
+        selectedTab = tab
+        analytics.leagueDetailTabSelected(tab: tab.analyticsValue)
+        switch tab {
+        case .standings: break
+        case .fixtures: if fixturesTask == nil { startFixtures() }
+        case .ranking: if rankingTask == nil { startRanking() }
+        }
+        applySections()
     }
 
     private func load() async {
@@ -122,9 +153,19 @@ final class LeagueDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? LeagueDetail).map { .content(withSections($0.toUi(highlightTeamId: highlightTeamId, openedFromTeamId: openedFromTeamId, onlyTeamFixtures: onlyTeamFixtures))) } ?? .error
             case .unavailable: uiState = .error
+            case .noConnection:
+                uiState = .error
+                reportNoConnection()
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.
+        }
+    }
+
+    /// The League and its pages that failed together produce one snackbar (the controller drops a repeat). Its Retry reloads the League and only the pages already opened, as the inline retry does.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.leagueDetail)
         }
     }
 
@@ -178,6 +219,9 @@ final class LeagueDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): return (success.value as? [Item]).map { .loaded(map($0)) } ?? .unavailable
             case .unavailable: return .unavailable
+            case .noConnection:
+                reportNoConnection()
+                return .unavailable
             }
         } catch {
             // Only cancellation can throw now.
@@ -196,16 +240,27 @@ final class LeagueDetailViewModel {
     private func withSections(_ detail: LeagueDetailUi) -> LeagueDetailUi {
         var detail = detail
         detail.fixtures = fixtures
-        detail.fixturesExpanded = fixturesExpanded
+        detail.chosenFixtureList = chosenFixtureList
+        detail.selectedTab = selectedTab
         detail.ranking = ranking
-        detail.rankingExpanded = rankingExpanded
         detail.myPlayerId = myPlayerId
+        detail.shareEnabled = leagueTableShareEnabled
         return detail
     }
 
     private func applySections() {
         guard case .content(let detail) = uiState else { return }
         uiState = .content(withSections(detail))
+    }
+}
+
+private extension LeagueDetailTab {
+    var analyticsValue: String {
+        switch self {
+        case .standings: AnalyticsTab.standings
+        case .fixtures: AnalyticsTab.fixtures
+        case .ranking: AnalyticsTab.ranking
+        }
     }
 }
 

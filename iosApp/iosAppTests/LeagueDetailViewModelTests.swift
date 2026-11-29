@@ -50,7 +50,7 @@ struct LeagueDetailViewModelTests {
         #expect(detail.standings.isEmpty)
     }
 
-    @Test func fixturesAndRankingStartCollapsedAndAreNotLoaded() async {
+    @Test func theLeagueOpensOnTheStandingsAndLoadsNoOtherTab() async {
         var fixtureLoads = 0
         var rankingLoads = 0
         let viewModel = makeViewModel(
@@ -70,13 +70,12 @@ struct LeagueDetailViewModelTests {
             Issue.record("Expected content")
             return
         }
-        #expect(!detail.fixturesExpanded)
-        #expect(!detail.rankingExpanded)
+        #expect(detail.selectedTab == .standings)
         #expect(fixtureLoads == 0)
         #expect(rankingLoads == 0)
     }
 
-    @Test func openingTheFixturesLoadsThemOnceAndKeepsThemWhenClosed() async {
+    @Test func selectingTheFixturesTabLoadsThemOnceAndKeepsThemWhenLeaving() async {
         var fixtureLoads = 0
         let viewModel = makeViewModel(loadFixtures: { _ in
             fixtureLoads += 1
@@ -85,18 +84,113 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
-        viewModel.onAction(.fixturesToggled)
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.standings))
+        viewModel.onAction(.tabSelected(.fixtures))
 
         guard case .content(let detail) = viewModel.uiState else {
             Issue.record("Expected content")
             return
         }
-        #expect(detail.fixturesExpanded)
+        #expect(detail.selectedTab == .fixtures)
         #expect(detail.visibleFixtures.map(\.id) == ["mine"])
         #expect(fixtureLoads == 1)
+    }
+
+    @Test func selectingATabReportsItButTheTabItOpensOnIsNot() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.ranking))
+
+        #expect(analytics.events == [LoggedEvent("league_detail_tab_selected", ["tab": "ranking"])])
+    }
+
+    @Test func selectingTheTabAlreadyShownReportsNothing() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.standings))
+
+        #expect(analytics.events.isEmpty)
+    }
+
+    @Test func retryReloadsOnlyTheTabsAlreadyOpened() async {
+        var fixtureLoads = 0
+        var rankingLoads = 0
+        let viewModel = makeViewModel(
+            loadRanking: { _ in
+                rankingLoads += 1
+                return DataResultSuccess(value: NSArray())
+            },
+            loadFixtures: { _ in
+                fixtureLoads += 1
+                return DataResultSuccess(value: NSArray())
+            }
+        ) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+
+        viewModel.onAction(.retryClicked)
+        for _ in 0..<200 where fixtureLoads < 2 {
+            await Task.yield()
+        }
+        await settle(viewModel)
+
+        #expect(fixtureLoads == 2)
+        #expect(rankingLoads == 0)
+    }
+
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar) { _ in self.offline }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "league_detail"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar) { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func noConnectionOnTheFixturesAndRankingPagesShowsOneSnackbar() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(
+            analytics: analytics,
+            loadRanking: { _ in self.offline },
+            loadFixtures: { _ in self.offline },
+            snackbar: snackbar
+        ) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+        viewModel.onAction(.tabSelected(.ranking))
+        await settleRanking(viewModel)
+
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
     }
 
     @Test func fixturesXttvCannotAnswerForLeaveTheRestOfTheLeague() async {
@@ -106,7 +200,7 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
 
         guard case .content(let detail) = viewModel.uiState else {
@@ -125,7 +219,7 @@ struct LeagueDetailViewModelTests {
         }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
 
         viewModel.onAction(.onlyTeamFixturesToggled(true))
@@ -186,7 +280,7 @@ struct LeagueDetailViewModelTests {
         }) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
 
         guard case .content(let detail) = viewModel.uiState, case .loaded(let rows) = detail.ranking else {
@@ -204,7 +298,7 @@ struct LeagueDetailViewModelTests {
         }) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
 
         guard case .content(let detail) = viewModel.uiState else {
@@ -227,7 +321,7 @@ struct LeagueDetailViewModelTests {
         ) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
         for _ in 0..<100 {
             if case .content(let detail) = viewModel.uiState, detail.myPlayerId != nil { break }
@@ -269,7 +363,7 @@ struct LeagueDetailViewModelTests {
         ) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
         var iterator = viewModel.events.makeAsyncIterator()
 
@@ -347,6 +441,122 @@ struct LeagueDetailViewModelTests {
         #expect(analytics.events == [LoggedEvent("detail_opened", ["kind": "fixture", "id": "f1", "from": "league_detail"])])
     }
 
+    @Test func theFixturesOpenOnUpcomingSoonestFirstAndPlayedShowsTheLatestResultFirst() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("p2", home: "t1", away: "t3", startsAt: 200, finished: true),
+            fixture("u2", home: "t1", away: "t2", startsAt: 400, finished: false),
+            fixture("u1", home: "t2", away: "t3", startsAt: 300, finished: false),
+        ])
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["u1", "u2"])
+
+        viewModel.onAction(.fixtureListSelected(.played))
+
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["p2", "p1"])
+    }
+
+    @Test func aScheduledFixtureWhoseStartHasPassedStaysUpcoming() async {
+        let viewModel = await fixturesViewModel([
+            fixture("late", home: "t1", away: "t2", startsAt: 1, finished: false),
+            fixture("done", home: "t1", away: "t3", startsAt: 2, finished: true),
+        ])
+
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["late"])
+    }
+
+    @Test func theFixturesOpenOnPlayedWhenNothingIsUpcoming() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("p2", home: "t1", away: "t3", startsAt: 200, finished: true),
+        ])
+
+        #expect(detail(viewModel).shownFixtureList == .played)
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["p2", "p1"])
+    }
+
+    @Test func aChoiceTheUserMadeIsNotOverriddenByTheDefault() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+        ])
+
+        viewModel.onAction(.fixtureListSelected(.upcoming))
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.isEmpty)
+    }
+
+    @Test func aLeagueWithoutFixturesOpensOnUpcomingWithNothingToShow() async {
+        let viewModel = await fixturesViewModel([])
+
+        #expect(detail(viewModel).shownFixtureList == .upcoming)
+        #expect(detail(viewModel).visibleFixtures.isEmpty)
+    }
+
+    @Test func theTeamFilterNarrowsBothLists() async {
+        let viewModel = await fixturesViewModel([
+            fixture("mine-played", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("other-played", home: "t2", away: "t3", startsAt: 200, finished: true),
+            fixture("mine-next", home: "t2", away: "t1", startsAt: 300, finished: false),
+            fixture("other-next", home: "t2", away: "t3", startsAt: 400, finished: false),
+        ], highlightTeamId: "t1")
+
+        viewModel.onAction(.onlyTeamFixturesToggled(true))
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["mine-next"])
+
+        viewModel.onAction(.fixtureListSelected(.played))
+        #expect(detail(viewModel).visibleFixtures.map(\.id) == ["mine-played"])
+    }
+
+    @Test func theChosenListSurvivesARetry() async {
+        let viewModel = await fixturesViewModel([
+            fixture("p1", home: "t1", away: "t2", startsAt: 100, finished: true),
+            fixture("u1", home: "t1", away: "t2", startsAt: 300, finished: false),
+        ])
+        viewModel.onAction(.fixtureListSelected(.played))
+
+        viewModel.onAction(.retryClicked)
+        await settle(viewModel)
+        await settleFixtures(viewModel)
+
+        #expect(detail(viewModel).shownFixtureList == .played)
+    }
+
+    private func detail(_ viewModel: LeagueDetailViewModel) -> LeagueDetailUi {
+        guard case .content(let detail) = viewModel.uiState else {
+            Issue.record("Expected content")
+            return LeagueDetailUi(leagueName: "", standings: [])
+        }
+        return detail
+    }
+
+    private func fixturesViewModel(_ fixtures: [Fixture], highlightTeamId: String? = nil) async -> LeagueDetailViewModel {
+        let viewModel = makeViewModel(highlightTeamId: highlightTeamId, loadFixtures: { _ in
+            DataResultSuccess(value: fixtures as NSArray)
+        }) { _ in
+            DataResultSuccess(value: LeagueDetail(league: League(id: "l1", name: "Liga"), standings: []))
+        }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+        return viewModel
+    }
+
+    private func fixture(_ id: String, home: String, away: String, startsAt: Int64, finished: Bool) -> Fixture {
+        Fixture(
+            id: id,
+            homeTeamId: home,
+            homeTeamName: home,
+            awayTeamId: away,
+            awayTeamName: away,
+            startsAt: KotlinInstant.companion.fromEpochMilliseconds(epochMilliseconds: startsAt * 1000),
+            venue: nil,
+            status: finished ? FixtureStatusFinished(score: FixtureScore(homeMatchesWon: 6, awayMatchesWon: 4)) : FixtureStatusScheduled.shared
+        )
+    }
+
     private func fixture(_ id: String, home: String, away: String) -> Fixture {
         Fixture(
             id: id,
@@ -371,6 +581,88 @@ struct LeagueDetailViewModelTests {
             LoggedEvent("screen_view", ["screen": "league_detail"]),
             LoggedEvent("detail_opened", ["kind": "team", "id": "t1", "from": "league_detail"]),
         ])
+    }
+
+    @Test func aTableCanBeSharedWhenSharingIsOnAndItHasATeam() async {
+        let viewModel = makeViewModel(leagueTableShareEnabled: true) { _ in self.twoTeamLeague() }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else {
+            Issue.record("Expected content")
+            return
+        }
+        #expect(detail.canShare)
+    }
+
+    @Test func aTableCannotBeSharedWhenSharingIsOffOrTheTableIsEmpty() async {
+        let off = makeViewModel(leagueTableShareEnabled: false) { _ in self.twoTeamLeague() }
+        let empty = makeViewModel(leagueTableShareEnabled: true) { _ in
+            DataResultSuccess(value: LeagueDetail(league: League(id: "l1", name: "Liga"), standings: []))
+        }
+
+        off.loadIfNeeded()
+        empty.loadIfNeeded()
+        await settle(off)
+        await settle(empty)
+
+        for viewModel in [off, empty] {
+            guard case .content(let detail) = viewModel.uiState else {
+                Issue.record("Expected content")
+                continue
+            }
+            #expect(!detail.canShare)
+        }
+    }
+
+    @Test func tappingShareLogsItAndSendsTheTableWithTheMarkedTeam() async {
+        let analytics = RecordingAnalyticsTracker()
+        let drawnOn = Date(timeIntervalSince1970: 1_795_000_000)
+        let viewModel = makeViewModel(highlightTeamId: "t2", analytics: analytics, leagueTableShareEnabled: true, now: { drawnOn }) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        let expected = LeagueTableShare(
+            leagueName: "Liga",
+            standings: [
+                StandingRowUi(id: "t1", position: 1, teamName: "One", played: 2, points: 4, isThisTeam: false, opensTeam: true),
+                StandingRowUi(id: "t2", position: 2, teamName: "Two", played: 2, points: 2, isThisTeam: true, opensTeam: true),
+            ],
+            highlightIsMyTeam: true,
+            drawnOn: drawnOn
+        )
+        #expect(await events.next() == .shareLeagueTable(expected))
+        #expect(analytics.events.contains(LoggedEvent("league_table_share_tapped", [:])))
+    }
+
+    @Test func theSharedTableCarriesItsLeagueLinkWhenThereIsOne() async {
+        let viewModel = makeViewModel(leagueTableShareEnabled: true, linkTo: { "https://links.mobtt.example/l/\($0)" }) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        guard case .shareLeagueTable(let table) = await events.next() else {
+            Issue.record("Expected a shareLeagueTable event")
+            return
+        }
+        #expect(table.link == "https://links.mobtt.example/l/l1")
+    }
+
+    @Test func tappingShareWithSharingOffDoesNothing() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, leagueTableShareEnabled: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.shareClicked)
+
+        #expect(!analytics.events.contains(LoggedEvent("league_table_share_tapped", [:])))
     }
 
     private func twoTeamLeague() -> DataResult {
@@ -400,10 +692,14 @@ struct LeagueDetailViewModelTests {
         openedFromTeamId: String? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         reportsScreenView: Bool = true,
+        leagueTableShareEnabled: Bool = false,
+        linkTo: @escaping (String) -> String? = { _ in nil },
+        now: @escaping () -> Date = Date.init,
         observeUserContext: AsyncStream<DataResult> = AsyncStream { $0.finish() },
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         loadRanking: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
         loadFixtures: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
+        snackbar: SnackbarController? = nil,
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> LeagueDetailViewModel {
         LeagueDetailViewModel(
@@ -415,10 +711,16 @@ struct LeagueDetailViewModelTests {
             loadRanking: loadRanking,
             observeUserContext: observeUserContext,
             rememberPlayer: rememberPlayer,
+            snackbar: snackbar ?? SnackbarController(),
+            leagueTableShareEnabled: leagueTableShareEnabled,
+            linkTo: linkTo,
+            now: now,
             analytics: analytics,
             reportsScreenView: reportsScreenView
         )
     }
+
+    private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private func settleFixtures(_ viewModel: LeagueDetailViewModel) async {
         for _ in 0..<200 {

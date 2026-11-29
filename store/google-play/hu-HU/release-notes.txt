@@ -1,1 +1,5 @@
-A MobTT első kiadása: kövesd a játékosodat és a klubodat, ligatáblázatok, találkozók és értékszámtörténet.
+Újdonságok az 1.1-ben:
+• Ligatáblázat, csapat, értékszámtörténet vagy találkozó megosztása képként, az alkalmazásban megnyíló linkkel
+• Ligaképernyő fülekkel: táblázat, közelgő és lejátszott találkozók, játékosrangsor
+• Betöltési helyőrzők és egyértelmű üzenet internet nélkül
+• Buy me a coffee és Adatvédelmi szabályzat a Beállítások > Névjegy alatt

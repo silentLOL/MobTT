@@ -7,6 +7,7 @@ import at.stefanirndorfer.mobtt.core.ratingscentral.RatingsCentralHistories
 import at.stefanirndorfer.mobtt.core.xttv.XttvAssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -25,7 +26,12 @@ class RepositoryModulesTest {
         val config = AppConfig(environment, appVersion = "1.0")
         // Apps bind their modules first, as initKoin does, so the repository modules come last.
         val koin = koinApplication {
-            modules(module { single { config } })
+            modules(
+                module {
+                    single { config }
+                    single { NoConnectionReports() }
+                },
+            )
             modules(appModules.toList())
             modules(repositoryModules(environment))
         }.koin
@@ -51,7 +57,12 @@ class RepositoryModulesTest {
     private fun ratingHistories(environment: Environment): RatingHistoryRepository? {
         val config = AppConfig(environment, appVersion = "1.0")
         val koin = koinApplication {
-            modules(module { single { config } })
+            modules(
+                module {
+                    single { config }
+                    single { NoConnectionReports() }
+                },
+            )
             modules(module { single<RatingHistoryRepository> { FakeRatingHistories() } })
             modules(repositoryModules(environment))
         }.koin

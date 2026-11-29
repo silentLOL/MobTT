@@ -9,6 +9,7 @@ import at.stefanirndorfer.mobtt.domain.app.GetPlatformNameUseCase
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubOverview
+import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
@@ -17,18 +18,25 @@ import at.stefanirndorfer.mobtt.domain.club.GetFixtureDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
+import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueDetail
-import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.TeamDetail
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisit
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RecordLaunchUseCase
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
@@ -46,6 +54,7 @@ import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
 import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
+import at.stefanirndorfer.mobtt.domain.user.PlayerSearchResult
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
@@ -89,6 +98,9 @@ object KoinHelper : KoinComponent {
 
     fun observeHomeFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveHomeFavoritesUseCase().invoke().asDataResult()
 
+    /** Told when a refresh failed for lack of an internet connection behind cached data, so no screen saw it. */
+    fun observeNoConnectionReports(): Flow<Unit> = get<NoConnectionReports>().events
+
     fun observeMyTeams(): Flow<DataResult<MyTeams>> = getObserveMyTeamsUseCase().invoke().asDataResult()
 
     suspend fun loadClubOverview(clubId: String): DataResult<ClubOverview?> = dataResult { getGetClubOverviewUseCase().invoke(clubId) }
@@ -119,8 +131,35 @@ object KoinHelper : KoinComponent {
     /** The Fixture id in [url], or null when [url] is not a Fixture link. */
     fun fixtureIdOfLink(url: String): String? = get<FixtureLinks>().fixtureIdOf(url)
 
+    /** The Player link that opens [playerId] in MobTT, or null while there is no links domain. */
+    fun playerLink(playerId: String): String? = get<FixtureLinks>().playerLinkTo(playerId)
+
+    /** The Player id in [url], or null when [url] is not a Player link. */
+    fun playerIdOfLink(url: String): String? = get<FixtureLinks>().playerIdOf(url)
+
+    /** The League link that opens [leagueId] in MobTT, or null while there is no links domain. */
+    fun leagueLink(leagueId: String): String? = get<FixtureLinks>().leagueLinkTo(leagueId)
+
+    /** The League id in [url], or null when [url] is not a League link. */
+    fun leagueIdOfLink(url: String): String? = get<FixtureLinks>().leagueIdOf(url)
+
+    /** The Team link that opens [teamId] in MobTT, or null while there is no links domain. */
+    fun teamLink(teamId: String): String? = get<FixtureLinks>().teamLinkTo(teamId)
+
+    /** The Team id in [url], or null when [url] is not a Team link. */
+    fun teamIdOfLink(url: String): String? = get<FixtureLinks>().teamIdOf(url)
+
     /** False in builds that may not show Rating histories (ADR-0010); the Player screen then never asks for one. */
     fun isRatingHistoryEnabled(): Boolean = get<GetRatingHistoryUseCase>().isEnabled
+
+    /** True when Rating histories are shown and sharing them is switched on. */
+    fun isRatingHistoryShareEnabled(): Boolean = get<GetRatingHistoryUseCase>().isShareEnabled
+
+    /** True when sharing a League's table is switched on. */
+    fun isLeagueTableShareEnabled(): Boolean = get<LeagueTableSharing>().enabled
+
+    /** True when sharing a Team is switched on. */
+    fun isTeamShareEnabled(): Boolean = get<TeamSharing>().enabled
 
     /** Ratings Central's own explanation of the Rating, linked from the Rating history's info sheet. */
     fun ratingHistoryExplanationUrl(): String = get<GetRatingHistoryUseCase>().explanationUrl
@@ -130,13 +169,28 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId) }
 
+    /** One visit to Player detail for the Review prompt (ADR-0013). */
+    fun startRatingHistoryVisit(): RatingHistoryVisit = get<RatingHistoryVisits>().start()
+
+    /** Emits when a Review prompt is due; the shell asks the system for it. */
+    fun reviewPromptRequests(): Flow<Unit> = get<ReviewPromptRequests>().requests
+
+    /** Call once per cold start. */
+    suspend fun recordLaunch() = get<RecordLaunchUseCase>().invoke()
+
     suspend fun loadPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId) }
 
     suspend fun listAssociations(): DataResult<List<Association>> = dataResult { getListAssociationsUseCase().invoke() }
 
     suspend fun listAssociationClubs(associationId: String): DataResult<List<Club>> = dataResult { getListAssociationClubsUseCase().invoke(associationId) }
 
-    suspend fun listClubPlayers(clubId: String): DataResult<List<LineupPlayer>> = dataResult { getListClubPlayersUseCase().invoke(clubId) }
+    suspend fun listLeagues(associationId: String): DataResult<List<League>> = dataResult { getListLeaguesUseCase().invoke(associationId) }
+
+    suspend fun listLeaguePlayers(leagueId: String): DataResult<List<PlayerSearchResult>> = dataResult { getListLeaguePlayersUseCase().invoke(leagueId) }
+
+    suspend fun searchClubs(query: String): DataResult<List<Club>> = dataResult { getSearchClubsUseCase().invoke(query) }
+
+    suspend fun listClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId) }
 
     fun getObserveResolvedFavoritesUseCase(): ObserveResolvedFavoritesUseCase {
         val useCase: ObserveResolvedFavoritesUseCase by inject()

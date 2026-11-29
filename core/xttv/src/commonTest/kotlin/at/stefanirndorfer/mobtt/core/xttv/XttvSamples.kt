@@ -48,6 +48,18 @@ object XttvSamples {
     const val CLUB_141_URL = "$BASE/getClubDetails.php?clubId=141"
     const val CLUB_141_WITHOUT_TEAMS = "<club><id>141</id><name>ASKÖ Leer</name><federation_id>191</federation_id></club>"
 
+    const val CLUB_360_URL = "$BASE/getClubDetails.php?clubId=360"
+
+    /** An inactive Spielgemeinschaft entry as XTTV serves it: a Club with an explicitly empty team list. */
+    const val CLUB_360_EMPTY_TEAM_LIST = """
+        <club>
+            <id>360</id><name>SG Raiffeisenbank Mistelbach + Sportunion St. Andrä-Wördern</name><code>SPMW</code>
+            <federation_id>188</federation_id>
+            <address><street></street><postal_code>3423</postal_code><city>St. Andrä-Wördern</city></address>
+            <team_list/>
+        </club>
+    """
+
     const val TEAM_501_URL = "$BASE/getTeamDetails.php?teamId=501"
     const val TEAM_501 = """
         <team_details>

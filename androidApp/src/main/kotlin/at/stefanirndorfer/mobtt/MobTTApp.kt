@@ -13,8 +13,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.rememberSnackbarHostState
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnectionWhenReported
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatTheme
@@ -22,9 +26,13 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatNavigationBar
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatNavigationItem
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatScreenScaffold
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSnackbarHost
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBar
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBarBack
+import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToFixtureFromLink
+import at.stefanirndorfer.mobtt.feature.club.api.navigateToLeagueFromLink
+import at.stefanirndorfer.mobtt.feature.club.api.navigateToTeamFromLink
 import at.stefanirndorfer.mobtt.feature.club.impl.navigation.clubGraph
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.FixtureLinkViewModel
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.models.FixtureLinkAction
@@ -32,6 +40,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturelink.model
 import at.stefanirndorfer.mobtt.feature.home.api.HomeDestination
 import at.stefanirndorfer.mobtt.feature.home.impl.navigation.homeGraph
 import at.stefanirndorfer.mobtt.feature.navigation.BackStackGlobalNavigator
+import at.stefanirndorfer.mobtt.feature.players.api.navigateToPlayerFromLink
 import at.stefanirndorfer.mobtt.feature.players.impl.navigation.playersGraph
 import at.stefanirndorfer.mobtt.feature.settings.api.LicensesDestination
 import at.stefanirndorfer.mobtt.feature.settings.api.SettingsDestination
@@ -41,14 +50,23 @@ import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.consent.Usage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
-/** [incomingLinks] are the links the app is opened with; a Fixture link opens that Fixture on top of Home. */
+/** [incomingLinks] are the links the app is opened with; a Fixture, Player, League or Team link opens that screen on top of Home. */
 @Composable
 fun MobTTApp(
     modifier: Modifier = Modifier,
     incomingLinks: Flow<IncomingLink> = emptyFlow(),
     fixtureLinkViewModel: FixtureLinkViewModel = koinViewModel(),
+    snackbarController: SnackbarController = koinInject(),
 ) {
+    val snackbarHostState = rememberSnackbarHostState(snackbarController)
+    // A refresh that failed behind cached data raised no snackbar on its screen, so the app says so once.
+    val noConnectionReports: NoConnectionReports = koinInject()
+    val analytics: AnalyticsTracker = koinInject()
+    LaunchedEffect(snackbarController, noConnectionReports) {
+        snackbarController.showNoConnectionWhenReported(noConnectionReports, analytics)
+    }
     val backStack = rememberNavBackStack(HomeDestination)
     val navigator = remember(backStack) { BackStackGlobalNavigator(HomeDestination, backStack) }
     LaunchedEffect(incomingLinks) {
@@ -57,6 +75,9 @@ fun MobTTApp(
     ObserveAsEvents(fixtureLinkViewModel.events) { event ->
         when (event) {
             is FixtureLinkEvent.OpenFixture -> navigator.navigateToFixtureFromLink(event.fixtureId)
+            is FixtureLinkEvent.OpenPlayer -> navigator.navigateToPlayerFromLink(event.playerId)
+            is FixtureLinkEvent.OpenLeague -> navigator.navigateToLeagueFromLink(event.leagueId)
+            is FixtureLinkEvent.OpenTeam -> navigator.navigateToTeamFromLink(event.teamId)
         }
     }
     // The chevron goes through the back dispatcher, like the system Back, so a screen can handle it first (Settings'
@@ -86,6 +107,7 @@ fun MobTTApp(
                 },
             )
         },
+        snackbarHost = { BatSnackbarHost(snackbarHostState) },
         bottomBar = {
             BatNavigationBar {
                 topLevelTabs.forEach { tab ->

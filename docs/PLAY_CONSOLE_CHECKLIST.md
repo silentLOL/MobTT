@@ -71,7 +71,7 @@ Basis: `docs/ANALYTICS.md`, ADR-0009, `AndroidManifest.xml`. MobTT has no accoun
 
 ## 4. Privacy policy
 
-Required: the app collects device IDs and crash data through Firebase. Needs a public, non-PDF, always-reachable HTTPS page, linked in Play Console and, ideally, in the app (Settings > About has no row for it yet; the policy URL is not wired into the app). Drafts: `store/google-play/privacy-policy.en.md` and `.de.md`; fill the placeholders (responsible person, address, email), have them read once, publish them, and keep them in sync with `docs/ANALYTICS.md`. Austrian law also expects an **Impressum** on a website you operate.
+Required: the app collects device IDs and crash data through Firebase. Needs a public, non-PDF, always-reachable HTTPS page, linked in Play Console and, ideally, in the app (Settings > About has a Privacy policy row that opens `https://www.stefanirndorfer.at/mobtt/privacy.html`). Drafts: `store/google-play/privacy-policy.en.md` and `.de.md`; fill the placeholders (responsible person, address, email), have them read once, publish them, and keep them in sync with `docs/ANALYTICS.md`. Austrian law also expects an **Impressum** on a website you operate.
 
 ## 5. Pre-launch checks
 
@@ -83,7 +83,7 @@ Required: the app collects device IDs and crash data through Firebase. Needs a p
 | R8 on, mapping file in the AAB, Crashlytics mapping uploaded | ok, smoke-tested `prod` APK on an emulator |
 | Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, install referrer and ad-services attribution entries added by Firebase, no dangerous permissions | ok, nothing to justify in the Console |
 | No ad ID | ok, removed in the manifest |
-| Fixture links: `linksHost` is the placeholder `links.mobtt.example`, so `autoVerify` never succeeds and no link opens the app. Harmless; sharing is off in `prod` (`AppConfig.fixtureSharingEnabled`). Set the real host with ADR-0011 once the domain exists. | open, not a blocker |
+| Fixture links: `linksHost` is the placeholder `links.mobtt.example`, so `autoVerify` never succeeds and no link opens the app. Sharing is on in every build, so until then shares carry no link or QR code. Set the real host with ADR-0011 once the domain exists. | open, not a blocker |
 | App signing and upload key set up and backed up | by hand |
 | Play's pre-launch report on the internal track: read it for crashes and accessibility findings | by hand |
 | Real `prod` `google-services.json` and XTTV API key present in the build that is uploaded | by hand, check the first install shows data and consent |

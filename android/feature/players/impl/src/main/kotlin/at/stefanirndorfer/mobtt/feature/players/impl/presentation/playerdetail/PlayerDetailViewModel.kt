@@ -8,14 +8,21 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
+import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
+import at.stefanirndorfer.mobtt.core.analytics.ratingHistoryShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.ratingInfoOpened
+import at.stefanirndorfer.mobtt.core.analytics.reviewPromptRequested
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.section
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
@@ -28,10 +35,13 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +54,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
@@ -66,12 +77,22 @@ class PlayerDetailViewModel(
     private val observeFavorites: ObserveFavoritesUseCase,
     private val addFavorite: AddFavoriteUseCase,
     private val removeFavorite: RemoveFavoriteUseCase,
+    ratingHistoryVisits: RatingHistoryVisits,
+    private val appScope: CoroutineScope,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     private val clock: Clock = Clock.System,
+    private val links: FixtureLinks = FixtureLinks(host = null, sharingEnabled = false),
 ) : ViewModel() {
     init {
         analytics.screenView(AnalyticsScreen.PLAYER_DETAIL)
     }
+
+    /** Counts the Rating history views of this visit for the Review prompt (ADR-0013). */
+    private val visit = ratingHistoryVisits.start()
+
+    /** The view is counted off the main thread; leaving waits for it, so a quick exit cannot overtake it. */
+    private var viewCounting: Job? = null
 
     private val clubRetry = RetryTrigger()
 
@@ -89,11 +110,11 @@ class PlayerDetailViewModel(
             if (player == null) {
                 flowOf(PlayerDetailUiState.Unavailable)
             } else {
-                val teams = teamsRetry.section { getPlayerTeams(player) }
+                val teams = teamsRetry.section(onNoConnection = ::reportNoConnection) { getPlayerTeams(player) }
                     .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
                 combine(
                     observeFavorites(),
-                    clubRetry.section { getPlayerClub(player) },
+                    clubRetry.section(onNoConnection = ::reportNoConnection) { getPlayerClub(player) },
                     teams,
                     ratingHistorySection(player, teams),
                     ratingInfoShown,
@@ -102,6 +123,7 @@ class PlayerDetailViewModel(
                 }
             }
         }
+        .onEach(::trackVisit)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerDetailUiState.Loading)
 
     private val eventChannel = Channel<PlayerDetailEvent>()
@@ -116,6 +138,7 @@ class PlayerDetailViewModel(
             PlayerDetailAction.TeamsRetryClicked -> teamsRetry.retry()
             PlayerDetailAction.RatingHistoryRetryClicked -> ratingHistoryRetry.retry()
             is PlayerDetailAction.RatingHistorySpanChosen -> ratingHistorySpan.value = action.span
+            PlayerDetailAction.RatingHistoryShareClicked -> shareRatingHistory()
             PlayerDetailAction.RatingInfoClicked -> {
                 ratingInfoShown.value = true
                 analytics.ratingInfoOpened()
@@ -123,6 +146,62 @@ class PlayerDetailViewModel(
             PlayerDetailAction.RatingInfoDismissed -> ratingInfoShown.value = false
             PlayerDetailAction.RatingInfoLinkClicked -> viewModelScope.launch { eventChannel.send(PlayerDetailEvent.OpenWebPage(getRatingHistory.explanationUrl)) }
         }
+    }
+
+    /**
+     * Sections that fail together produce one snackbar (the controller drops a repeat). Its Retry reloads the sections
+     * that are unavailable now, not the ones that loaded.
+     */
+    private fun reportNoConnection() {
+        if (snackbar.show(SnackbarMessage.noConnection(onRetry = ::retryUnavailableSections))) {
+            analytics.noConnectionShown(AnalyticsScreen.PLAYER_DETAIL)
+        }
+    }
+
+    private fun retryUnavailableSections() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        if (content.club == SectionUi.Unavailable) {
+            clubRetry.retry()
+        }
+        if (content.teams == SectionUi.Unavailable) {
+            teamsRetry.retry()
+        }
+        if (content.ratingHistory?.history == SectionUi.Unavailable) {
+            ratingHistoryRetry.retry()
+        }
+    }
+
+    private fun trackVisit(state: PlayerDetailUiState) {
+        when (state) {
+            PlayerDetailUiState.Loading, PlayerDetailUiState.Unavailable -> Unit
+            is PlayerDetailUiState.Content -> when (val history = state.ratingHistory?.history) {
+                // A history without a single Rating update shows an empty chart: nothing the user can have found useful.
+                is SectionUi.Loaded -> if (history.value.updates.isNotEmpty() && viewCounting == null) {
+                    viewCounting = appScope.launch { visit.onRatingHistoryLoaded() }
+                }
+                SectionUi.Unavailable -> visit.onUnavailable()
+                SectionUi.Loading, null -> Unit
+            }
+        }
+    }
+
+    /** The screen was popped. [viewModelScope] is already cancelled, so the app's scope finishes the visit. */
+    override fun onCleared() {
+        appScope.launch {
+            viewCounting?.join()
+            if (visit.onLeave()) {
+                analytics.reviewPromptRequested()
+            }
+        }
+    }
+
+    private fun shareRatingHistory() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        val section = content.ratingHistory?.takeIf { it.canShare } ?: return
+        val updates = section.visibleUpdates
+        analytics.ratingHistoryShareTapped()
+        val share = RatingHistoryShare(playerName = content.player.name, current = updates.last().after, updates = updates)
+        viewModelScope.launch { eventChannel.send(PlayerDetailEvent.ShareRatingHistory(share, links.playerLinkTo(playerId))) }
     }
 
     private fun openClub() {
@@ -168,8 +247,8 @@ class PlayerDetailViewModel(
                 if (ratingsCentralId == null) {
                     flowOf(null)
                 } else {
-                    combine(ratingHistoryRetry.section { getRatingHistory(ratingsCentralId) }, ratingHistorySpan) { history, span ->
-                        RatingHistorySectionUi(history, span, since = firstDayOf(span))
+                    combine(ratingHistoryRetry.section(onNoConnection = ::reportNoConnection) { getRatingHistory(ratingsCentralId) }, ratingHistorySpan) { history, span ->
+                        RatingHistorySectionUi(history, span, since = firstDayOf(span), shareEnabled = getRatingHistory.isShareEnabled)
                     }
                 }
             }

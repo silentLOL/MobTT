@@ -10,12 +10,16 @@ import at.stefanirndorfer.mobtt.core.xttv.xttvModule
 import at.stefanirndorfer.mobtt.domain.app.di.appDomainModule
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
+import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.club.di.clubDomainModule
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryAvailability
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryExplanation
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import at.stefanirndorfer.mobtt.domain.rating.di.ratingDomainModule
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptSettings
+import at.stefanirndorfer.mobtt.domain.reviewprompt.di.reviewPromptDomainModule
 import at.stefanirndorfer.mobtt.domain.user.SupportLink
 import at.stefanirndorfer.mobtt.domain.user.di.userDomainModule
 import org.koin.core.KoinApplication
@@ -31,14 +35,18 @@ private val sharedModules = listOf(
     clubDomainModule,
     userDomainModule,
     ratingDomainModule,
+    reviewPromptDomainModule,
 )
 
 /** Shared settings derived from the build's [AppConfig]. */
 private fun configModule(config: AppConfig): Module = module {
-    single { RatingHistoryAvailability(config.ratingHistoryEnabled) }
+    single { RatingHistoryAvailability(config.ratingHistoryEnabled, config.ratingHistoryShareEnabled) }
     single { RatingHistoryExplanation(config.ratingsCentralExplanationUrl) }
     single { FixtureLinks(config.linksHost, config.fixtureSharingEnabled) }
+    single { LeagueTableSharing(config.leagueTableShareEnabled) }
+    single { TeamSharing(config.teamShareEnabled) }
     single { SupportLink(config.supportUrl) }
+    single { ReviewPromptSettings(config.reviewPromptEnabled, config.appVersion) }
 }
 
 /**

@@ -10,6 +10,8 @@ import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.catchUnavailable
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.user.MyTeams
 import at.stefanirndorfer.mobtt.domain.user.ObserveMyTeamsUseCase
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabAction
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 /** The League tab: the League of My Player's Team, or why there is none. */
 class LeagueTabViewModel(
     observeMyTeams: ObserveMyTeamsUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -38,9 +41,14 @@ class LeagueTabViewModel(
 
     val uiState: StateFlow<LeagueTabUiState> = retry.restarting {
         observeMyTeams()
-            .map { it.toUiState() }
+            .map {
+                if (it is MyTeams.NoConnection) {
+                    reportNoConnection()
+                }
+                it.toUiState()
+            }
             .onStart { emit(LeagueTabUiState.Loading) }
-            .catchUnavailable(LeagueTabUiState.Unavailable)
+            .catchUnavailable(LeagueTabUiState.Unavailable, onNoConnection = ::reportNoConnection)
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LeagueTabUiState.Loading)
 
@@ -59,13 +67,16 @@ class LeagueTabViewModel(
         }
     }
 
+    /** The inline "Can't load" state stays; the snackbar says why, and its Retry is the screen's own. */
+    private fun reportNoConnection() = snackbar.showNoConnection(analytics, AnalyticsScreen.LEAGUE, onRetry = { onAction(LeagueTabAction.RetryClicked) })
+
     private fun send(event: LeagueTabEvent) {
         viewModelScope.launch { eventChannel.send(event) }
     }
 
     private fun MyTeams.toUiState(): LeagueTabUiState = when (this) {
         MyTeams.NoMyPlayer -> LeagueTabUiState.NoMyPlayer
-        MyTeams.Unavailable -> LeagueTabUiState.Unavailable
+        MyTeams.Unavailable, MyTeams.NoConnection -> LeagueTabUiState.Unavailable
         is MyTeams.Found -> when (teams.size) {
             0 -> LeagueTabUiState.NoTeam(playerId = player.id, playerName = player.name)
             1 -> teams.single().let { LeagueTabUiState.League(leagueId = requireNotNull(it.league).id, teamId = it.team.id) }

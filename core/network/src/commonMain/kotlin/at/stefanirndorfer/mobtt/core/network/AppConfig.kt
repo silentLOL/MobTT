@@ -30,11 +30,28 @@ data class AppConfig(
     val ratingHistoryEnabled: Boolean = true
 
     /**
-     * The domain serving Fixture links (ADR-0011), or null until it is registered: Fixtures are then shared without a
-     * link or QR code. Set it together with the Android `linksHost` placeholder and the iOS `LINKS_HOST`.
+     * Sharing a Player's Rating history is on in every build. It only applies while [ratingHistoryEnabled] is on.
      */
-    val linksHost: String? = null
+    val ratingHistoryShareEnabled: Boolean = true
 
-    /** Sharing a Fixture is on where it can be tried, and off for `beta` and `prod` until MobTT is in both stores. */
-    val fixtureSharingEnabled: Boolean = environment == Environment.Deb || environment == Environment.Dev
+    /** Sharing a League's table is on in every build. */
+    val leagueTableShareEnabled: Boolean = true
+
+    /** Sharing a Team's details is on in every build. */
+    val teamShareEnabled: Boolean = true
+
+    /**
+     * The domain serving Fixture, Player, League and Team links (ADR-0011). Null would share without a link or QR code.
+     * Change it together with the Android `linksHost` placeholder and the iOS `LINKS_HOST`.
+     */
+    val linksHost: String? = "mobttlinks.stefanirndorfer.at"
+
+    /** Sharing a Fixture is on in every build. */
+    val fixtureSharingEnabled: Boolean = true
+
+    /**
+     * Asking for an App Store or Play review is on for `beta` and `prod` only, so a developer is never prompted and the
+     * rate of requests can be checked in `beta` first (ADR-0013). Also a kill switch for the prompt in one place.
+     */
+    val reviewPromptEnabled: Boolean = environment == Environment.Beta || environment == Environment.Prod
 }

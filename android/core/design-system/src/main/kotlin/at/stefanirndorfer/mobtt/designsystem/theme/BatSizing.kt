@@ -23,4 +23,5 @@ class BatSizing(
     val chartHeight: Dp = 200.dp,
     val chartLine: Dp = 2.dp,
     val chartDot: Dp = 6.dp,
+    val skeletonLine: Dp = 12.dp,
 )

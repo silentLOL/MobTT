@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MobTT</title>
+<meta name="description" content="MobTT: table tennis results, tables and Rating histories on your phone.">
+<meta property="og:title" content="MobTT">
+<meta property="og:description" content="Table tennis results, tables and Rating histories on your phone.">
+<meta property="og:image" content="/logo.png">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #1b1f23; --muted: #5a636d; --accent: #0b6b3a; --on-accent: #fff; --rule: #d8dde2; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #14171a; --fg: #e8ebee; --muted: #9aa4ad; --accent: #5fd08f; --on-accent: #0b1a12; --rule: #2c3238; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 28rem; margin: 0 auto; padding: 3rem 1rem 4rem; text-align: center; }
+  img { width: 6rem; height: 6rem; border-radius: 1.4rem; }
+  h1 { font-size: 1.8rem; line-height: 1.2; margin: 1rem 0 .5rem; }
+  p { margin: .5rem 0; }
+  .stores { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; margin: 2rem 0 1.5rem; }
+  .stores a { display: inline-block; min-width: 9rem; padding: .75rem 1.25rem; border-radius: .75rem; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+  .stores a:focus-visible, .xttv a:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+  .xttv { margin-top: 2rem; font-size: .95rem; color: var(--muted); }
+  .xttv a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <img src="/logo.png" alt="" width="96" height="96">
+  <h1>MobTT</h1>
+  <p id="pitch">Table tennis results, tables and Rating histories on your phone.</p>
+  <p id="hint">Open this link on a phone with MobTT installed to see it in the app.</p>
+  <div class="stores">
+    <!-- Replace both with the real store listings once they are public (ticket 07 of Fixture sharing). -->
+    <a id="play" href="https://play.google.com/store/apps/details?id=at.stefanirndorfer.mobtt">Google Play</a>
+    <!-- iOS is not released yet: remove `hidden` and set the real link when it is. -->
+    <a id="appstore" href="https://apps.apple.com/app/mobtt/id0000000000" hidden>App Store</a>
+  </div>
+  <p class="xttv" id="xttv" hidden><a id="xttvLink" href="#" rel="noopener"></a></p>
+</main>
+<script>
+  // No analytics, no cookies, no redirect: the page only reads its own path.
+  // XTTV pages by link kind; a kind without a verified XTTV page has no entry and shows no link.
+  var xttvPages = {
+    f: { url: "https://oettv.xttv.at/ed/index.php?meid=", de: "Dieses Spiel auf XTTV ansehen", en: "View this Fixture on XTTV" }
+  };
+  var texts = {
+    de: { pitch: "Tischtennis-Ergebnisse, Tabellen und Ratingverläufe auf dem Handy.", hint: "Öffne diesen Link auf einem Handy mit MobTT, um ihn in der App zu sehen." },
+    en: { pitch: "Table tennis results, tables and Rating histories on your phone.", hint: "Open this link on a phone with MobTT installed to see it in the app." }
+  };
+  var lang = (navigator.language || "en").toLowerCase().indexOf("de") === 0 ? "de" : "en";
+  document.documentElement.lang = lang;
+  document.getElementById("pitch").textContent = texts[lang].pitch;
+  document.getElementById("hint").textContent = texts[lang].hint;
+  var match = /^\/([fplt])\/([A-Za-z0-9_-]+)\/?$/.exec(location.pathname);
+  var page = match && xttvPages[match[1]];
+  if (page) {
+    var link = document.getElementById("xttvLink");
+    link.href = page.url + encodeURIComponent(match[2]);
+    link.textContent = page[lang];
+    document.getElementById("xttv").hidden = false;
+  }
+</script>
+</body>
+</html>

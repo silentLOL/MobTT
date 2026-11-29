@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 private struct ClubDetailRoute: Hashable {
@@ -8,9 +9,11 @@ private struct PlayerDestination: Hashable {
     let playerId: String
 }
 
-/// The Players flow reused to choose the hero: a Player (saved as My Player) or a Club (saved as My Club).
+/// The Players flow reused to choose the hero: a Player (saved as My Player) or a Club (saved as My Club). Home and the
+/// League tab open it for the first choice, Settings to change it; `fromSettings` then returns to Settings when done.
 private struct ChooseHeroDestination: Hashable {
     let mode: PlayersMode
+    var fromSettings = false
 }
 
 private struct TeamDestination: Hashable {
@@ -30,10 +33,12 @@ private struct SettingsDestinationView: View {
     @Binding var appearance: AppearanceChoice
     @Binding var openSettingsIds: Set<UUID>
     let onOpenLicenses: () -> Void
+    let onChoosePlayer: () -> Void
+    let onChooseClub: () -> Void
     @State private var id = UUID()
 
     var body: some View {
-        SettingsRoute(appearance: $appearance, onOpenLicenses: onOpenLicenses)
+        SettingsRoute(appearance: $appearance, onOpenLicenses: onOpenLicenses, onChoosePlayer: onChoosePlayer, onChooseClub: onChooseClub)
             .navigationTitle(String(localized: "settings_title"))
             .navigationBarTitleDisplayMode(.inline)
             .batBackground()
@@ -65,6 +70,8 @@ private struct LeagueDestination: Hashable {
 }
 
 struct ShellScreen: View {
+    private static let tabBarClearance: CGFloat = 64
+
     @Binding var appearance: AppearanceChoice
     @State private var selectedTab = ShellTab.home
     /// The Settings screens showing, each by its own id: a late disappear from a screen on another tab removes only that
@@ -116,10 +123,7 @@ struct ShellScreen: View {
                         .batBackground()
                     }
                     .navigationDestination(for: ChooseHeroDestination.self) { route in
-                        PlayersRoute(mode: route.mode, onDone: { homePath = NavigationPath() })
-                            .navigationTitle(String(localized: route.mode == .myPlayer ? "home_choose_player_title" : "home_choose_club_title"))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .batBackground()
+                        chooseHeroDetail(route, path: $homePath)
                     }
                     .navigationDestination(for: TeamDestination.self) { route in
                         teamDetail(route, path: $homePath)
@@ -148,10 +152,7 @@ struct ShellScreen: View {
                     .navigationDestination(for: SettingsDestination.self) { _ in settingsDetail() }
                     .navigationDestination(for: LicensesDestination.self) { _ in licensesDetail() }
                     .navigationDestination(for: ChooseHeroDestination.self) { route in
-                        PlayersRoute(mode: route.mode, onDone: { leaguePath = NavigationPath() })
-                            .navigationTitle(String(localized: "home_choose_player_title"))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .batBackground()
+                        chooseHeroDetail(route, path: $leaguePath)
                     }
                     .navigationDestination(for: ClubDetailRoute.self) { route in
                         ClubRoute(
@@ -187,6 +188,9 @@ struct ShellScreen: View {
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: SettingsDestination.self) { _ in settingsDetail() }
                     .navigationDestination(for: LicensesDestination.self) { _ in licensesDetail() }
+                    .navigationDestination(for: ChooseHeroDestination.self) { route in
+                        chooseHeroDetail(route, path: $clubPath)
+                    }
                     .navigationDestination(for: PlayerDestination.self) { route in
                         playerDetail(route, path: $clubPath)
                     }
@@ -218,6 +222,9 @@ struct ShellScreen: View {
                         .toolbar(.hidden, for: .navigationBar)
                         .navigationDestination(for: SettingsDestination.self) { _ in settingsDetail() }
                         .navigationDestination(for: LicensesDestination.self) { _ in licensesDetail() }
+                        .navigationDestination(for: ChooseHeroDestination.self) { route in
+                            chooseHeroDetail(route, path: $playersPath)
+                        }
                         .navigationDestination(for: PlayerDestination.self) { route in
                             playerDetail(route, path: $playersPath)
                         }
@@ -246,6 +253,8 @@ struct ShellScreen: View {
                 .tag(ShellTab.players)
             }
             .tint(BatColor.brand)
+            // Lifted by the height of the tab bar, which sits inside the same safe area.
+            .batSnackbarHost(bottomInset: Self.tabBarClearance)
             .onChange(of: selectedTab) { _, tab in
                 // Leaving a tab drops what was pushed on it; the tab just chosen keeps its own, which a link may have set.
                 openSettingsIds = []
@@ -256,6 +265,8 @@ struct ShellScreen: View {
             }
         }
         .task { await consentViewModel.observe() }
+        // A refresh that failed behind cached data raised no snackbar on its screen, so the app says so once.
+        .task { await SnackbarController.shared.showNoConnectionWhenReported(KoinHelper.shared.observeNoConnectionReports(), analytics: AppAnalytics.tracker) }
         .onAppear { appearedAt = appearedAt ?? .now }
         .onOpenURL { url in
             let coldStart = appearedAt.map { Date.now.timeIntervalSince($0) < Self.coldStartWindow } ?? true
@@ -265,6 +276,9 @@ struct ShellScreen: View {
             for await event in fixtureLinkViewModel.events {
                 switch event {
                 case .openFixture(let fixtureId): openFromLink(FixtureDestination(fixtureId: fixtureId))
+                case .openPlayer(let playerId): openFromLink(PlayerDestination(playerId: playerId))
+                case .openLeague(let leagueId): openFromLink(LeagueDestination(leagueId: leagueId, highlightTeamId: nil))
+                case .openTeam(let teamId): openFromLink(TeamDestination(teamId: teamId))
                 }
             }
         }
@@ -310,8 +324,43 @@ extension ShellScreen {
         }
     }
 
+    /// Pushes the choose flow onto the tab Settings was opened from, as Home does for the first choice.
+    private func openChoose(_ mode: PlayersMode) {
+        let destination = ChooseHeroDestination(mode: mode, fromSettings: true)
+        switch selectedTab {
+        case .home: homePath.append(destination)
+        case .league: leaguePath.append(destination)
+        case .club: clubPath.append(destination)
+        case .players: playersPath.append(destination)
+        }
+    }
+
     fileprivate func settingsDetail() -> some View {
-        SettingsDestinationView(appearance: $appearance, openSettingsIds: $openSettingsIds, onOpenLicenses: openLicenses)
+        SettingsDestinationView(
+            appearance: $appearance,
+            openSettingsIds: $openSettingsIds,
+            onOpenLicenses: openLicenses,
+            onChoosePlayer: { openChoose(.myPlayer) },
+            onChooseClub: { openChoose(.myClub) }
+        )
+    }
+
+    /// A choice made from Settings returns to Settings; the first choice returns to the tab's root.
+    fileprivate func chooseHeroDetail(_ route: ChooseHeroDestination, path: Binding<NavigationPath>) -> some View {
+        PlayersRoute(
+            mode: route.mode,
+            source: route.fromSettings ? AnalyticsSource.settings : AnalyticsSource.home,
+            onDone: {
+                if route.fromSettings, !path.wrappedValue.isEmpty {
+                    path.wrappedValue.removeLast()
+                } else {
+                    path.wrappedValue = NavigationPath()
+                }
+            }
+        )
+        .navigationTitle(String(localized: route.mode == .myPlayer ? "home_choose_player_title" : "home_choose_club_title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .batBackground()
     }
 
     fileprivate func licensesDetail() -> some View {
@@ -319,7 +368,7 @@ extension ShellScreen {
     }
 
     /// Shows `destination` on the Home tab with Home under it, whatever was open before.
-    private func openFromLink(_ destination: FixtureDestination) {
+    private func openFromLink(_ destination: some Hashable) {
         openSettingsIds = []
         selectedTab = .home
         leaguePath = NavigationPath()

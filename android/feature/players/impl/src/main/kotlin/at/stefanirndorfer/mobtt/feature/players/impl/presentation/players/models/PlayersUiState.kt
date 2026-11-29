@@ -19,6 +19,9 @@ sealed interface PlayersListUi {
     /** XTTV could not be reached and nothing is cached. */
     data object Unavailable : PlayersListUi
 
+    /** XTTV lists no Teams for the chosen Club, so there are no Players to search, as with an inactive Spielgemeinschaft. */
+    data object NoTeams : PlayersListUi
+
     /** [entries] are the Club's Players already filtered by the name the user typed. */
     data class Loaded(val entries: List<PlayerEntryUi>) : PlayersListUi
 }

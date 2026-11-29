@@ -12,4 +12,6 @@ struct PlayerDrillDownUi: Equatable {
     let contextName: String?
     let query: String
     let entries: [DirectoryEntryUi]
+    /// Set when the list could not load, so an empty list is not read as "no matches".
+    var failure: DirectoryLoadFailure?
 }

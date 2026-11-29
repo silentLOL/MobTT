@@ -5,4 +5,7 @@ enum FixtureLinkAction {
 
 enum FixtureLinkEvent {
     case openFixture(fixtureId: String)
+    case openPlayer(playerId: String)
+    case openLeague(leagueId: String)
+    case openTeam(teamId: String)
 }

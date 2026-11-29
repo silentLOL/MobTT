@@ -7,5 +7,8 @@ sealed interface TeamDetailUiState {
 
     data object Error : TeamDetailUiState
 
-    data class Content(val detail: TeamDetail, val isFavorite: Boolean = false) : TeamDetailUiState
+    /** [shareEnabled] is whether sharing a Team is switched on; a loaded Team is then ready to share. */
+    data class Content(val detail: TeamDetail, val isFavorite: Boolean = false, val shareEnabled: Boolean = false) : TeamDetailUiState {
+        val canShare: Boolean get() = shareEnabled
+    }
 }

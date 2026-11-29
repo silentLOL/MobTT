@@ -12,10 +12,10 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Keep line numbers so Crashlytics release stack traces show file and line (the mapping file restores the names).
+-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Hide the original source file name in the shipped build.
+-renamesourcefileattribute SourceFile
+# Play In-App Review (review-ktx) references a gms compile-time annotation that is not on the classpath.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite

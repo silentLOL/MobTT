@@ -34,28 +34,60 @@ struct PlayerRankingRowUi: Identifiable, Equatable {
     let gamesPlayed: Int
 }
 
+/// The pages of the League screen, in the order of the tab strip.
+enum LeagueDetailTab: CaseIterable, Equatable {
+    case standings
+    case fixtures
+    case ranking
+}
+
+/// The two lists of the Fixtures page. A Fixture is played once its result is posted; every other one is upcoming, also when its start time has passed.
+enum LeagueFixtureList: CaseIterable, Equatable {
+    case upcoming
+    case played
+}
+
 struct LeagueDetailUi: Equatable {
     let leagueName: String
     let standings: [StandingRowUi]
-    /// Fixtures and ranking start collapsed and load the first time they are opened.
+    /// The League opens on the standings; Fixtures and ranking load the first time their tab is selected.
+    var selectedTab = LeagueDetailTab.standings
     var fixtures = SectionUiState<[FixtureRowUi]>.loading
-    var fixturesExpanded = false
     /// The Fixtures can only be narrowed to a Team when one is highlighted.
     var canFilterToTeam = false
     /// A Team highlighted without coming from its own screen is one of My Teams: only the League tab opens a League that way. It is then called "my Team" rather than "this Team".
     var highlightIsMyTeam = false
     var onlyTeamFixtures = false
+    /// Whether sharing the League table is switched on.
+    var shareEnabled = false
+    /// Nil until the user picks a list; it is not saved, so the page always starts from its default.
+    var chosenFixtureList: LeagueFixtureList?
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
-    var rankingExpanded = false
     /// Marks My Player in the ranking.
     var myPlayerId: String?
 
+    /// Sharing is on and at least one Team is in the table, so never while loading, failed or empty.
+    var canShare: Bool { shareEnabled && !standings.isEmpty }
+
     func isMyPlayer(_ playerId: String) -> Bool { playerId == myPlayerId }
 
-    /// Empty until the Fixtures are loaded.
+    /// The user's choice, else Upcoming, or Played when the League has played Fixtures and none left to play.
+    var shownFixtureList: LeagueFixtureList {
+        if let chosenFixtureList { return chosenFixtureList }
+        guard case .loaded(let loaded) = fixtures else { return .upcoming }
+        let hasUpcoming = loaded.contains { $0.score == nil }
+        return !hasUpcoming && !loaded.isEmpty ? .played : .upcoming
+    }
+
+    /// Empty until the Fixtures are loaded. Upcoming is soonest first, played latest first.
     var visibleFixtures: [FixtureRowUi] {
         guard case .loaded(let loaded) = fixtures else { return [] }
-        return onlyTeamFixtures ? loaded.filter(\.isThisTeam) : loaded
+        let shown: [FixtureRowUi]
+        switch shownFixtureList {
+        case .upcoming: shown = loaded.filter { $0.score == nil }.sorted { $0.startsAt < $1.startsAt }
+        case .played: shown = loaded.filter { $0.score != nil }.sorted { $0.startsAt > $1.startsAt }
+        }
+        return onlyTeamFixtures ? shown.filter(\.isThisTeam) : shown
     }
 }
 

@@ -23,6 +23,7 @@ kotlin {
             export(project(":domain:club"))
             export(project(":domain:player"))
             export(project(":domain:rating"))
+            export(project(":domain:review-prompt"))
         }
     }
 
@@ -37,5 +38,6 @@ kotlin {
         api(project(":domain:club"))
         api(project(":domain:player"))
         api(project(":domain:rating"))
+        api(project(":domain:review-prompt"))
     }
 }

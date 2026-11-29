@@ -36,12 +36,11 @@ struct FixtureDetailRoute: View {
 extension FixtureDetailRoute {
     /// The picture with a short caption; the full text alone when the picture cannot be drawn.
     private func shareContent(detail: FixtureDetailUi, link: String?) -> ShareContent {
-        guard let image = FixtureShareImageView.render(detail: detail, link: link, scale: displayScale) else {
-            return FixtureShare.content(detail: detail, link: link)
-        }
-        var caption = FixtureShare.caption(detail: detail, link: link)
-        caption.image = image
-        return caption
+        .choosing(
+            textOnly: FixtureShare.content(detail: detail, link: link),
+            caption: FixtureShare.caption(detail: detail, link: link),
+            image: ShareImage.render(link: link, scale: displayScale) { FixtureShareCardView(detail: detail) }
+        )
     }
 }
 
@@ -52,10 +51,7 @@ struct FixtureDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("fixture_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            FixtureDetailSkeletonView(loadingLabel: String(localized: "fixture_detail_loading_cd"))
         case .error:
             ScrollView {
                 VStack(spacing: BatSpacing.md) {

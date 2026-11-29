@@ -11,6 +11,7 @@ import at.stefanirndorfer.mobtt.domain.club.FixtureRepository
 import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Standing
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
@@ -37,6 +38,14 @@ class FakeClubData :
     UserSelectionRepository,
     FavoritesRepository {
     var unavailable = false
+
+    /** With [unavailable] set, the failure is the device having no internet connection. */
+    var offline = false
+
+    private fun unreachable(): DataUnavailable = when {
+        offline -> NoConnection("No connection")
+        else -> DataUnavailable("XTTV unreachable")
+    }
     val saved = mutableListOf<UserSelection>()
     var leagueFixtures = emptyList<Fixture>()
     var fixtureDetail: FixtureDetail? = null
@@ -60,7 +69,7 @@ class FakeClubData :
 
     private fun <T> read(value: T): T {
         if (unavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw unreachable()
         }
         return value
     }
@@ -77,7 +86,7 @@ class FakeClubData :
 
     override suspend fun getTeams(clubId: String): List<Team> {
         if (teamsUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw unreachable()
         }
         return read(teams)
     }
@@ -95,7 +104,7 @@ class FakeClubData :
     override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
         leagueFixtureReads++
         if (fixturesUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw unreachable()
         }
         return read(leagueFixtures)
     }
@@ -117,7 +126,7 @@ class FakeClubData :
         rankingReads++
         rankingGate?.await()
         if (rankingUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw unreachable()
         }
         return read(ranking)
     }

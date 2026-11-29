@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A collapsible section that shows its own loading and failure while open; `content` draws the loaded value.
-struct LazySectionView<Value: Equatable, Content: View>: View {
+struct LazySectionView<Value: Equatable, Content: View, Skeleton: View>: View {
     let title: String
     let isExpanded: Bool
     let onToggle: () -> Void
@@ -9,7 +9,30 @@ struct LazySectionView<Value: Equatable, Content: View>: View {
     let loadingLabel: String
     let unavailableText: String
     var onRetry: (() -> Void)?
-    @ViewBuilder let content: (Value) -> Content
+    let skeleton: Skeleton
+    let content: (Value) -> Content
+
+    init(
+        title: String,
+        isExpanded: Bool,
+        onToggle: @escaping () -> Void,
+        section: SectionUiState<Value>,
+        loadingLabel: String,
+        unavailableText: String,
+        onRetry: (() -> Void)? = nil,
+        @ViewBuilder skeleton: () -> Skeleton,
+        @ViewBuilder content: @escaping (Value) -> Content
+    ) {
+        self.title = title
+        self.isExpanded = isExpanded
+        self.onToggle = onToggle
+        self.section = section
+        self.loadingLabel = loadingLabel
+        self.unavailableText = unavailableText
+        self.onRetry = onRetry
+        self.skeleton = skeleton()
+        self.content = content
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -17,10 +40,35 @@ struct LazySectionView<Value: Equatable, Content: View>: View {
                 withAnimation(.easeInOut(duration: 0.2)) { onToggle() }
             }
             if isExpanded {
-                SectionStateView(section: section, loadingLabel: loadingLabel, unavailableText: unavailableText, onRetry: onRetry, content: content)
+                SectionStateView(section: section, loadingLabel: loadingLabel, unavailableText: unavailableText, onRetry: onRetry, skeleton: { skeleton }, content: content)
                     .transition(.opacity)
             }
         }
+    }
+}
+
+extension LazySectionView where Skeleton == SectionSkeletonView {
+    init(
+        title: String,
+        isExpanded: Bool,
+        onToggle: @escaping () -> Void,
+        section: SectionUiState<Value>,
+        loadingLabel: String,
+        unavailableText: String,
+        onRetry: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Value) -> Content
+    ) {
+        self.init(
+            title: title,
+            isExpanded: isExpanded,
+            onToggle: onToggle,
+            section: section,
+            loadingLabel: loadingLabel,
+            unavailableText: unavailableText,
+            onRetry: onRetry,
+            skeleton: { SectionSkeletonView(loadingLabel: loadingLabel) },
+            content: content
+        )
     }
 }
 

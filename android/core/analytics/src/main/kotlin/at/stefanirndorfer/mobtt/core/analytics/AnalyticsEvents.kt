@@ -11,10 +11,20 @@ object AnalyticsEvent {
     const val CONSENT_CHANGED = "consent_changed"
     const val SETTING_CHANGED = "setting_changed"
     const val RATING_INFO_OPENED = "rating_info_opened"
+    const val RATING_HISTORY_SHARE_TAPPED = "rating_history_share_tapped"
+    const val LEAGUE_TABLE_SHARE_TAPPED = "league_table_share_tapped"
+    const val TEAM_SHARE_TAPPED = "team_share_tapped"
     const val FIXTURE_SHARE_TAPPED = "fixture_share_tapped"
     const val FIXTURE_LINK_OPENED = "fixture_link_opened"
+    const val PLAYER_LINK_OPENED = "player_link_opened"
+    const val LEAGUE_LINK_OPENED = "league_link_opened"
+    const val TEAM_LINK_OPENED = "team_link_opened"
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
     const val SUPPORT_LINK_OPENED = "support_link_opened"
+    const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
+    const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
+    const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
+    const val NO_CONNECTION_SHOWN = "no_connection_shown"
 }
 
 object AnalyticsParam {
@@ -28,6 +38,7 @@ object AnalyticsParam {
     const val VALUE = "value"
     const val STATUS = "status"
     const val START = "start"
+    const val TAB = "tab"
 }
 
 object AnalyticsScreen {
@@ -43,6 +54,9 @@ object AnalyticsScreen {
     const val FIXTURE_DETAIL = "fixture_detail"
     const val SETTINGS = "settings"
     const val LICENSES = "licenses"
+
+    /** Not a screen: the app-wide snackbar for a refresh that failed behind cached data. */
+    const val STALE_DATA = "stale_data"
 }
 
 object AnalyticsSetting {
@@ -60,6 +74,12 @@ object AnalyticsKind {
 object AnalyticsFixtureStatus {
     const val SCHEDULED = "scheduled"
     const val FINISHED = "finished"
+}
+
+object AnalyticsTab {
+    const val STANDINGS = "standings"
+    const val FIXTURES = "fixtures"
+    const val RANKING = "ranking"
 }
 
 object AnalyticsStart {
@@ -89,15 +109,35 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
     mapOf(AnalyticsParam.KIND to kind, AnalyticsParam.FROM to from),
 )
 
+fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
+
+fun AnalyticsTracker.noConnectionShown(screen: String) = logEvent(AnalyticsEvent.NO_CONNECTION_SHOWN, mapOf(AnalyticsParam.SCREEN to screen))
+
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
 
+fun AnalyticsTracker.ratingHistoryShareTapped() = logEvent(AnalyticsEvent.RATING_HISTORY_SHARE_TAPPED, emptyMap())
+
+fun AnalyticsTracker.leagueTableShareTapped() = logEvent(AnalyticsEvent.LEAGUE_TABLE_SHARE_TAPPED, emptyMap())
+
+fun AnalyticsTracker.teamShareTapped() = logEvent(AnalyticsEvent.TEAM_SHARE_TAPPED, emptyMap())
+
+fun AnalyticsTracker.reviewPromptRequested() = logEvent(AnalyticsEvent.REVIEW_PROMPT_REQUESTED, emptyMap())
+
 fun AnalyticsTracker.fixtureLinkOpened(start: String) = logEvent(AnalyticsEvent.FIXTURE_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.playerLinkOpened(start: String) = logEvent(AnalyticsEvent.PLAYER_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.leagueLinkOpened(start: String) = logEvent(AnalyticsEvent.LEAGUE_LINK_OPENED, mapOf(AnalyticsParam.START to start))
+
+fun AnalyticsTracker.teamLinkOpened(start: String) = logEvent(AnalyticsEvent.TEAM_LINK_OPENED, mapOf(AnalyticsParam.START to start))
 
 fun AnalyticsTracker.fixtureShareTapped(status: String) = logEvent(AnalyticsEvent.FIXTURE_SHARE_TAPPED, mapOf(AnalyticsParam.STATUS to status))
 
 fun AnalyticsTracker.fixtureVenueTapped(status: String) = logEvent(AnalyticsEvent.FIXTURE_VENUE_TAPPED, mapOf(AnalyticsParam.STATUS to status))
 
 fun AnalyticsTracker.supportLinkOpened() = logEvent(AnalyticsEvent.SUPPORT_LINK_OPENED, emptyMap())
+
+fun AnalyticsTracker.privacyPolicyOpened() = logEvent(AnalyticsEvent.PRIVACY_POLICY_OPENED, emptyMap())
 
 /** Sends the length of [query], never the text. */
 fun AnalyticsTracker.searchPerformed(screen: String, query: String) = logEvent(

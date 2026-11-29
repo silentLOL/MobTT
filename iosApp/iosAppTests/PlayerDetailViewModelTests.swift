@@ -364,6 +364,83 @@ struct PlayerDetailViewModelTests {
         #expect(await events.next() == .openWebPage(url: URL(string: "https://www.ratingscentral.com/HowItWorks.php")!))
     }
 
+    @Test func aLoadedRatingHistoryCanBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true)
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == true)
+    }
+
+    @Test func withSharingSwitchedOffTheRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: false)
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func anUnavailableRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in unavailable })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func anEmptyRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf() })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func aRatingHistoryWithoutAnUpdateInTheChosenSpanCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(Fixture(epochDay: 19_783, points: 331)) })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func sharingTheRatingHistoryReportsItAndSendsTheChartOnScreen() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(old, recent) }, analytics: analytics)
+        await open(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        #expect(await events.next() == .shareRatingHistory(RatingHistoryShare(playerName: "Anna Gruber", points: 519, deviation: 70, updates: [recent.ui])))
+        #expect(analytics.events.contains(LoggedEvent("rating_history_share_tapped", [:])))
+    }
+
+    @Test func theSharedChartCarriesThePlayerLinkWhenThereIsOne() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, linkTo: { "https://links.mobtt.example/p/\($0)" }, loadRatingHistory: { _ in historyOf(old, recent) })
+        await open(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        guard case .shareRatingHistory(let share) = await events.next() else {
+            Issue.record("Expected a shareRatingHistory event")
+            return
+        }
+        #expect(share.link == "https://links.mobtt.example/p/p1")
+    }
+
+    @Test func theSharedChartFollowsTheChosenSpan() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(old, recent) })
+        await open(viewModel)
+        viewModel.onAction(.ratingHistorySpanChosen(.all))
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        #expect(await events.next() == .shareRatingHistory(RatingHistoryShare(playerName: "Anna Gruber", points: 519, deviation: 70, updates: [old.ui, recent.ui])))
+    }
+
     /// Loads the screen until the Rating history has an answer.
     private func open(_ viewModel: PlayerDetailViewModel) async {
         viewModel.loadIfNeeded()
@@ -377,11 +454,14 @@ struct PlayerDetailViewModelTests {
             DataResultSuccess(value: PlayerTeams(teams: [Team(id: "t1", name: "TTC Olympic 1", clubId: "1", leagueId: "l1")], rcPoints: 1992, ageGroup: "U171"))
         },
         ratingHistoryEnabled: Bool = true,
+        ratingHistoryShareEnabled: Bool = false,
+        linkTo: @escaping (String) -> String? = { _ in nil },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { _, _ in DataResultSuccess(value: "163468" as NSString) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { _ in history },
         favorites: [Set<AnyHashable>] = [],
         addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         removeFavorite: @escaping (Favorite) async throws -> Void = { _ in },
+        snackbar: SnackbarController? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) -> PlayerDetailViewModel {
         PlayerDetailViewModel(
@@ -390,6 +470,8 @@ struct PlayerDetailViewModelTests {
             loadClub: loadClub,
             loadTeams: loadTeams,
             ratingHistoryEnabled: ratingHistoryEnabled,
+            ratingHistoryShareEnabled: ratingHistoryShareEnabled,
+            linkTo: linkTo,
             loadRatingsCentralId: loadRatingsCentralId,
             loadRatingHistory: loadRatingHistory,
             now: { now },
@@ -400,9 +482,64 @@ struct PlayerDetailViewModelTests {
             },
             addFavorite: addFavorite,
             removeFavorite: removeFavorite,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }
+
+    @Test func noConnectionOnSeveralSectionsShowsOneSnackbarAndOneEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(loadClub: { _ in self.offline }, loadTeams: { _ in self.offline }, snackbar: snackbar, analytics: analytics)
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .unavailable)
+        #expect(detail.teams == .unavailable)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "player_detail"])])
+    }
+
+    @Test func aSectionFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(loadClub: { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }, snackbar: snackbar)
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .unavailable)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func theSnackbarRetryReloadsTheUnavailableSectionsOnly() async {
+        var clubOffline = true
+        var teamReads = 0
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(
+            loadClub: { _ in clubOffline ? self.offline : DataResultSuccess(value: PlayerClub(clubName: "TTC Olympic", associationCode: "WTTV")) },
+            loadTeams: { _ -> DataResult in
+                teamReads += 1
+                return DataResultSuccess(value: PlayerTeams(teams: [Team(id: "t1", name: "TTC Olympic 1", clubId: "1", leagueId: "l1")], rcPoints: 1992, ageGroup: "U171"))
+            },
+            snackbar: snackbar
+        )
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        let teamReadsBefore = teamReads
+
+        clubOffline = false
+        snackbar.performAction()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .loaded(PlayerClubUi(clubName: "TTC Olympic", associationName: "WTTV")))
+        #expect(teamReads == teamReadsBefore)
+    }
+
+    private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private func settle(_ viewModel: PlayerDetailViewModel) async {
         await waitUntil {

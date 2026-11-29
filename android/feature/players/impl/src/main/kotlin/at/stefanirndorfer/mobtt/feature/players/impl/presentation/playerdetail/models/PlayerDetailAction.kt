@@ -15,6 +15,8 @@ sealed interface PlayerDetailAction {
 
     data class RatingHistorySpanChosen(val span: RatingHistorySpan) : PlayerDetailAction
 
+    data object RatingHistoryShareClicked : PlayerDetailAction
+
     data object RatingInfoClicked : PlayerDetailAction
 
     data object RatingInfoDismissed : PlayerDetailAction

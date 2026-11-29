@@ -7,6 +7,8 @@ struct PlayerDetailRoute: View {
     @State private var viewModel: PlayerDetailViewModel
     /// Opened from the Rating history's explanation, so it is presented from that sheet.
     @State private var webPage: WebPage?
+    @State private var share: ShareContent?
+    @Environment(\.displayScale) private var displayScale
 
     init(playerId: String, onOpenClub: @escaping (String) -> Void, onOpenTeam: @escaping (String) -> Void) {
         self.onOpenClub = onOpenClub
@@ -25,9 +27,20 @@ struct PlayerDetailRoute: View {
                     case .openClub(let clubId): onOpenClub(clubId)
                     case .openTeam(let teamId): onOpenTeam(teamId)
                     case .openWebPage(let url): webPage = WebPage(url: url)
+                    case .shareRatingHistory(let ratingHistory): share = shareContent(of: ratingHistory)
                     }
                 }
             }
+            .sheet(item: $share) { content in
+                ShareSheetView(content: content)
+                    .presentationDetents([.medium, .large])
+            }
+    }
+
+    /// The picture with its short text; the text alone when the picture cannot be drawn.
+    private func shareContent(of ratingHistory: RatingHistoryShare) -> ShareContent {
+        let text = ratingHistory.content()
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: ratingHistory.link, scale: displayScale) { RatingHistoryShareCardView(share: ratingHistory) })
     }
 }
 
@@ -39,10 +52,7 @@ struct PlayerDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("player_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            PlayerDetailSkeletonView(loadingLabel: String(localized: "player_detail_loading_cd"))
         case .unavailable:
             ScrollView {
                 BatEmptyStateView(
@@ -94,7 +104,8 @@ private struct ContentView: View {
                         section: ratingHistory,
                         onRetry: { onAction(.ratingHistoryRetryClicked) },
                         onSpanChosen: { onAction(.ratingHistorySpanChosen($0)) },
-                        onInfo: { onAction(.ratingInfoClicked) }
+                        onInfo: { onAction(.ratingInfoClicked) },
+                        onShare: ratingHistory.canShare ? { onAction(.ratingHistoryShareClicked) } : nil
                     )
                 }
             }
@@ -143,7 +154,8 @@ private struct ClubSectionView: View {
                     section: club,
                     loadingLabel: String(localized: "player_detail_club_loading_cd"),
                     unavailableText: String(localized: "player_detail_club_unavailable_body"),
-                    onRetry: { onAction(.clubRetryClicked) }
+                    onRetry: { onAction(.clubRetryClicked) },
+                    skeleton: { ClubSectionSkeletonView(loadingLabel: String(localized: "player_detail_club_loading_cd")) }
                 ) { loaded in
                     if let loaded {
                         LinkRowView(title: loaded.clubName, detail: loaded.associationName) { onAction(.clubClicked) }
@@ -167,7 +179,8 @@ private struct TeamsSectionView: View {
                     section: teams,
                     loadingLabel: String(localized: "player_detail_teams_loading_cd"),
                     unavailableText: String(localized: "player_detail_teams_unavailable_body"),
-                    onRetry: { onAction(.teamsRetryClicked) }
+                    onRetry: { onAction(.teamsRetryClicked) },
+                    skeleton: { TeamsSectionSkeletonView(loadingLabel: String(localized: "player_detail_teams_loading_cd")) }
                 ) { loaded in
                     VStack(alignment: .leading, spacing: BatSpacing.sm) {
                         ForEach(loaded.teams) { team in

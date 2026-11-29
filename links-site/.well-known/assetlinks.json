@@ -1,0 +1,26 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "at.stefanirndorfer.mobtt",
+      "sha256_cert_fingerprints": ["4D:AE:EE:4A:E5:ED:8F:2D:8C:91:AA:00:90:6F:3C:E6:09:7C:FB:54:5B:75:8A:DC:C2:A1:3D:E8:D9:B0:15:8A"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "at.stefanirndorfer.mobtt.beta",
+      "sha256_cert_fingerprints": ["17:3B:39:68:F0:AE:CE:DB:A7:F6:CA:C3:C3:DC:4C:87:63:4B:44:A4:F6:69:52:5F:C2:C3:C8:8D:72:A3:39:6B"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "at.stefanirndorfer.mobtt.dev",
+      "sha256_cert_fingerprints": ["70:67:F9:DD:3A:A1:C7:4F:1A:D3:DD:5F:D7:CB:5C:92:28:5B:BE:77:5A:2F:E1:05:E4:41:7B:62:7F:C8:FA:C6"]
+    }
+  }
+]
