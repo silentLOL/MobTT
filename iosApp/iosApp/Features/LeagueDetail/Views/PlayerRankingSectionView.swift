@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// The League's Player ranking below the Fixtures, collapsed until opened. Each row opens its Player; My Player's row is marked.
+/// The League's Player ranking, the page of its tab. Each row opens its Player; My Player's row is marked.
 struct PlayerRankingSectionView: View {
     let ranking: SectionUiState<[PlayerRankingRowUi]>
-    let isExpanded: Bool
-    let onToggle: () -> Void
     let isMyPlayer: (_ playerId: String) -> Bool
     let onPlayerTap: (_ playerId: String) -> Void
 
     var body: some View {
-        LazySectionView(
-            title: String(localized: "league_detail_ranking_title"),
-            isExpanded: isExpanded,
-            onToggle: onToggle,
+        SectionStateView(
             section: ranking,
             loadingLabel: String(localized: "league_detail_ranking_loading_cd"),
             unavailableText: String(localized: "league_detail_ranking_unavailable_body")
@@ -57,11 +52,11 @@ struct PlayerRankingSectionView: View {
     BatPreviewMatrix {
         ScrollView {
             VStack(spacing: BatSpacing.lg) {
-                PlayerRankingSectionView(ranking: .loaded(LeagueDetailPreviewData.ranking), isExpanded: true, onToggle: {}, isMyPlayer: { $0 == "gruber" }, onPlayerTap: { _ in })
-                PlayerRankingSectionView(ranking: .loaded(LeagueDetailPreviewData.longNamesRanking), isExpanded: true, onToggle: {}, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
-                PlayerRankingSectionView(ranking: .loading, isExpanded: false, onToggle: {}, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
-                PlayerRankingSectionView(ranking: .unavailable, isExpanded: true, onToggle: {}, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
-                PlayerRankingSectionView(ranking: .loaded([]), isExpanded: true, onToggle: {}, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
+                PlayerRankingSectionView(ranking: .loaded(LeagueDetailPreviewData.ranking), isMyPlayer: { $0 == "gruber" }, onPlayerTap: { _ in })
+                PlayerRankingSectionView(ranking: .loaded(LeagueDetailPreviewData.longNamesRanking), isMyPlayer: { _ in false }, onPlayerTap: { _ in })
+                PlayerRankingSectionView(ranking: .loading, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
+                PlayerRankingSectionView(ranking: .unavailable, isMyPlayer: { _ in false }, onPlayerTap: { _ in })
+                PlayerRankingSectionView(ranking: .loaded([]), isMyPlayer: { _ in false }, onPlayerTap: { _ in })
             }
         }
     }

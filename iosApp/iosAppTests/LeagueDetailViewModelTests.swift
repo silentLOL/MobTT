@@ -50,7 +50,7 @@ struct LeagueDetailViewModelTests {
         #expect(detail.standings.isEmpty)
     }
 
-    @Test func fixturesAndRankingStartCollapsedAndAreNotLoaded() async {
+    @Test func theLeagueOpensOnTheStandingsAndLoadsNoOtherTab() async {
         var fixtureLoads = 0
         var rankingLoads = 0
         let viewModel = makeViewModel(
@@ -70,13 +70,12 @@ struct LeagueDetailViewModelTests {
             Issue.record("Expected content")
             return
         }
-        #expect(!detail.fixturesExpanded)
-        #expect(!detail.rankingExpanded)
+        #expect(detail.selectedTab == .standings)
         #expect(fixtureLoads == 0)
         #expect(rankingLoads == 0)
     }
 
-    @Test func openingTheFixturesLoadsThemOnceAndKeepsThemWhenClosed() async {
+    @Test func selectingTheFixturesTabLoadsThemOnceAndKeepsThemWhenLeaving() async {
         var fixtureLoads = 0
         let viewModel = makeViewModel(loadFixtures: { _ in
             fixtureLoads += 1
@@ -85,18 +84,68 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
-        viewModel.onAction(.fixturesToggled)
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.standings))
+        viewModel.onAction(.tabSelected(.fixtures))
 
         guard case .content(let detail) = viewModel.uiState else {
             Issue.record("Expected content")
             return
         }
-        #expect(detail.fixturesExpanded)
+        #expect(detail.selectedTab == .fixtures)
         #expect(detail.visibleFixtures.map(\.id) == ["mine"])
         #expect(fixtureLoads == 1)
+    }
+
+    @Test func selectingATabReportsItButTheTabItOpensOnIsNot() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.ranking))
+
+        #expect(analytics.events == [LoggedEvent("league_detail_tab_selected", ["tab": "ranking"])])
+    }
+
+    @Test func selectingTheTabAlreadyShownReportsNothing() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.standings))
+
+        #expect(analytics.events.isEmpty)
+    }
+
+    @Test func retryReloadsOnlyTheTabsAlreadyOpened() async {
+        var fixtureLoads = 0
+        var rankingLoads = 0
+        let viewModel = makeViewModel(
+            loadRanking: { _ in
+                rankingLoads += 1
+                return DataResultSuccess(value: NSArray())
+            },
+            loadFixtures: { _ in
+                fixtureLoads += 1
+                return DataResultSuccess(value: NSArray())
+            }
+        ) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+
+        viewModel.onAction(.retryClicked)
+        for _ in 0..<200 where fixtureLoads < 2 {
+            await Task.yield()
+        }
+        await settle(viewModel)
+
+        #expect(fixtureLoads == 2)
+        #expect(rankingLoads == 0)
     }
 
     @Test func fixturesXttvCannotAnswerForLeaveTheRestOfTheLeague() async {
@@ -106,7 +155,7 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
 
         guard case .content(let detail) = viewModel.uiState else {
@@ -125,7 +174,7 @@ struct LeagueDetailViewModelTests {
         }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.fixturesToggled)
+        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
 
         viewModel.onAction(.onlyTeamFixturesToggled(true))
@@ -186,7 +235,7 @@ struct LeagueDetailViewModelTests {
         }) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
 
         guard case .content(let detail) = viewModel.uiState, case .loaded(let rows) = detail.ranking else {
@@ -204,7 +253,7 @@ struct LeagueDetailViewModelTests {
         }) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
 
         guard case .content(let detail) = viewModel.uiState else {
@@ -227,7 +276,7 @@ struct LeagueDetailViewModelTests {
         ) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
         for _ in 0..<100 {
             if case .content(let detail) = viewModel.uiState, detail.myPlayerId != nil { break }
@@ -269,7 +318,7 @@ struct LeagueDetailViewModelTests {
         ) { _ in self.twoTeamLeague() }
         viewModel.loadIfNeeded()
         await settle(viewModel)
-        viewModel.onAction(.rankingToggled)
+        viewModel.onAction(.tabSelected(.ranking))
         await settleRanking(viewModel)
         var iterator = viewModel.events.makeAsyncIterator()
 

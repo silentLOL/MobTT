@@ -21,6 +21,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `from` | a `screen` value |
 | `status` | `scheduled`, `finished` |
 | `start` | `cold`, `running` |
+| `tab` | `standings`, `fixtures`, `ranking` |
 
 ## Events
 
@@ -34,11 +35,13 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `search_performed` | `screen`, `query_length` | The user stopped typing in a search field for a moment and the query is not blank. |
 | `consent_changed` | `enabled`, `source` (`prompt`, `settings`) | The user answers the consent step or flips the Settings toggle. Only an allow can reach Firebase (collection is off after a decline), and it can be lost if it is logged before collection switches on. |
 | `rating_info_opened` | none | The user opens the explanation of the Rating history from its info button. |
+| `review_prompt_requested` | none | The user leaves Player detail and the app asks the operating system for a Review prompt (ADR-0013). Whether the system showed it, or the user rated, is not known. |
 | `fixture_share_tapped` | `status` | The user taps Share on a Fixture. Whether anything was sent from the share sheet is not known. |
 | `fixture_venue_tapped` | `status` | The user taps a Fixture's Venue to open it in a maps app. Whether a maps app opened is not known. |
 | `support_link_opened` | none | The user taps "Buy me a coffee" in Settings to open the developer's tip page. Whether a browser opened is not known. |
 | `privacy_policy_opened` | none | The user taps "Privacy policy" in Settings to open it in the browser. Whether a browser opened is not known. |
 | `fixture_link_opened` | `start` | The app opens a Fixture from a Fixture link, started by it (`cold`) or already running (`running`). |
+| `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
 
 ## Where each platform fires them

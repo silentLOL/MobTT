@@ -34,19 +34,25 @@ struct PlayerRankingRowUi: Identifiable, Equatable {
     let gamesPlayed: Int
 }
 
+/// The pages of the League screen, in the order of the tab strip.
+enum LeagueDetailTab: CaseIterable, Equatable {
+    case standings
+    case fixtures
+    case ranking
+}
+
 struct LeagueDetailUi: Equatable {
     let leagueName: String
     let standings: [StandingRowUi]
-    /// Fixtures and ranking start collapsed and load the first time they are opened.
+    /// The League opens on the standings; Fixtures and ranking load the first time their tab is selected.
+    var selectedTab = LeagueDetailTab.standings
     var fixtures = SectionUiState<[FixtureRowUi]>.loading
-    var fixturesExpanded = false
     /// The Fixtures can only be narrowed to a Team when one is highlighted.
     var canFilterToTeam = false
     /// A Team highlighted without coming from its own screen is one of My Teams: only the League tab opens a League that way. It is then called "my Team" rather than "this Team".
     var highlightIsMyTeam = false
     var onlyTeamFixtures = false
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
-    var rankingExpanded = false
     /// Marks My Player in the ranking.
     var myPlayerId: String?
 

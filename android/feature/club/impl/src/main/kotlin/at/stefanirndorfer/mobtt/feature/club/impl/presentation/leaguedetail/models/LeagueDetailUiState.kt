@@ -13,8 +13,8 @@ sealed interface LeagueDetailUiState {
     /**
      * [highlightTeamId] is the Team marked in the table and the Fixtures, if any. Only then can the Fixtures be
      * narrowed to that Team with [onlyTeamFixtures]. [openedFromTeamId] is the Team whose screen the user came from;
-     * its row does not open it again. [myPlayerId] marks My Player in the [ranking]. [fixtures] and [ranking] start
-     * collapsed and load the first time they are expanded.
+     * its row does not open it again. [myPlayerId] marks My Player in the [ranking]. [selectedTab] is the page shown;
+     * [fixtures] and [ranking] load the first time their tab is selected.
      */
     data class Content(
         val detail: LeagueDetail,
@@ -22,9 +22,8 @@ sealed interface LeagueDetailUiState {
         val onlyTeamFixtures: Boolean = false,
         val openedFromTeamId: String? = highlightTeamId,
         val fixtures: SectionUi<List<Fixture>> = SectionUi.Loading,
-        val fixturesExpanded: Boolean = false,
         val ranking: SectionUi<List<PlayerRankingRow>> = SectionUi.Loading,
-        val rankingExpanded: Boolean = false,
+        val selectedTab: LeagueDetailTab = LeagueDetailTab.Standings,
         val myPlayerId: String? = null,
     ) : LeagueDetailUiState {
         fun isMyPlayer(playerId: String): Boolean = playerId == myPlayerId

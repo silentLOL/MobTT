@@ -16,9 +16,8 @@ final class LeagueDetailViewModel {
     private var rankingTask: Task<Void, Never>?
     private var contextTask: Task<Void, Never>?
     private var fixtures = SectionUiState<[FixtureRowUi]>.loading
-    private var fixturesExpanded = false
+    private var selectedTab = LeagueDetailTab.standings
     private var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
-    private var rankingExpanded = false
     private var myPlayerId: String?
     @ObservationIgnored private let eventStream = EventChannel<LeagueDetailEvent>()
 
@@ -78,25 +77,15 @@ final class LeagueDetailViewModel {
         case .retryClicked:
             loadTask?.cancel()
             loadTask = Task { await load() }
-            // Only the sections already opened load again; the others still wait for their first opening.
+            // Only the tabs already opened load again; the others still wait for their first selection.
             if fixturesTask != nil {
                 startFixtures()
             }
             if rankingTask != nil {
                 startRanking()
             }
-        case .fixturesToggled:
-            fixturesExpanded.toggle()
-            if fixturesExpanded && fixturesTask == nil {
-                startFixtures()
-            }
-            applySections()
-        case .rankingToggled:
-            rankingExpanded.toggle()
-            if rankingExpanded && rankingTask == nil {
-                startRanking()
-            }
-            applySections()
+        case .tabSelected(let tab):
+            selectTab(tab)
         case .teamClicked(let teamId):
             analytics.detailOpened(kind: AnalyticsKind.team, id: teamId, from: AnalyticsScreen.leagueDetail)
             eventStream.yield(.openTeam(teamId: teamId))
@@ -112,6 +101,18 @@ final class LeagueDetailViewModel {
             detail.onlyTeamFixtures = enabled
             uiState = .content(detail)
         }
+    }
+
+    private func selectTab(_ tab: LeagueDetailTab) {
+        guard tab != selectedTab else { return }
+        selectedTab = tab
+        analytics.leagueDetailTabSelected(tab: tab.analyticsValue)
+        switch tab {
+        case .standings: break
+        case .fixtures: if fixturesTask == nil { startFixtures() }
+        case .ranking: if rankingTask == nil { startRanking() }
+        }
+        applySections()
     }
 
     private func load() async {
@@ -196,9 +197,8 @@ final class LeagueDetailViewModel {
     private func withSections(_ detail: LeagueDetailUi) -> LeagueDetailUi {
         var detail = detail
         detail.fixtures = fixtures
-        detail.fixturesExpanded = fixturesExpanded
+        detail.selectedTab = selectedTab
         detail.ranking = ranking
-        detail.rankingExpanded = rankingExpanded
         detail.myPlayerId = myPlayerId
         return detail
     }
@@ -206,6 +206,16 @@ final class LeagueDetailViewModel {
     private func applySections() {
         guard case .content(let detail) = uiState else { return }
         uiState = .content(withSections(detail))
+    }
+}
+
+private extension LeagueDetailTab {
+    var analyticsValue: String {
+        switch self {
+        case .standings: AnalyticsTab.standings
+        case .fixtures: AnalyticsTab.fixtures
+        case .ranking: AnalyticsTab.ranking
+        }
     }
 }
 

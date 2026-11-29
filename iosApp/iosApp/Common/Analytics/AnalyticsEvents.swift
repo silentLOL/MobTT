@@ -14,6 +14,7 @@ enum AnalyticsEvent {
     static let fixtureVenueTapped = "fixture_venue_tapped"
     static let supportLinkOpened = "support_link_opened"
     static let privacyPolicyOpened = "privacy_policy_opened"
+    static let leagueDetailTabSelected = "league_detail_tab_selected"
 }
 
 enum AnalyticsParam {
@@ -28,6 +29,7 @@ enum AnalyticsParam {
     static let value = "value"
     static let status = "status"
     static let start = "start"
+    static let tab = "tab"
 }
 
 enum AnalyticsScreen {
@@ -67,6 +69,12 @@ enum AnalyticsStart {
     static let running = "running"
 }
 
+enum AnalyticsTab {
+    static let standings = "standings"
+    static let fixtures = "fixtures"
+    static let ranking = "ranking"
+}
+
 enum AnalyticsSource {
     static let home = "home"
     static let settings = "settings"
@@ -74,6 +82,10 @@ enum AnalyticsSource {
 }
 
 extension AnalyticsTracker {
+    func leagueDetailTabSelected(tab: String) {
+        logEvent(AnalyticsEvent.leagueDetailTabSelected, parameters: [AnalyticsParam.tab: tab])
+    }
+
     func screenView(_ screen: String) {
         logEvent(AnalyticsEvent.screenView, parameters: [AnalyticsParam.screen: screen])
     }

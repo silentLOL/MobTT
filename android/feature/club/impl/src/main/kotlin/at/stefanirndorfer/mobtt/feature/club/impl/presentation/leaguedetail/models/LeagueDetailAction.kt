@@ -11,7 +11,5 @@ sealed interface LeagueDetailAction {
 
     data class PlayerClicked(val playerId: String) : LeagueDetailAction
 
-    data object FixturesToggled : LeagueDetailAction
-
-    data object RankingToggled : LeagueDetailAction
+    data class TabSelected(val tab: LeagueDetailTab) : LeagueDetailAction
 }

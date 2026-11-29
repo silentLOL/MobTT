@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import at.stefanirndorfer.mobtt.core.localization.R
-import at.stefanirndorfer.mobtt.core.ui.section.LazySectionView
 import at.stefanirndorfer.mobtt.core.ui.section.SectionMessage
+import at.stefanirndorfer.mobtt.core.ui.section.SectionStateView
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
@@ -16,20 +16,15 @@ import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingPreview
 
-/** The League's Player ranking below the Fixtures, collapsed until opened. Each row opens its Player; My Player's row is marked. */
+/** The League's Player ranking page, loading on its own. Each row opens its Player; My Player's row is marked. */
 @Composable
 fun PlayerRankingSectionView(
     ranking: SectionUi<List<PlayerRankingRow>>,
-    expanded: Boolean,
-    onToggle: () -> Unit,
     isMyPlayer: (playerId: String) -> Boolean,
     onPlayerClick: (playerId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazySectionView(
-        title = stringResource(R.string.league_detail_ranking_title),
-        expanded = expanded,
-        onToggle = onToggle,
+    SectionStateView(
         section = ranking,
         loadingLabel = stringResource(R.string.league_detail_ranking_loading_cd),
         unavailableText = stringResource(R.string.league_detail_ranking_unavailable_body),
@@ -83,20 +78,16 @@ private fun PlayerRankingSectionViewPreview() {
         Column {
             PlayerRankingSectionView(
                 SectionUi.Loaded(playerRankingPreview),
-                expanded = true,
-                onToggle = {},
                 isMyPlayer = { it == "gruber" },
                 onPlayerClick = {},
             )
             PlayerRankingSectionView(
                 SectionUi.Loaded(playerRankingLongNamesPreview),
-                expanded = true,
-                onToggle = {},
                 isMyPlayer = { false },
                 onPlayerClick = {},
             )
-            PlayerRankingSectionView(SectionUi.Loaded(emptyList()), expanded = true, onToggle = {}, isMyPlayer = { false }, onPlayerClick = {})
-            PlayerRankingSectionView(SectionUi.Loading, expanded = false, onToggle = {}, isMyPlayer = { false }, onPlayerClick = {})
+            PlayerRankingSectionView(SectionUi.Loaded(emptyList()), isMyPlayer = { false }, onPlayerClick = {})
+            PlayerRankingSectionView(SectionUi.Loading, isMyPlayer = { false }, onPlayerClick = {})
         }
     }
 }

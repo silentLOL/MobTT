@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsKind
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsScreen
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTab
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
+import at.stefanirndorfer.mobtt.core.analytics.leagueDetailTabSelected
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
@@ -19,6 +21,7 @@ import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.UserContext
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -29,11 +32,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LeagueDetailViewModel(
@@ -63,13 +66,11 @@ class LeagueDetailViewModel(
         .onStart { emit(null) }
         .catch { emit(null) }
 
-    private val fixturesExpanded = MutableStateFlow(false)
+    private val selectedTab = MutableStateFlow(LeagueDetailTab.Standings)
 
-    private val rankingExpanded = MutableStateFlow(false)
+    private val fixtures = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Fixtures }) { getLeagueFixtures(leagueId) }
 
-    private val fixtures = retry.lazySection(fixturesExpanded) { getLeagueFixtures(leagueId) }
-
-    private val ranking = retry.lazySection(rankingExpanded) { getPlayerRanking(leagueId) }
+    private val ranking = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Ranking }) { getPlayerRanking(leagueId) }
 
     val uiState: StateFlow<LeagueDetailUiState> = combine(
         retry.restarting {
@@ -78,17 +79,16 @@ class LeagueDetailViewModel(
                 emit(load())
             }
         },
-        combine(fixtures, fixturesExpanded, onlyTeamFixtures, ::Triple),
-        combine(ranking, rankingExpanded, ::Pair),
+        combine(fixtures, selectedTab, onlyTeamFixtures, ::Triple),
+        ranking,
         myPlayerId,
-    ) { state, (fixtures, fixturesOpen, onlyTeam), (ranking, rankingOpen), myPlayer ->
+    ) { state, (fixtures, tab, onlyTeam), ranking, myPlayer ->
         if (state is LeagueDetailUiState.Content) {
             state.copy(
                 fixtures = fixtures,
-                fixturesExpanded = fixturesOpen,
                 onlyTeamFixtures = onlyTeam,
                 ranking = ranking,
-                rankingExpanded = rankingOpen,
+                selectedTab = tab,
                 myPlayerId = myPlayer,
             )
         } else {
@@ -107,8 +107,13 @@ class LeagueDetailViewModel(
             is LeagueDetailAction.TeamClicked -> openTeam(action.teamId)
             is LeagueDetailAction.FixtureInfoClicked -> openFixture(action.fixtureId)
             is LeagueDetailAction.PlayerClicked -> openPlayer(action.playerId)
-            LeagueDetailAction.FixturesToggled -> fixturesExpanded.update { !it }
-            LeagueDetailAction.RankingToggled -> rankingExpanded.update { !it }
+            is LeagueDetailAction.TabSelected -> selectTab(action.tab)
+        }
+    }
+
+    private fun selectTab(tab: LeagueDetailTab) {
+        if (selectedTab.getAndUpdate { tab } != tab) {
+            analytics.leagueDetailTabSelected(tab.analyticsValue)
         }
     }
 
@@ -145,6 +150,13 @@ class LeagueDetailViewModel(
     } catch (e: Exception) {
         LeagueDetailUiState.Error
     }
+
+    private val LeagueDetailTab.analyticsValue: String
+        get() = when (this) {
+            LeagueDetailTab.Standings -> AnalyticsTab.STANDINGS
+            LeagueDetailTab.Fixtures -> AnalyticsTab.FIXTURES
+            LeagueDetailTab.Ranking -> AnalyticsTab.RANKING
+        }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

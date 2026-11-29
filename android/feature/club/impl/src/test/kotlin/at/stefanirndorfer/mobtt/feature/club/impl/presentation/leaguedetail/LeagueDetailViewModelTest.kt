@@ -18,6 +18,7 @@ import at.stefanirndorfer.mobtt.domain.user.UserSelection
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.FakeClubData
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailEvent
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailTab
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailUiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -89,26 +90,25 @@ class LeagueDetailViewModelTest {
     }
 
     @Test
-    fun fixturesAndRankingStartCollapsedAndAreNotLoaded() = runTest {
+    fun theScreenOpensOnTheStandingsAndFixturesAndRankingAreNotLoaded() = runTest {
         val state = viewModel().content()
 
-        assertFalse(state.fixturesExpanded)
-        assertFalse(state.rankingExpanded)
+        assertEquals(LeagueDetailTab.Standings, state.selectedTab)
         assertEquals(0, data.leagueFixtureReads)
         assertEquals(0, data.rankingReads)
     }
 
     @Test
-    fun openingTheFixturesLoadsThemOnceAndKeepsThemWhenClosed() = runTest {
+    fun selectingTheFixturesTabLoadsThemOnceAndKeepsThemWhenLeaving() = runTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"))
         val viewModel = viewModel()
 
-        viewModel.onAction(LeagueDetailAction.FixturesToggled)
-        assertTrue(viewModel.content().fixturesExpanded)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+        assertEquals(LeagueDetailTab.Fixtures, viewModel.content().selectedTab)
         assertEquals(listOf("mine"), viewModel.content().visibleFixtures.map { it.id })
 
-        viewModel.onAction(LeagueDetailAction.FixturesToggled)
-        viewModel.onAction(LeagueDetailAction.FixturesToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
 
         assertEquals(1, data.leagueFixtureReads)
         assertEquals(listOf("mine"), viewModel.content().visibleFixtures.map { it.id })
@@ -119,16 +119,16 @@ class LeagueDetailViewModelTest {
         data.fixturesUnavailable = true
         val viewModel = viewModel()
 
-        viewModel.onAction(LeagueDetailAction.FixturesToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
 
         assertEquals(SectionUi.Unavailable, viewModel.content().fixtures)
     }
 
     @Test
-    fun openingTheRankingLoadsItWithoutTheFixtures() = runTest {
+    fun selectingTheRankingTabLoadsItWithoutTheFixtures() = runTest {
         val viewModel = viewModel()
 
-        viewModel.onAction(LeagueDetailAction.RankingToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
 
         assertIs<SectionUi.Loaded<*>>(viewModel.content().ranking)
         assertEquals(1, data.rankingReads)
@@ -139,7 +139,7 @@ class LeagueDetailViewModelTest {
     fun theTeamFilterNarrowsTheFixturesToTheHighlightedTeam() = runTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"), fixture("other", "t2", "t3"))
         val viewModel = viewModel()
-        viewModel.onAction(LeagueDetailAction.FixturesToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
         assertEquals(listOf("mine", "other"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
 
         viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
@@ -147,6 +147,36 @@ class LeagueDetailViewModelTest {
 
         viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(false))
         assertEquals(2, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.size)
+    }
+
+    @Test
+    fun selectingATabReportsItButTheOpeningTabIsNot() = runTest {
+        val viewModel = viewModel()
+        assertTrue(analytics.events.none { it.name == "league_detail_tab_selected" })
+
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
+
+        assertEquals(LoggedEvent("league_detail_tab_selected", mapOf("tab" to "ranking")), analytics.events.last())
+    }
+
+    @Test
+    fun selectingTheTabAlreadyShownReportsNothing() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
+
+        assertTrue(analytics.events.none { it.name == "league_detail_tab_selected" })
+    }
+
+    @Test
+    fun retryReloadsOnlyTheTabsAlreadyOpened() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        viewModel.onAction(LeagueDetailAction.RetryClicked)
+
+        assertEquals(2, data.leagueFixtureReads)
+        assertEquals(0, data.rankingReads)
     }
 
     private fun fixture(id: String, home: String, away: String) = Fixture(
@@ -243,7 +273,7 @@ class LeagueDetailViewModelTest {
         data.standings = listOf(Standing(position = 1, teamId = "t1", teamName = "Olympic 1", played = 6, points = 10))
         data.ranking = listOf(ranked("p2", "Bea", null), ranked("p1", "Anna", 1))
         val viewModel = viewModel()
-        viewModel.onAction(LeagueDetailAction.RankingToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
 
         val ranking = assertIs<SectionUi.Loaded<List<PlayerRankingRow>>>(assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).ranking)
         assertEquals(listOf("Anna", "Bea"), ranking.value.map { it.ranked.player.name })
@@ -256,7 +286,7 @@ class LeagueDetailViewModelTest {
         data.rankingGate = gate
         data.ranking = listOf(ranked("p1", "Anna", 1))
         val viewModel = viewModel()
-        viewModel.onAction(LeagueDetailAction.RankingToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
 
         assertEquals(SectionUi.Loading, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).ranking)
 
@@ -268,7 +298,7 @@ class LeagueDetailViewModelTest {
     fun aRankingXttvCannotAnswerForLeavesTheRestOfTheLeague() = runTest {
         data.rankingUnavailable = true
         val viewModel = viewModel()
-        viewModel.onAction(LeagueDetailAction.RankingToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
 
         assertEquals(SectionUi.Unavailable, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).ranking)
     }
@@ -304,7 +334,7 @@ class LeagueDetailViewModelTest {
     fun aPlayerTappedInTheRankingIsSavedBeforeTheirScreenOpens() = runTest {
         data.ranking = listOf(ranked("p1", "Anna", 1), ranked("p2", "Bea", 2))
         val viewModel = viewModel()
-        viewModel.onAction(LeagueDetailAction.RankingToggled)
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
         val events = mutableListOf<LeagueDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.events.collect {

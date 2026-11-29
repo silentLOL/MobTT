@@ -16,6 +16,7 @@ object AnalyticsEvent {
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
     const val SUPPORT_LINK_OPENED = "support_link_opened"
     const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
+    const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
 }
 
 object AnalyticsParam {
@@ -29,6 +30,7 @@ object AnalyticsParam {
     const val VALUE = "value"
     const val STATUS = "status"
     const val START = "start"
+    const val TAB = "tab"
 }
 
 object AnalyticsScreen {
@@ -63,6 +65,12 @@ object AnalyticsFixtureStatus {
     const val FINISHED = "finished"
 }
 
+object AnalyticsTab {
+    const val STANDINGS = "standings"
+    const val FIXTURES = "fixtures"
+    const val RANKING = "ranking"
+}
+
 object AnalyticsStart {
     const val COLD = "cold"
     const val RUNNING = "running"
@@ -89,6 +97,8 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
     AnalyticsEvent.DETAIL_OPENED,
     mapOf(AnalyticsParam.KIND to kind, AnalyticsParam.FROM to from),
 )
+
+fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
 

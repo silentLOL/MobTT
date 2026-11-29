@@ -79,96 +79,154 @@ private struct ContentView: View {
     let detail: LeagueDetailUi
     let onAction: (LeagueDetailAction) -> Void
 
+    /// Each page reports how far it is scrolled (clamped to the hero's height), so the hero scrolls away with the
+    /// page that is shown while the tab strip stays pinned below it. A page keeps its own offset.
+    @State private var scrollOffsets: [LeagueDetailTab: CGFloat] = [:]
+    @State private var heroHeight: CGFloat = 0
+    @State private var tabRowHeight: CGFloat = 0
+
+    private var collapse: CGFloat { min(scrollOffsets[detail.selectedTab] ?? 0, heroHeight) }
+
     private var highlightBadge: String {
         detail.highlightIsMyTeam ? String(localized: "league_detail_my_team_badge") : String(localized: "team_detail_this_team_badge")
     }
 
+    private var tabTitles: [String] {
+        LeagueDetailTab.allCases.map(\.title)
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: BatSpacing.lg) {
-                BatHeroCardView {
-                    VStack(alignment: .leading, spacing: BatSpacing.sm) {
-                        BatHeroPillRowView(text: String(localized: "league_detail_hero_overline"))
-                        Text(detail.leagueName)
-                            .batTextStyle(BatTypography.display)
-                            .foregroundStyle(BatColor.onHero)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+        ZStack(alignment: .top) {
+            TabView(selection: Binding(get: { detail.selectedTab }, set: { onAction(.tabSelected($0)) })) {
+                ForEach(LeagueDetailTab.allCases, id: \.self) { tab in
+                    page(tab).tag(tab)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    BatSectionHeaderView(title: String(localized: "league_detail_standing_title"))
-                    if detail.standings.isEmpty {
-                        SectionMessageView(key: "league_detail_standing_empty_body")
-                    } else {
-                        BatListView {
-                            ForEach(Array(detail.standings.enumerated()), id: \.element.id) { index, row in
-                                BatListRowView(
-                                    title: row.teamName,
-                                    leadingText: "\(row.position)",
-                                    supportingText: String(localized: "team_detail_standing_stats_label \(row.played) \(row.points)"),
-                                    badge: row.isThisTeam ? highlightBadge : nil,
-                                    isStriped: !index.isMultiple(of: 2),
-                                    isHighlighted: row.isThisTeam,
-                                    accessibilityText: row.isThisTeam
-                                        ? (detail.highlightIsMyTeam
-                                            ? String(localized: "league_detail_standing_row_my_team_cd \(row.position) \(row.teamName) \(row.played) \(row.points)")
-                                            : String(localized: "team_detail_standing_row_this_team_cd \(row.position) \(row.teamName) \(row.played) \(row.points)"))
-                                        : String(localized: "team_detail_standing_row_cd \(row.position) \(row.teamName) \(row.played) \(row.points)"),
-                                    action: row.opensTeam ? { onAction(.teamClicked(teamId: row.id)) } : nil
-                                )
-                            }
-                        }
-                    }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            header
+                .offset(y: -collapse)
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            BatHeroCardView {
+                VStack(alignment: .leading, spacing: BatSpacing.sm) {
+                    BatHeroPillRowView(text: String(localized: "league_detail_hero_overline"))
+                    Text(detail.leagueName)
+                        .batTextStyle(BatTypography.display)
+                        .foregroundStyle(BatColor.onHero)
                 }
-                LazySectionView(
-                    title: String(localized: "league_detail_fixtures_title"),
-                    isExpanded: detail.fixturesExpanded,
-                    onToggle: { onAction(.fixturesToggled) },
-                    section: detail.fixtures,
-                    loadingLabel: String(localized: "league_detail_fixtures_loading_cd"),
-                    unavailableText: String(localized: "league_detail_fixtures_unavailable_body")
-                ) { _ in
-                    if detail.canFilterToTeam {
-                        Toggle(
-                            detail.highlightIsMyTeam
-                                ? LocalizedStringKey("league_detail_only_my_team_fixtures_label")
-                                : LocalizedStringKey("league_detail_only_team_fixtures_label"),
-                            isOn: Binding(
-                                get: { detail.onlyTeamFixtures },
-                                set: { onAction(.onlyTeamFixturesToggled($0)) }
-                            )
-                        )
-                        .batTextStyle(BatTypography.body)
-                        .foregroundStyle(BatColor.textPrimary)
-                        .tint(BatColor.brand)
-                        .padding(.vertical, BatSpacing.sm)
-                    }
-                    if detail.visibleFixtures.isEmpty {
-                        SectionMessageView(key: "league_detail_fixtures_empty_body")
-                    } else {
-                        BatListView {
-                            ForEach(Array(detail.visibleFixtures.enumerated()), id: \.element.id) { index, fixture in
-                                FixtureRowView(
-                                    row: fixture,
-                                    isStriped: !index.isMultiple(of: 2),
-                                    showsThisTeam: !detail.onlyTeamFixtures,
-                                    highlightBadge: highlightBadge,
-                                    onInfoTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
-                                )
-                            }
-                        }
-                    }
-                }
-                PlayerRankingSectionView(
-                    ranking: detail.ranking,
-                    isExpanded: detail.rankingExpanded,
-                    onToggle: { onAction(.rankingToggled) },
-                    isMyPlayer: detail.isMyPlayer,
-                    onPlayerTap: { onAction(.playerClicked(playerId: $0)) }
-                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
             .padding(BatSpacing.lg)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+            BatTabRowView(
+                options: tabTitles,
+                selectedIndex: LeagueDetailTab.allCases.firstIndex(of: detail.selectedTab) ?? 0,
+                onSelect: { onAction(.tabSelected(LeagueDetailTab.allCases[$0])) }
+            )
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabRowHeight = $0 }
+        }
+    }
+
+    private func page(_ tab: LeagueDetailTab) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: BatSpacing.lg) {
+                switch tab {
+                case .standings: standings
+                case .fixtures: fixtures
+                case .ranking:
+                    PlayerRankingSectionView(
+                        ranking: detail.ranking,
+                        isMyPlayer: detail.isMyPlayer,
+                        onPlayerTap: { onAction(.playerClicked(playerId: $0)) }
+                    )
+                }
+            }
+            .padding(BatSpacing.lg)
+        }
+        .contentMargins(.top, heroHeight + tabRowHeight, for: .scrollContent)
+        .contentMargins(.top, heroHeight + tabRowHeight, for: .scrollIndicators)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top
+        } action: { _, offset in
+            scrollOffsets[tab] = max(0, offset)
+        }
+    }
+
+    @ViewBuilder private var standings: some View {
+        if detail.standings.isEmpty {
+            SectionMessageView(key: "league_detail_standing_empty_body")
+        } else {
+            BatListView {
+                ForEach(Array(detail.standings.enumerated()), id: \.element.id) { index, row in
+                    BatListRowView(
+                        title: row.teamName,
+                        leadingText: "\(row.position)",
+                        supportingText: String(localized: "team_detail_standing_stats_label \(row.played) \(row.points)"),
+                        badge: row.isThisTeam ? highlightBadge : nil,
+                        isStriped: !index.isMultiple(of: 2),
+                        isHighlighted: row.isThisTeam,
+                        accessibilityText: row.isThisTeam
+                            ? (detail.highlightIsMyTeam
+                                ? String(localized: "league_detail_standing_row_my_team_cd \(row.position) \(row.teamName) \(row.played) \(row.points)")
+                                : String(localized: "team_detail_standing_row_this_team_cd \(row.position) \(row.teamName) \(row.played) \(row.points)"))
+                            : String(localized: "team_detail_standing_row_cd \(row.position) \(row.teamName) \(row.played) \(row.points)"),
+                        action: row.opensTeam ? { onAction(.teamClicked(teamId: row.id)) } : nil
+                    )
+                }
+            }
+        }
+    }
+
+    private var fixtures: some View {
+        SectionStateView(
+            section: detail.fixtures,
+            loadingLabel: String(localized: "league_detail_fixtures_loading_cd"),
+            unavailableText: String(localized: "league_detail_fixtures_unavailable_body")
+        ) { _ in
+            if detail.canFilterToTeam {
+                Toggle(
+                    detail.highlightIsMyTeam
+                        ? LocalizedStringKey("league_detail_only_my_team_fixtures_label")
+                        : LocalizedStringKey("league_detail_only_team_fixtures_label"),
+                    isOn: Binding(
+                        get: { detail.onlyTeamFixtures },
+                        set: { onAction(.onlyTeamFixturesToggled($0)) }
+                    )
+                )
+                .batTextStyle(BatTypography.body)
+                .foregroundStyle(BatColor.textPrimary)
+                .tint(BatColor.brand)
+                .padding(.vertical, BatSpacing.sm)
+            }
+            if detail.visibleFixtures.isEmpty {
+                SectionMessageView(key: "league_detail_fixtures_empty_body")
+            } else {
+                BatListView {
+                    ForEach(Array(detail.visibleFixtures.enumerated()), id: \.element.id) { index, fixture in
+                        FixtureRowView(
+                            row: fixture,
+                            isStriped: !index.isMultiple(of: 2),
+                            showsThisTeam: !detail.onlyTeamFixtures,
+                            highlightBadge: highlightBadge,
+                            onInfoTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension LeagueDetailTab {
+    var title: String {
+        switch self {
+        case .standings: String(localized: "league_detail_standing_title")
+        case .fixtures: String(localized: "league_detail_fixtures_title")
+        case .ranking: String(localized: "league_detail_ranking_title")
         }
     }
 }
@@ -191,9 +249,15 @@ private struct ContentView: View {
     }
 }
 
-#Preview("Collapsed") {
+#Preview("Fixtures") {
     BatPreviewMatrix {
-        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.collapsed), onAction: { _ in })
+        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesTab), onAction: { _ in })
+    }
+}
+
+#Preview("Fixtures loading") {
+    BatPreviewMatrix {
+        LeagueDetailScreen(state: .content(LeagueDetailPreviewData.fixturesLoading), onAction: { _ in })
     }
 }
 

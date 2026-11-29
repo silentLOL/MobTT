@@ -8,8 +8,7 @@ enum LeagueDetailPreviewData {
             StandingRowUi(id: "olympic-1", position: 2, teamName: "TTC Olympic 1", played: 6, points: 9, isThisTeam: false, opensTeam: true),
             StandingRowUi(id: "nussdorf-1", position: 3, teamName: "Nussdorf TTC 1", played: 6, points: 4, isThisTeam: false, opensTeam: true),
         ],
-        fixtures: .loaded(fixtureRows),
-        fixturesExpanded: true
+        fixtures: .loaded(fixtureRows)
     )
 
     /// Opened from TTC Olympic 1: its table row and Fixtures are marked and the filter is offered.
@@ -20,18 +19,18 @@ enum LeagueDetailPreviewData {
                 StandingRowUi(id: $0.id, position: $0.position, teamName: $0.teamName, played: $0.played, points: $0.points, isThisTeam: $0.id == "olympic-1", opensTeam: $0.id != "olympic-1")
             },
             fixtures: .loaded(highlightedFixtureRows),
-            fixturesExpanded: true,
             canFilterToTeam: true
         )
     }
 
     static var onlyTeamFixtures: LeagueDetailUi {
         var detail = highlighted
+        detail.selectedTab = .fixtures
         detail.onlyTeamFixtures = true
         return detail
     }
 
-    static let empty = LeagueDetailUi(leagueName: loaded.leagueName, standings: [], fixtures: .loaded([]), fixturesExpanded: true)
+    static let empty = LeagueDetailUi(leagueName: loaded.leagueName, standings: [], fixtures: .loaded([]))
 
     static let longNames = LeagueDetailUi(
         leagueName: "Gebietsliga Nord Herren Oberes Playoff",
@@ -39,8 +38,7 @@ enum LeagueDetailPreviewData {
             StandingRowUi(id: "h1", position: 1, teamName: "Sportunion Hollabrunn Tischtennis 1", played: 4, points: 8, isThisTeam: false, opensTeam: true),
             StandingRowUi(id: "s1", position: 2, teamName: "Union Tischtennisclub St. Pölten Nord-West 1", played: 4, points: 7, isThisTeam: false, opensTeam: true),
         ],
-        fixtures: .loaded(longNamesFixtureRows),
-        fixturesExpanded: true
+        fixtures: .loaded(longNamesFixtureRows)
     )
 
     static let fixtureRows = [
@@ -91,11 +89,17 @@ enum LeagueDetailPreviewData {
         ),
     ]
 
-    /// A League as it opens: Fixtures and ranking collapsed.
-    static var collapsed: LeagueDetailUi {
+    /// The Fixtures tab selected.
+    static var fixturesTab: LeagueDetailUi {
         var detail = loaded
+        detail.selectedTab = .fixtures
+        return detail
+    }
+
+    /// The Fixtures tab selected, still loading.
+    static var fixturesLoading: LeagueDetailUi {
+        var detail = fixturesTab
         detail.fixtures = .loading
-        detail.fixturesExpanded = false
         return detail
     }
 
@@ -123,7 +127,7 @@ enum LeagueDetailPreviewData {
     static var withRanking: LeagueDetailUi {
         var detail = loaded
         detail.ranking = .loaded(ranking)
-        detail.rankingExpanded = true
+        detail.selectedTab = .ranking
         detail.myPlayerId = "gruber"
         return detail
     }
