@@ -52,7 +52,7 @@ fun releaseSetting(name: String): String? = localProperties.getProperty("release
     ?: System.getenv("RELEASE_${name.uppercase().replace('.', '_')}")
 
 // Play rejects a versionCode it has seen. Bump it in this file, or override per build with `-PversionCode=N`.
-val appVersionCode: Int = (findProperty("versionCode") as String?)?.toInt() ?: 1
+val appVersionCode: Int = (findProperty("versionCode") as String?)?.toInt() ?: 2
 val appVersionName: String = (findProperty("versionName") as String?) ?: "1.0"
 
 kotlin {
