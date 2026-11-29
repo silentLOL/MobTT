@@ -1,1 +1,5 @@
-First release of MobTT: follow your Player and Club, League tables, Fixtures, and Rating history.
+New in 1.1:
+• Share a League table, Team, Player Rating history or Fixture as a picture, with a link that opens it in the app
+• League screen with tabs: table, Upcoming and Played Fixtures, Player ranking
+• Loading placeholders and a clear message when you are offline
+• Buy me a coffee and Privacy policy in Settings > About

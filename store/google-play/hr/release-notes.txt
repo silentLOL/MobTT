@@ -1,1 +1,5 @@
-Prvo izdanje MobTT-a: prati svog igrača i klub, tablice liga, susrete i povijest rejtinga.
+Novo u 1.1:
+• Podijeli tablicu lige, momčad, povijest rejtinga ili susret kao sliku, s poveznicom koja se otvara u aplikaciji
+• Zaslon lige s karticama: tablica, nadolazeći i odigrani susreti, ljestvica igrača
+• Rezervirana mjesta tijekom učitavanja i jasna poruka bez interneta
+• Buy me a coffee i Pravila privatnosti u Postavke > O aplikaciji
