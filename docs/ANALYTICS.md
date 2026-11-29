@@ -6,7 +6,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 
 - Names and parameter keys are `snake_case`.
 - Parameters carry enum values only. Never an ID of a Player, Club, Team, League or Fixture (it could reveal a Favorite), a user ID, a name, or free text. `search_performed` sends the query *length*, never the text.
-- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code.
+- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The one exception is `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
 - Nothing is sent before Usage Consent is allowed, and nothing is sent from `deb` (its tracker is a no-op).
 - Automatic Firebase screen reporting is off, so `screen_view` is sent by hand.
 - Booleans are sent as the strings `true` and `false`, because Firebase accepts only strings and numbers.
