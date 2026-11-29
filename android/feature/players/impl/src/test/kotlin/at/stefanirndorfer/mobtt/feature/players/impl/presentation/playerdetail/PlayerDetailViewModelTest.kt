@@ -49,6 +49,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -205,6 +206,7 @@ class PlayerDetailViewModelTest {
     private val snackbar = SnackbarController()
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
+    private var ratingHistoryShareEnabled = true
     private val reviewStore = InMemoryReviewStore()
     private val reviewRequests = ReviewPromptRequests()
     private var reviewsAskedFor = 0
@@ -228,7 +230,7 @@ class PlayerDetailViewModelTest {
             getRatingsCentralId = GetRatingsCentralIdUseCase(data),
             getRatingHistory = GetRatingHistoryUseCase(
                 histories,
-                RatingHistoryAvailability(ratingHistoryEnabled),
+                RatingHistoryAvailability(ratingHistoryEnabled, ratingHistoryShareEnabled),
                 RatingHistoryExplanation("https://www.ratingscentral.com/HowItWorks.php"),
             ),
             observeFavorites = ObserveFavoritesUseCase(data),
@@ -469,7 +471,7 @@ class PlayerDetailViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7)),
+            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7), shareEnabled = true),
             viewModel.content().ratingHistory,
         )
         assertEquals(listOf("163468"), histories.reads)
@@ -592,6 +594,70 @@ class PlayerDetailViewModelTest {
         histories.history = RatingHistory(histories.history.updates.takeLast(40))
         val fewer = viewModel()
         assertTrue(fewer.openedRatingHistory().showsDots)
+    }
+
+    @Test
+    fun aLoadedRatingHistoryCanBeShared() = runTest {
+        assertTrue(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun withSharingSwitchedOffTheRatingHistoryCannotBeShared() = runTest {
+        ratingHistoryShareEnabled = false
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anUnavailableRatingHistoryCannotBeShared() = runTest {
+        histories.unavailable = true
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anEmptyRatingHistoryCannotBeShared() = runTest {
+        histories.history = RatingHistory(emptyList())
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun aRatingHistoryWithoutAnUpdateInTheChosenSpanCannotBeShared() = runTest {
+        histories.history = RatingHistory(listOf(update(LocalDate(2024, 3, 2), 331)))
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun sharingTheRatingHistoryReportsItAndSendsTheChartOnScreen() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(
+            PlayerDetailEvent.ShareRatingHistory(RatingHistoryShare(playerName = "Anna Gruber", current = Rating(519, 70), updates = listOf(recent))),
+            viewModel.events.first(),
+        )
+        assertEquals(listOf(LoggedEvent("rating_history_share_tapped", emptyMap())), analytics.events.drop(1))
+    }
+
+    @Test
+    fun theSharedChartFollowsTheChosenSpan() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(listOf(old, recent), (viewModel.events.first() as PlayerDetailEvent.ShareRatingHistory).share.updates)
     }
 
     @Test

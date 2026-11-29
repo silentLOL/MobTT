@@ -175,6 +175,9 @@
     <string name="player_detail_teams_loading_cd">Se încarcă echipele</string>
     <string name="player_detail_teams_unavailable_body">Echipele nu pot fi încărcate acum.</string>
     <string name="player_detail_rating_history_title">Istoricul ratingului</string>
+    <string name="player_detail_rating_history_share_button_cd">Distribuie istoricul ratingului</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – istoricul ratingului</string>
+    <string name="player_detail_rating_history_share_text">%1$s: rating %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Se încarcă istoricul ratingului</string>
     <string name="player_detail_rating_history_unavailable_body">Istoricul ratingului nu poate fi încărcat acum.</string>
     <string name="player_detail_rating_history_empty_body">Încă nu există istoric al ratingului.</string>

@@ -175,6 +175,9 @@
     <string name="player_detail_teams_loading_cd">Takımlar yükleniyor</string>
     <string name="player_detail_teams_unavailable_body">Takımlar şu anda yüklenemiyor.</string>
     <string name="player_detail_rating_history_title">Reyting geçmişi</string>
+    <string name="player_detail_rating_history_share_button_cd">Reyting geçmişini paylaş</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – reyting geçmişi</string>
+    <string name="player_detail_rating_history_share_text">%1$s: reyting %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Reyting geçmişi yükleniyor</string>
     <string name="player_detail_rating_history_unavailable_body">Reyting geçmişi şu anda yüklenemiyor.</string>
     <string name="player_detail_rating_history_empty_body">Henüz reyting geçmişi yok.</string>

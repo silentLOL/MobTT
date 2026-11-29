@@ -175,6 +175,9 @@
     <string name="player_detail_teams_loading_cd">Csapatok betöltése</string>
     <string name="player_detail_teams_unavailable_body">A csapatok jelenleg nem tölthetők be.</string>
     <string name="player_detail_rating_history_title">Értékszámtörténet</string>
+    <string name="player_detail_rating_history_share_button_cd">Értékszámtörténet megosztása</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – értékszámtörténet</string>
+    <string name="player_detail_rating_history_share_text">%1$s: értékszám %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Értékszámtörténet betöltése</string>
     <string name="player_detail_rating_history_unavailable_body">Az értékszámtörténet jelenleg nem tölthető be.</string>
     <string name="player_detail_rating_history_empty_body">Még nincs értékszámtörténet.</string>

@@ -9,6 +9,7 @@ import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
 import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
+import at.stefanirndorfer.mobtt.core.analytics.ratingHistoryShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.ratingInfoOpened
 import at.stefanirndorfer.mobtt.core.analytics.reviewPromptRequested
 import at.stefanirndorfer.mobtt.core.analytics.screenView
@@ -33,6 +34,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -134,6 +136,7 @@ class PlayerDetailViewModel(
             PlayerDetailAction.TeamsRetryClicked -> teamsRetry.retry()
             PlayerDetailAction.RatingHistoryRetryClicked -> ratingHistoryRetry.retry()
             is PlayerDetailAction.RatingHistorySpanChosen -> ratingHistorySpan.value = action.span
+            PlayerDetailAction.RatingHistoryShareClicked -> shareRatingHistory()
             PlayerDetailAction.RatingInfoClicked -> {
                 ratingInfoShown.value = true
                 analytics.ratingInfoOpened()
@@ -190,6 +193,15 @@ class PlayerDetailViewModel(
         }
     }
 
+    private fun shareRatingHistory() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        val section = content.ratingHistory?.takeIf { it.canShare } ?: return
+        val updates = section.visibleUpdates
+        analytics.ratingHistoryShareTapped()
+        val share = RatingHistoryShare(playerName = content.player.name, current = updates.last().after, updates = updates)
+        viewModelScope.launch { eventChannel.send(PlayerDetailEvent.ShareRatingHistory(share)) }
+    }
+
     private fun openClub() {
         val content = uiState.value as? PlayerDetailUiState.Content ?: return
         val clubId = content.player.clubId
@@ -234,7 +246,7 @@ class PlayerDetailViewModel(
                     flowOf(null)
                 } else {
                     combine(ratingHistoryRetry.section(onNoConnection = ::reportNoConnection) { getRatingHistory(ratingsCentralId) }, ratingHistorySpan) { history, span ->
-                        RatingHistorySectionUi(history, span, since = firstDayOf(span))
+                        RatingHistorySectionUi(history, span, since = firstDayOf(span), shareEnabled = getRatingHistory.isShareEnabled)
                     }
                 }
             }

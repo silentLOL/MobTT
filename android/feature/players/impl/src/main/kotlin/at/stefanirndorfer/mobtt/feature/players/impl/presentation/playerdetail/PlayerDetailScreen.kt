@@ -3,6 +3,7 @@ package at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail
 import android.content.Context
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +33,8 @@ import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.section.SectionStateView
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.share.ShareImageCapture
+import at.stefanirndorfer.mobtt.core.ui.share.shareViaChooser
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
@@ -42,6 +48,7 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSectionHeader
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatStatView
 import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.formatting.ratingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailAction
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
@@ -55,6 +62,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.p
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.ClubSectionSkeletonView
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.PlayerDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.RatingHistorySectionView
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.RatingHistoryShareCard
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.views.TeamsSectionSkeletonView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -72,14 +80,34 @@ fun PlayerDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val chooserTitle = stringResource(R.string.player_detail_rating_history_share_button_cd)
+    var pendingShare by remember { mutableStateOf<PlayerDetailEvent.ShareRatingHistory?>(null) }
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is PlayerDetailEvent.OpenClub -> onOpenClub(event.clubId)
             is PlayerDetailEvent.OpenTeam -> onOpenTeam(event.teamId)
             is PlayerDetailEvent.OpenWebPage -> context.openInAppBrowser(event.url)
+            is PlayerDetailEvent.ShareRatingHistory -> pendingShare = event
         }
     }
-    PlayerDetailScreen(state = uiState, onAction = viewModel::onAction, modifier = modifier)
+    Box(modifier = modifier) {
+        PlayerDetailScreen(state = uiState, onAction = viewModel::onAction)
+        pendingShare?.let { event ->
+            // Cleared only once shared: leaving the composition would cancel the save.
+            ShareImageCapture(
+                link = null,
+                modifier = Modifier.matchParentSize(),
+                onCaptured = { image ->
+                    try {
+                        val content = context.ratingHistoryShare(event.share)
+                        context.shareViaChooser(textOnly = content, withImage = content, image = image, chooserTitle = chooserTitle)
+                    } finally {
+                        pendingShare = null
+                    }
+                },
+            ) { RatingHistoryShareCard(event.share) }
+        }
+    }
 }
 
 @Composable
@@ -136,6 +164,7 @@ private fun ContentView(
                 onRetry = { onAction(PlayerDetailAction.RatingHistoryRetryClicked) },
                 onSpanChosen = { onAction(PlayerDetailAction.RatingHistorySpanChosen(it)) },
                 onInfo = { onAction(PlayerDetailAction.RatingInfoClicked) },
+                onShare = if (section.canShare) ({ onAction(PlayerDetailAction.RatingHistoryShareClicked) }) else null,
             )
         }
     }

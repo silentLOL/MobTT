@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: [1]
 ---
 
@@ -9,11 +9,17 @@ blocked_by: [1]
 
 **Blocked by:** 01
 
-- [ ] `AppConfig` carries `ratingHistoryShareEnabled`: on for `deb` and `dev`, off for `beta` and `prod` until 15
-- [ ] The Share button sits where the spec puts it, shown only when the section is in its Content state (never Loading, Error or Empty); platform share icon, 48dp touch target, announced as "Share Rating history"
-- [ ] Tapping it logs `rating_history_share_tapped` (catalog row in `docs/ANALYTICS.md` first) and sends a one-off event carrying the share content (ViewModel test; with the flag off the state says it can't be shared)
-- [ ] The image card follows the spec, drawn through the generic helper in the light style, one image whatever the content size
-- [ ] A short caption in the app's language names what is shared; the share text builder is tested in English and German with and without each optional part
-- [ ] Roborazzi previews for the card with a short and a long history, in light, dark and large text
-- [ ] Strings added in English and German and pushed to Loco
-- [ ] `./gradlew check` passes
+- [x] `AppConfig` carries `ratingHistoryShareEnabled`: on for `deb` and `dev`, off for `beta` and `prod` until 15
+- [x] The Share button sits where the spec puts it, shown only when the section is in its Content state (never Loading, Error or Empty); platform share icon, 48dp touch target, announced as "Share Rating history"
+- [x] Tapping it logs `rating_history_share_tapped` (catalog row in `docs/ANALYTICS.md` first) and sends a one-off event carrying the share content (ViewModel test; with the flag off the state says it can't be shared)
+- [x] The image card follows the spec, drawn through the generic helper in the light style, one image whatever the content size
+- [x] A short caption in the app's language names what is shared; the share text builder is tested in English and German with and without each optional part
+- [x] Roborazzi previews for the card with a short and a long history, in light, dark and large text
+- [x] Strings added in English and German and pushed to Loco
+- [x] `./gradlew check` passes
+
+## Comments
+
+- 2026-11-29: Flag: `AppConfig.ratingHistoryShareEnabled` (on for `deb` and `dev`) feeds `RatingHistoryAvailability.shareEnabled`; `GetRatingHistoryUseCase.isShareEnabled` is true only while Rating histories are enabled too. The Share button shows when `RatingHistorySectionUi.canShare`: sharing is on and the chosen span has at least one Rating update, so never while loading, unavailable, empty, or without an update in the span. The card is `RatingHistoryShareCard` in a `ShareImageFrame` (no QR code: there is no Player link yet, ticket 12), and shows the chart and range of the span chosen on screen; the Player's name and latest Rating in that span head it. Text: `player_detail_rating_history_share_{button_cd,subject,text}`.
+- 2026-11-29: Loco. `loco.sh push` created the three keys (en and de-AT with text, the five machine-drafted locales empty). `loco.sh pull` must not be used right now: Loco is behind the repo (it still has the Settings picker strings removed in `13cddb1` and lacks strings added since), so it rewrote eight files with stale content, which I restored from `HEAD`. The hr, hu, ro, tr and uk texts for these three keys are my drafts in the repo only; they still need pushing (`./scripts/loco.sh push hr hu ro tr uk`) before the next pull, or the pull blanks them, and a native-speaker review in Loco as for the other machine drafts.
+

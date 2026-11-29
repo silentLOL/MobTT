@@ -175,6 +175,9 @@
     <string name="player_detail_teams_loading_cd">Učitavanje ekipa</string>
     <string name="player_detail_teams_unavailable_body">Ekipe se trenutačno ne mogu učitati.</string>
     <string name="player_detail_rating_history_title">Povijest rejtinga</string>
+    <string name="player_detail_rating_history_share_button_cd">Podijeli povijest rejtinga</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – povijest rejtinga</string>
+    <string name="player_detail_rating_history_share_text">%1$s: rejting %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Učitavanje povijesti rejtinga</string>
     <string name="player_detail_rating_history_unavailable_body">Povijest rejtinga trenutačno se ne može učitati.</string>
     <string name="player_detail_rating_history_empty_body">Još nema povijesti rejtinga.</string>

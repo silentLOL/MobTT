@@ -175,6 +175,9 @@
     <string name="player_detail_teams_loading_cd">Завантаження команд</string>
     <string name="player_detail_teams_unavailable_body">Команди зараз не вдається завантажити.</string>
     <string name="player_detail_rating_history_title">Історія рейтингу</string>
+    <string name="player_detail_rating_history_share_button_cd">Поділитися історією рейтингу</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – історія рейтингу</string>
+    <string name="player_detail_rating_history_share_text">%1$s: рейтинг %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Завантаження історії рейтингу</string>
     <string name="player_detail_rating_history_unavailable_body">Історію рейтингу зараз не вдається завантажити.</string>
     <string name="player_detail_rating_history_empty_body">Історії рейтингу ще немає.</string>

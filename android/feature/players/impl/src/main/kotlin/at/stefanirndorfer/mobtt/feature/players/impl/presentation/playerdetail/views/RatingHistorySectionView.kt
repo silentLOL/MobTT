@@ -40,7 +40,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** The Rating history, always open: the Rating after each Rating update, with its Deviation as a band. */
+/** The Rating history, always open: the Rating after each Rating update, with its Deviation as a band. [onShare] adds the Share button next to the info button. */
 @Composable
 fun RatingHistorySectionView(
     section: RatingHistorySectionUi,
@@ -48,10 +48,14 @@ fun RatingHistorySectionView(
     onSpanChosen: (RatingHistorySpan) -> Unit,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
+    onShare: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BatSectionHeader(title = stringResource(R.string.player_detail_rating_history_title), modifier = Modifier.weight(1f))
+            onShare?.let { share ->
+                BatIconButton(icon = BatIcon.Share, contentDescription = stringResource(R.string.player_detail_rating_history_share_button_cd), onClick = share)
+            }
             BatIconButton(icon = BatIcon.Info, contentDescription = stringResource(R.string.player_detail_rating_info_cd), onClick = onInfo)
         }
         SectionStateView(
@@ -149,16 +153,16 @@ private fun signed(change: Int): String = when {
 }
 
 /** The Rating after the update, so Ratings Central's unrated default before the first one never appears. */
-private fun RatingUpdate.toChartPoint() = BatChartPoint(
+internal fun RatingUpdate.toChartPoint() = BatChartPoint(
     x = date.toEpochDays().toFloat(),
     value = after.points.toFloat(),
     low = (after.points - after.deviation).toFloat(),
     high = (after.points + after.deviation).toFloat(),
 )
 
-private fun monthLabel(epochDay: Float): String = format(SimpleDateFormat("MMM yyyy", Locale.getDefault()), LocalDate.fromEpochDays(epochDay.toLong()))
+internal fun monthLabel(epochDay: Float): String = format(SimpleDateFormat("MMM yyyy", Locale.getDefault()), LocalDate.fromEpochDays(epochDay.toLong()))
 
-private fun dayLabel(date: LocalDate): String = format(DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()), date)
+internal fun dayLabel(date: LocalDate): String = format(DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.getDefault()), date)
 
 private fun format(format: DateFormat, date: LocalDate): String {
     format.timeZone = TimeZone.getTimeZone("UTC")
@@ -172,7 +176,7 @@ private const val MILLIS_PER_DAY = 86_400_000L
 private fun RatingHistorySectionViewPreview() {
     BatPreviewSurface {
         Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg)) {
-            RatingHistorySectionView(RatingHistorySectionUi(history = SectionUi.Loaded(ratingHistoryPreview)), onRetry = {}, onSpanChosen = {}, onInfo = {})
+            RatingHistorySectionView(RatingHistorySectionUi(history = SectionUi.Loaded(ratingHistoryPreview)), onRetry = {}, onSpanChosen = {}, onInfo = {}, onShare = {})
             RatingHistorySectionView(
                 RatingHistorySectionUi(history = SectionUi.Loaded(RatingHistory(ratingHistoryPreview.updates.take(1)))),
                 onRetry = {},

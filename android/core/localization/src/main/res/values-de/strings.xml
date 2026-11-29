@@ -183,6 +183,9 @@
     <string name="player_detail_teams_loading_cd">Mannschaften werden geladen</string>
     <string name="player_detail_teams_unavailable_body">Die Mannschaften können gerade nicht geladen werden.</string>
     <string name="player_detail_rating_history_title">Ratingverlauf</string>
+    <string name="player_detail_rating_history_share_button_cd">Ratingverlauf teilen</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – Ratingverlauf</string>
+    <string name="player_detail_rating_history_share_text">%1$s: Rating %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Ratingverlauf wird geladen</string>
     <string name="player_detail_rating_history_unavailable_body">Der Ratingverlauf kann gerade nicht geladen werden.</string>
     <string name="player_detail_rating_history_empty_body">Noch kein Ratingverlauf.</string>

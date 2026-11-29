@@ -11,6 +11,10 @@ class GetRatingHistoryUseCase(
     val isEnabled: Boolean
         get() = availability.enabled
 
+    /** True when Rating histories are shown and sharing them is switched on. */
+    val isShareEnabled: Boolean
+        get() = availability.enabled && availability.shareEnabled
+
     /** Ratings Central's own explanation of the Rating, for the app's explanation to link to. */
     val explanationUrl: String
         get() = explanation.url

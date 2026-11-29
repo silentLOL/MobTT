@@ -11,6 +11,7 @@ object AnalyticsEvent {
     const val CONSENT_CHANGED = "consent_changed"
     const val SETTING_CHANGED = "setting_changed"
     const val RATING_INFO_OPENED = "rating_info_opened"
+    const val RATING_HISTORY_SHARE_TAPPED = "rating_history_share_tapped"
     const val FIXTURE_SHARE_TAPPED = "fixture_share_tapped"
     const val FIXTURE_LINK_OPENED = "fixture_link_opened"
     const val FIXTURE_VENUE_TAPPED = "fixture_venue_tapped"
@@ -105,6 +106,8 @@ fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEv
 fun AnalyticsTracker.noConnectionShown(screen: String) = logEvent(AnalyticsEvent.NO_CONNECTION_SHOWN, mapOf(AnalyticsParam.SCREEN to screen))
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
+
+fun AnalyticsTracker.ratingHistoryShareTapped() = logEvent(AnalyticsEvent.RATING_HISTORY_SHARE_TAPPED, emptyMap())
 
 fun AnalyticsTracker.reviewPromptRequested() = logEvent(AnalyticsEvent.REVIEW_PROMPT_REQUESTED, emptyMap())
 

@@ -183,6 +183,9 @@
     <string name="player_detail_teams_loading_cd">Loading Teams</string>
     <string name="player_detail_teams_unavailable_body">The Teams can\'t be loaded right now.</string>
     <string name="player_detail_rating_history_title">Rating history</string>
+    <string name="player_detail_rating_history_share_button_cd">Share Rating history</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – Rating history</string>
+    <string name="player_detail_rating_history_share_text">%1$s: Rating %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Loading Rating history</string>
     <string name="player_detail_rating_history_unavailable_body">The Rating history can\'t be loaded right now.</string>
     <string name="player_detail_rating_history_empty_body">No Rating history yet.</string>
