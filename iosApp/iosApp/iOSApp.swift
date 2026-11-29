@@ -32,12 +32,15 @@ struct iOSApp: App {
             crashRecorder: AppAnalytics.kotlinCrashRecorder
         )
         AppAnalytics.observeConsent()
+        // One per cold start; the Review prompt asks for some launches before it asks for a review (ADR-0013).
+        Task { try? await KoinHelper.shared.recordLaunch() }
     }
 
     var body: some Scene {
         WindowGroup {
             ShellScreen(appearance: $appearance)
                 .preferredColorScheme(appearance.colorScheme)
+                .asksForReviews()
         }
     }
 }

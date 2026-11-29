@@ -29,6 +29,10 @@ import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisit
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RecordLaunchUseCase
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
@@ -129,6 +133,15 @@ object KoinHelper : KoinComponent {
     suspend fun loadRatingsCentralId(playerId: String, leagueIds: List<String>): DataResult<String?> = dataResult { get<GetRatingsCentralIdUseCase>().invoke(playerId, leagueIds) }
 
     suspend fun loadRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId) }
+
+    /** One visit to Player detail for the Review prompt (ADR-0013). */
+    fun startRatingHistoryVisit(): RatingHistoryVisit = get<RatingHistoryVisits>().start()
+
+    /** Emits when a Review prompt is due; the shell asks the system for it. */
+    fun reviewPromptRequests(): Flow<Unit> = get<ReviewPromptRequests>().requests
+
+    /** Call once per cold start. */
+    suspend fun recordLaunch() = get<RecordLaunchUseCase>().invoke()
 
     suspend fun loadPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId) }
 

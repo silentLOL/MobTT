@@ -29,6 +29,8 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
+    @ObservationIgnored private let reviewVisit: any ReviewVisit
+    @ObservationIgnored private var viewCounting: Task<Void, Never>?
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -45,6 +47,7 @@ final class PlayerDetailViewModel {
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
+        reviewVisit: any ReviewVisit = SharedReviewVisit(),
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.playerId = playerId
@@ -59,8 +62,22 @@ final class PlayerDetailViewModel {
         self.observeFavorites = observeFavorites
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
+        self.reviewVisit = reviewVisit
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.playerDetail)
+    }
+
+    /// The screen was popped (its state is released), which is when the Review prompt's visit ends. Pushing another screen on top does not get here.
+    deinit {
+        let visit = reviewVisit
+        let analytics = analytics
+        let counting = viewCounting
+        Task {
+            await counting?.value
+            if await visit.leave() {
+                analytics.reviewPromptRequested()
+            }
+        }
     }
 
     /// Reports the screen view, once per screen.
@@ -222,6 +239,21 @@ final class PlayerDetailViewModel {
                 history?.toUi() ?? RatingHistoryUi(updates: [])
             }) else { return }
             updateContent { $0.ratingHistory?.history = section }
+            reportVisit(of: section)
+        }
+    }
+
+    /// Tells the Review prompt what this visit has seen. The view is counted off the main actor, and leaving waits for it.
+    private func reportVisit(of section: SectionUiState<RatingHistoryUi>) {
+        switch section {
+        case .loaded:
+            guard viewCounting == nil else { return }
+            let visit = reviewVisit
+            viewCounting = Task { await visit.ratingHistoryLoaded() }
+        case .unavailable:
+            reviewVisit.ratingHistoryUnavailable()
+        case .loading:
+            break
         }
     }
 

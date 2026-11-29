@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: claimed
 blocked_by: [1]
 ---
 
