@@ -21,6 +21,7 @@ final class TeamDetailViewModel {
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private var clubId: String?
     @ObservationIgnored private let snackbar: SnackbarController
+    @ObservationIgnored private let teamShareEnabled: Bool
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -32,6 +33,7 @@ final class TeamDetailViewModel {
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         snackbar: SnackbarController = .shared,
+        teamShareEnabled: Bool = KoinHelper.shared.isTeamShareEnabled(),
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.teamId = teamId
@@ -41,6 +43,7 @@ final class TeamDetailViewModel {
         self.removeFavorite = removeFavorite
         self.rememberPlayer = rememberPlayer
         self.snackbar = snackbar
+        self.teamShareEnabled = teamShareEnabled
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.teamDetail)
     }
@@ -71,6 +74,8 @@ final class TeamDetailViewModel {
             loadTask = Task { await load() }
         case .favoriteClicked:
             toggleFavorite()
+        case .shareClicked:
+            shareTeam()
         case .leagueClicked(let leagueId):
             analytics.detailOpened(kind: AnalyticsKind.league, id: leagueId, from: AnalyticsScreen.teamDetail)
             eventStream.yield(.openLeague(leagueId: leagueId, teamId: teamId))
@@ -86,6 +91,12 @@ final class TeamDetailViewModel {
             try? await rememberPlayer(Player(id: playerId, name: name, clubId: clubId))
             eventStream.yield(.openPlayer(playerId: playerId))
         }
+    }
+
+    private func shareTeam() {
+        guard case .content(let detail) = uiState, detail.canShare else { return }
+        analytics.teamShareTapped()
+        eventStream.yield(.shareTeam(detail.share))
     }
 
     private func refreshFavorite() {
@@ -127,7 +138,7 @@ final class TeamDetailViewModel {
             case .success(let success):
                 let detail = success.value as? TeamDetail
                 clubId = detail?.team.clubId
-                uiState = detail.map { .content($0.toUi(isFavorite: isFavoriteTeam)) } ?? .error
+                uiState = detail.map { .content($0.toUi(isFavorite: isFavoriteTeam, shareEnabled: teamShareEnabled)) } ?? .error
             case .unavailable: uiState = .error
             case .noConnection:
                 uiState = .error
@@ -140,13 +151,14 @@ final class TeamDetailViewModel {
 }
 
 private extension TeamDetail {
-    func toUi(isFavorite: Bool) -> TeamDetailUi {
+    func toUi(isFavorite: Bool, shareEnabled: Bool) -> TeamDetailUi {
         TeamDetailUi(
             teamName: team.name,
             clubName: clubName,
             league: leagueUi(),
             lineup: lineup.map { LineupPlayerUi(id: $0.playerId, name: $0.name, rcPoints: $0.rcPoints?.intValue) },
-            isFavorite: isFavorite
+            isFavorite: isFavorite,
+            shareEnabled: shareEnabled
         )
     }
 }

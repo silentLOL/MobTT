@@ -184,6 +184,56 @@ struct TeamDetailViewModelTests {
         #expect(remembered == [Player(id: "p1", name: "Anna Gruber", clubId: "1")])
     }
 
+    @Test func aLoadedTeamCanBeSharedOnlyWhenSharingIsOn() async {
+        let on = makeViewModel(teamShareEnabled: true) { _ in success }
+        let off = makeViewModel(teamShareEnabled: false) { _ in success }
+
+        on.loadIfNeeded()
+        off.loadIfNeeded()
+        await settle(on)
+        await settle(off)
+
+        guard case .content(let onDetail) = on.uiState, case .content(let offDetail) = off.uiState else {
+            Issue.record("Expected content")
+            return
+        }
+        #expect(onDetail.canShare)
+        #expect(!offDetail.canShare)
+    }
+
+    @Test func tappingShareLogsItAndSendsTheTeamWithItsLeagueAndPlace() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, teamShareEnabled: true) { _ in successInLeague }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.shareClicked)
+
+        let expected = TeamShare(teamName: "Olympic 1", clubName: "TTC Olympic", leagueName: "Liga", standing: StandingUi(position: 2, played: 4, points: 5), nextFixture: nil)
+        guard case .shareTeam(let share) = await events.next() else {
+            Issue.record("Expected a shareTeam event")
+            return
+        }
+        #expect(share == expected)
+        #expect(analytics.events.contains(LoggedEvent("team_share_tapped", [:])))
+    }
+
+    @Test func tappingShareWithSharingOffOrNothingLoadedDoesNothing() async {
+        let analytics = RecordingAnalyticsTracker()
+        let off = makeViewModel(analytics: analytics, teamShareEnabled: false) { _ in success }
+        let notLoaded = makeViewModel(analytics: analytics, teamShareEnabled: true) { _ in unavailable }
+        off.loadIfNeeded()
+        notLoaded.loadIfNeeded()
+        await settle(off)
+        await settle(notLoaded)
+
+        off.onAction(.shareClicked)
+        notLoaded.onAction(.shareClicked)
+
+        #expect(!analytics.events.contains(LoggedEvent("team_share_tapped", [:])))
+    }
+
     @Test func reportsTheScreenViewTheLeagueOpenedAndTheFavorite() async {
         let analytics = RecordingAnalyticsTracker()
         let viewModel = makeViewModel(analytics: analytics) { _ in success }
@@ -209,6 +259,7 @@ struct TeamDetailViewModelTests {
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         snackbar: SnackbarController? = nil,
+        teamShareEnabled: Bool = false,
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> TeamDetailViewModel {
         TeamDetailViewModel(
@@ -222,8 +273,21 @@ struct TeamDetailViewModelTests {
             removeFavorite: removeFavorite,
             rememberPlayer: rememberPlayer,
             snackbar: snackbar ?? SnackbarController(),
+            teamShareEnabled: teamShareEnabled,
             analytics: analytics
         )
+    }
+
+    private var successInLeague: DataResult {
+        let team = Team(id: "7", name: "Olympic 1", clubId: "1", leagueId: "l1")
+        return DataResultSuccess(value: TeamDetail(
+            team: team,
+            clubName: "TTC Olympic",
+            league: League(id: "l1", name: "Liga"),
+            standing: Standing(position: 2, teamId: "7", teamName: "Olympic 1", played: 4, points: 5),
+            nextFixture: NextFixtureFreeWeek.shared,
+            lineup: []
+        ))
     }
 
     private var success: DataResult {

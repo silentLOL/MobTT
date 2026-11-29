@@ -28,6 +28,7 @@ import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
 import at.stefanirndorfer.mobtt.domain.club.NoConnectionReports
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.TeamDetail
+import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
@@ -138,6 +139,9 @@ object KoinHelper : KoinComponent {
 
     /** True when sharing a League's table is switched on. */
     fun isLeagueTableShareEnabled(): Boolean = get<LeagueTableSharing>().enabled
+
+    /** True when sharing a Team is switched on. */
+    fun isTeamShareEnabled(): Boolean = get<TeamSharing>().enabled
 
     /** Ratings Central's own explanation of the Rating, linked from the Rating history's info sheet. */
     fun ratingHistoryExplanationUrl(): String = get<GetRatingHistoryUseCase>().explanationUrl

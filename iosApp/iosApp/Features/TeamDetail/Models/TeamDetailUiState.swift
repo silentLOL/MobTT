@@ -25,6 +25,11 @@ struct TeamLeagueUi: Equatable {
     /// Nil when XTTV has no table row for the Team.
     let standing: StandingUi?
     let nextFixture: NextFixtureUi
+
+    /// The next Fixture when it is scheduled; nil in a free week.
+    var scheduledFixture: NextFixtureUi? {
+        if case .scheduled = nextFixture { nextFixture } else { nil }
+    }
 }
 
 struct TeamDetailUi: Equatable {
@@ -34,6 +39,14 @@ struct TeamDetailUi: Equatable {
     let league: TeamLeagueUi?
     let lineup: [LineupPlayerUi]
     var isFavorite = false
+    var shareEnabled = false
+
+    var canShare: Bool { shareEnabled }
+
+    /// The Team as it is shared: a free week is left out, as is anything the Team has none of.
+    var share: TeamShare {
+        TeamShare(teamName: teamName, clubName: clubName, leagueName: league?.name, standing: league?.standing, nextFixture: league?.scheduledFixture)
+    }
 }
 
 enum TeamDetailUiState: Equatable {
