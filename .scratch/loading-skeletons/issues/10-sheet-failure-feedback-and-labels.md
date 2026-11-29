@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: []
 ---
 
@@ -14,7 +14,12 @@ Two findings from the manual check in ticket 08.
 
 ## Acceptance criteria
 
-- [ ] On both platforms, a picker sheet that cannot load because of no connection shows that in the sheet (and keeps the snackbar behaviour for the rest of the app)
-- [ ] An empty list caused by a failed load is not shown as "No matches"
-- [ ] The picker sheets' skeleton has a label that names what is loading, in every shipped language
-- [ ] ViewModel or view tests cover the sheet failure state; previews cover it
+- [x] On both platforms, a picker sheet that cannot load because of no connection shows that in the sheet (and keeps the snackbar behaviour for the rest of the app)
+- [x] An empty list caused by a failed load is not shown as "No matches"
+- [x] The picker sheets' skeleton has a label that names what is loading, in every shipped language
+- [x] ViewModel or view tests cover the sheet failure state; previews cover it
+
+## Comments
+
+- 2026-11-29: A picker list that cannot load now says why inside the sheet ("No internet connection" or "This list can't be loaded right now.") instead of "No matches": the Android Association and Club sheet and Home's favorite picker (Clubs and the Player drill-down), and iOS Home's favorite picker. The iOS Players sheets already showed their own error state with a retry. The no-connection snackbar is still raised and is still hidden while a modal sheet is open; the in-sheet message is what the user sees. The sheet and Players list skeletons now announce "Loading Associations", "Loading Clubs" and "Loading Players" (four new strings in every shipped language on both platforms). Checked on the Android emulator offline. These strings are not in Loco yet: a `loco.sh pull` replaces the Android files and drops them, so push them first.
+

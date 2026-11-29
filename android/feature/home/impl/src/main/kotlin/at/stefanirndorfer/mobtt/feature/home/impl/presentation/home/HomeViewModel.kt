@@ -14,14 +14,15 @@ import at.stefanirndorfer.mobtt.core.ui.catchUnavailable
 import at.stefanirndorfer.mobtt.core.ui.directory.PlayerDrillDown
 import at.stefanirndorfer.mobtt.core.ui.directory.filteredBy
 import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerPath
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
+import at.stefanirndorfer.mobtt.core.ui.directory.models.toLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
-import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
@@ -86,8 +87,11 @@ class HomeViewModel(
     }
 
     private val searchEvents = SearchEvents(viewModelScope, analytics, AnalyticsScreen.HOME)
-    private val drillDown = PlayerDrillDown(listAssociations, listLeagues, listLeaguePlayers, onNoConnection = ::reportNoConnection)
+    private val drillDown = PlayerDrillDown(listAssociations, listLeagues, listLeaguePlayers, onFailure = ::onDrillDownFailure)
     private val pickerInput = MutableStateFlow<PickerInput?>(null)
+
+    /** Why the picker's current list is empty, when it could not load; cleared whenever a list is fetched again. */
+    private val pickerFailure = MutableStateFlow<DirectoryLoadFailure?>(null)
     private var loaded: PickerResult? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -95,21 +99,24 @@ class HomeViewModel(
         .map { it?.source() }
         .distinctUntilChanged()
         .flatMapLatest { source ->
+            pickerFailure.value = null
             source?.let { load(it).map { entries -> PickerResult(it, entries).also { result -> loaded = result } } } ?: flowOf(null)
         }
+
+    /** What the picker is showing: what is open, what was fetched for it, and why that is empty when it could not load. */
+    private val pickerState = combine(pickerInput, pickerResult, pickerFailure, ::Triple)
 
     private val baseState: Flow<HomeUiState> = combine(
         observeUserContext().map { it.toSelectionUi() }.catchUnavailable(HomeSelectionUi.Unavailable, onNoConnection = ::reportNoConnection),
         observeHomeFavorites().catchUnavailable(emptyList(), onNoConnection = ::reportNoConnection),
         observeFavorites(),
-        pickerInput,
-        pickerResult,
-    ) { selection, resolved, favorites, input, result ->
+        pickerState,
+    ) { selection, resolved, favorites, (input, result, failure) ->
         HomeUiState(
             isLoading = false,
             selection = selection,
             favorites = resolved,
-            picker = input?.let { toPickerUi(it, result, favorites) },
+            picker = input?.let { toPickerUi(it, result, favorites, failure) },
         )
     }
 
@@ -182,14 +189,20 @@ class HomeViewModel(
                 try {
                     searchClubs("").map { DirectoryEntryUi(it.id, it.name, subtitle = null, selected = false) }
                 } catch (e: DataUnavailable) {
-                    if (e is NoConnection) {
-                        reportNoConnection()
-                    }
+                    onDrillDownFailure(e.toLoadFailure())
                     emptyList()
                 },
             )
         }
         is PickerSource.Players -> drillDown.load(source.path)
+    }
+
+    /** A picker list that could not load says why in the sheet; no connection also raises the snackbar. */
+    private fun onDrillDownFailure(failure: DirectoryLoadFailure) {
+        pickerFailure.value = failure
+        if (failure == DirectoryLoadFailure.NoConnection) {
+            reportNoConnection()
+        }
     }
 
     /** Home has no retry of its own, so the snackbar only says why Home or its picker came up empty. */
@@ -207,12 +220,13 @@ class HomeViewModel(
         }
     }
 
-    private fun toPickerUi(input: PickerInput, result: PickerResult?, favorites: Set<Favorite>): FavoritePickerUi {
+    private fun toPickerUi(input: PickerInput, result: PickerResult?, favorites: Set<Favorite>, failure: DirectoryLoadFailure?): FavoritePickerUi {
         // A result fetched for another step must not be shown, or its ids would be toggled as the wrong kind of Favorite.
         val entries = result?.takeIf { it.source == input.source() }?.entries.orEmpty().filteredBy(input.query)
         val path = input.path ?: return FavoritePickerUi(
             query = input.query,
             clubs = entries.map { it.copy(selected = Favorite.Club(it.id) in favorites) },
+            failure = failure,
         )
         return FavoritePickerUi(
             query = input.query,
@@ -220,6 +234,7 @@ class HomeViewModel(
             step = path.step,
             breadcrumb = path.breadcrumb,
             entries = entries.map { it.copy(selected = path.step == PlayerStep.PLAYER && Favorite.Player(it.id) in favorites) },
+            failure = failure,
         )
     }
 

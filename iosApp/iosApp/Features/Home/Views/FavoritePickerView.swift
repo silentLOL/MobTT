@@ -28,7 +28,8 @@ struct FavoritePickerView: View {
                         query: picker.query,
                         onQueryChange: onQueryChange,
                         sections: [DirectorySectionUi(title: String(localized: "core_clubs_section_title"), entries: picker.clubs)],
-                        onEntryClick: { _, entry in onClubClick(entry.id) }
+                        onEntryClick: { _, entry in onClubClick(entry.id) },
+                        failure: picker.failure
                     )
                 }
             }

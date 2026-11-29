@@ -38,6 +38,8 @@ struct FavoritePickerUi: Equatable {
     let query: String
     let clubs: [DirectoryEntryUi]
     var playerDrillDown: PlayerDrillDownUi?
+    /// Set when the Club list could not load, so an empty list is not read as "no matches".
+    var failure: DirectoryLoadFailure?
 }
 
 struct HomeUiState: Equatable {

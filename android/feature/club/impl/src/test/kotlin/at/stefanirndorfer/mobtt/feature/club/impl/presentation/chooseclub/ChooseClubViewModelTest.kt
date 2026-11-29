@@ -3,6 +3,7 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.chooseclub
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
@@ -59,6 +60,7 @@ class ChooseClubViewModelTest {
 
         assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
         assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "choose_club"))), analytics.events.filter { it.name == "no_connection_shown" })
+        assertEquals(DirectoryLoadFailure.NoConnection, viewModel.uiState.value.sheet?.failure)
     }
 
     @Test
@@ -69,6 +71,16 @@ class ChooseClubViewModelTest {
         viewModel.onAction(ChooseClubAction.AssociationRowClicked)
 
         assertEquals(emptyList(), snackbar.messages)
+        assertEquals(DirectoryLoadFailure.Unavailable, viewModel.uiState.value.sheet?.failure)
+    }
+
+    @Test
+    fun aSheetThatLoadedHasNoFailure() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+
+        assertEquals(null, viewModel.uiState.value.sheet?.failure)
     }
 
     @Test

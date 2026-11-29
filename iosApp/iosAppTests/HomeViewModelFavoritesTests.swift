@@ -140,6 +140,7 @@ struct HomeViewModelFavoritesTests {
         await waitUntil { !snackbar.messages.isEmpty }
 
         #expect(viewModel.uiState.picker?.clubs.isEmpty == true)
+        #expect(viewModel.uiState.picker?.failure == .noConnection)
         #expect(snackbar.messages == [.noConnection()])
         #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "home"])])
     }
@@ -152,6 +153,7 @@ struct HomeViewModelFavoritesTests {
         for _ in 0..<20 { await Task.yield() }
 
         #expect(viewModel.uiState.picker?.clubs.isEmpty == true)
+        #expect(viewModel.uiState.picker?.failure == .unavailable)
         #expect(snackbar.messages.isEmpty)
     }
 
@@ -170,8 +172,18 @@ struct HomeViewModelFavoritesTests {
         await waitUntil { !snackbar.messages.isEmpty }
 
         #expect(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty == true)
+        #expect(viewModel.uiState.picker?.playerDrillDown?.failure == .noConnection)
         #expect(snackbar.messages == [.noConnection()])
         #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+    }
+
+    @Test func aPickerThatLoadedHasNoFailure() async {
+        let viewModel = makeViewModel(clubSearch: { _ in .loaded([]) })
+
+        viewModel.onAction(.addFavoriteClicked)
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(viewModel.uiState.picker?.failure == nil)
     }
 
     @Test func dismissingThePickerClosesIt() {

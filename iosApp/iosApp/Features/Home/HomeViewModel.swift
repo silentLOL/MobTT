@@ -14,6 +14,7 @@ final class HomeViewModel {
     private var browsingPlayers = false
     private let playerDrillDown: PlayerDrillDown
     private var pickerClubs: [Club] = []
+    private var pickerFailure: DirectoryLoadFailure?
     private var searchTask: Task<Void, Never>?
 
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
@@ -98,6 +99,7 @@ final class HomeViewModel {
         case .addFavoriteClicked:
             browsingPlayers = false
             pickerClubs = []
+            pickerFailure = nil
             updatePickerQuery("")
         case .browsePlayersClicked:
             browsingPlayers = true
@@ -189,6 +191,7 @@ final class HomeViewModel {
             }
             // Results for an earlier query are kept until the new ones arrive, so the list does not flicker empty while typing.
             pickerClubs = load.items
+            pickerFailure = load.failure
         }
     }
 
@@ -203,7 +206,8 @@ final class HomeViewModel {
                     selected: favoriteKeys.contains(FavoriteKind.club.key(for: $0.id))
                 )
             },
-            playerDrillDown: browsingPlayers ? playerDrillDown.ui { favoriteKeys.contains(FavoriteKind.player.key(for: $0)) } : nil
+            playerDrillDown: browsingPlayers ? playerDrillDown.ui { favoriteKeys.contains(FavoriteKind.player.key(for: $0)) } : nil,
+            failure: pickerFailure
         )
     }
 }

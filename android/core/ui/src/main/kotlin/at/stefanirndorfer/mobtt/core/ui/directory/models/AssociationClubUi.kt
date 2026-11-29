@@ -11,6 +11,8 @@ data class AssociationClubSheetUi(
     val query: String,
     val entries: List<DirectoryEntryUi>,
     val isLoading: Boolean,
+    /** Set when the list could not load; [entries] is then empty. */
+    val failure: DirectoryLoadFailure? = null,
 )
 
 data class AssociationClubUi(

@@ -4,7 +4,9 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetKin
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.toLoadFailure
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
@@ -80,27 +82,28 @@ class AssociationClubPicker(
         mutableState.update { it.copy(sheet = AssociationClubSheetUi(kind, query = "", entries = emptyList(), isLoading = true)) }
         job?.cancel()
         job = scope.launch {
-            val loaded = load(kind, current)
+            val (loaded, failure) = load(kind, current)
             entries = loaded
             mutableState.update { s ->
-                s.sheet?.let { s.copy(sheet = it.copy(entries = loaded.markSelected(s, kind), isLoading = false)) } ?: s
+                s.sheet?.let { s.copy(sheet = it.copy(entries = loaded.markSelected(s, kind), isLoading = false, failure = failure)) } ?: s
             }
         }
     }
 
-    /** An unreachable XTTV reads as an empty sheet rather than an error. */
-    private suspend fun load(kind: AssociationClubSheetKind, current: AssociationClubUi): List<DirectoryEntryUi> = try {
-        when (kind) {
+    /** An unreachable XTTV reads as an empty sheet that says why, rather than ending the picker. */
+    private suspend fun load(kind: AssociationClubSheetKind, current: AssociationClubUi): Pair<List<DirectoryEntryUi>, DirectoryLoadFailure?> = try {
+        val entries = when (kind) {
             AssociationClubSheetKind.ASSOCIATION -> listAssociations().map { DirectoryEntryUi(it.id, it.code, subtitle = null, selected = false) }
             AssociationClubSheetKind.CLUB -> listAssociationClubs(current.association!!.id).map {
                 DirectoryEntryUi(it.id, it.name, subtitle = null, selected = false)
             }
         }
+        entries to null
     } catch (e: DataUnavailable) {
         if (e is NoConnection) {
             onNoConnection()
         }
-        emptyList()
+        emptyList<DirectoryEntryUi>() to e.toLoadFailure()
     }
 
     private fun List<DirectoryEntryUi>.markSelected(s: AssociationClubUi, kind: AssociationClubSheetKind): List<DirectoryEntryUi> {

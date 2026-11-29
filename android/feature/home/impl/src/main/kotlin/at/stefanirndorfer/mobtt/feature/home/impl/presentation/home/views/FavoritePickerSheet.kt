@@ -109,6 +109,7 @@ private fun ClubsContent(
         sections = listOf(DirectorySectionUi(stringResource(R.string.core_clubs_section_title), picker.clubs)),
         onEntryClick = { _, entry -> onClubClick(entry.id) },
         entryRole = Role.Checkbox,
+        failure = picker.failure,
     )
 }
 
@@ -140,6 +141,7 @@ private fun PlayerStepContent(
         sections = listOf(DirectorySectionUi(title = null, entries = picker.entries)),
         onEntryClick = { _, entry -> onPlayerClick(entry.id) },
         entryRole = if (step == PlayerStep.PLAYER) Role.Checkbox else Role.Button,
+        failure = picker.failure,
     )
 }
 

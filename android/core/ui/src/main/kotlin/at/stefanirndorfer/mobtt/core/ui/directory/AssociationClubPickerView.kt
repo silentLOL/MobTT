@@ -109,7 +109,14 @@ fun AssociationClubSheetContent(
             )
         }
         if (sheet.isLoading) {
-            DirectoryListSkeletonView(stringResource(R.string.player_detail_loading_cd))
+            DirectoryListSkeletonView(
+                stringResource(
+                    when (sheet.kind) {
+                        AssociationClubSheetKind.ASSOCIATION -> R.string.core_directory_associations_loading_cd
+                        AssociationClubSheetKind.CLUB -> R.string.core_directory_clubs_loading_cd
+                    },
+                ),
+            )
         } else {
             DirectoryPickerView(
                 query = sheet.query,
@@ -118,6 +125,7 @@ fun AssociationClubSheetContent(
                 onEntryClick = { _, entry -> onEntryClick(entry.id) },
                 entryRole = Role.RadioButton,
                 searchPlaceholder = title,
+                failure = sheet.failure,
             )
         }
     }

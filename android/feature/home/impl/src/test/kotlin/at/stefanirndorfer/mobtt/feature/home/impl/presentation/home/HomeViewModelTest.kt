@@ -3,6 +3,7 @@ package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
@@ -204,6 +205,27 @@ class HomeViewModelTest {
         viewModel.onAction(HomeAction.AddFavoriteClicked)
 
         assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
+        assertEquals(DirectoryLoadFailure.NoConnection, viewModel.uiState.value.picker?.failure)
+    }
+
+    @Test
+    fun aPickerSearchThatFailsForAnotherReasonSaysSoWithoutASnackbar() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+
+        viewModel.onAction(HomeAction.AddFavoriteClicked)
+
+        assertEquals(DirectoryLoadFailure.Unavailable, viewModel.uiState.value.picker?.failure)
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPickerThatLoadedHasNoFailure() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(HomeAction.AddFavoriteClicked)
+
+        assertNull(viewModel.uiState.value.picker?.failure)
     }
 
     @Test

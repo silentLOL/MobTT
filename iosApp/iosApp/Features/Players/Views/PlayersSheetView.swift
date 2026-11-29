@@ -35,7 +35,7 @@ struct PlayersSheetView: View {
     private var content: some View {
         switch sheet.content {
         case .loading:
-            DirectoryListSkeletonView(loadingLabel: String(localized: "club_loading_cd"))
+            DirectoryListSkeletonView(loadingLabel: String(localized: sheet.kind == .association ? "core_directory_associations_loading_cd" : "core_directory_clubs_loading_cd"))
         case .error:
             VStack(spacing: BatSpacing.md) {
                 BatEmptyStateView(icon: .search, title: String(localized: "players_error_title"), message: String(localized: "players_error_body"))

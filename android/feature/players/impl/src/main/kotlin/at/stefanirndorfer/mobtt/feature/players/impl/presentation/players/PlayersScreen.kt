@@ -107,7 +107,7 @@ private fun PlayersList(state: PlayersUiState, onAction: (PlayersAction) -> Unit
             title = stringResource(R.string.core_tab_players_label),
             body = stringResource(R.string.players_pick_club_body),
         )
-        PlayersListUi.Loading -> PlayersListSkeletonView(stringResource(R.string.player_detail_loading_cd))
+        PlayersListUi.Loading -> PlayersListSkeletonView(stringResource(R.string.players_list_loading_cd))
         PlayersListUi.Unavailable -> Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),

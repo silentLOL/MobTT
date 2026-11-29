@@ -1,6 +1,12 @@
 import Observation
 import Shared
 
+/// Why a picker's list is empty although the user asked for it: the device has no internet connection, or the read failed for another reason.
+enum DirectoryLoadFailure: Equatable {
+    case noConnection
+    case unavailable
+}
+
 /// What a picker's read gave: the entries, or why there are none. Either failure shows as an empty list, as for the
 /// other pickers; a missing internet connection is told apart so the screen can say so.
 enum DirectoryLoad<Item> {
@@ -14,6 +20,14 @@ enum DirectoryLoad<Item> {
 
     var isNoConnection: Bool {
         if case .noConnection = self { true } else { false }
+    }
+
+    var failure: DirectoryLoadFailure? {
+        switch self {
+        case .loaded: nil
+        case .noConnection: .noConnection
+        case .failed: .unavailable
+        }
     }
 
     /// Reads through one of `KoinHelper`'s `DataResult` wrappers.
@@ -60,6 +74,8 @@ final class PlayerDrillDown {
     private var league: Choice?
     private var loaded: [DirectoryEntryUi] = []
     private(set) var query = ""
+    /// Why the current step's list is empty, when it could not load.
+    private(set) var failure: DirectoryLoadFailure?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private let loaders: PlayerDrillDownLoaders
     /// Runs when a step could not load because the device has no internet connection.
@@ -79,7 +95,7 @@ final class PlayerDrillDown {
         let entries = step == .player
             ? matching.map { DirectoryEntryUi(id: $0.id, title: $0.title, subtitle: $0.subtitle, selected: isSelected($0.id)) }
             : matching
-        return PlayerDrillDownUi(step: step, contextName: (league ?? association)?.name, query: query, entries: entries)
+        return PlayerDrillDownUi(step: step, contextName: (league ?? association)?.name, query: query, entries: entries, failure: failure)
     }
 
     func start() {
@@ -128,32 +144,34 @@ final class PlayerDrillDown {
         loadTask?.cancel()
         query = ""
         loaded = []
+        failure = nil
         let loaders = loaders
         let step = step
         let association = association
         let league = league
         loadTask = Task {
             let entries: [DirectoryEntryUi]
-            var offline = false
+            var failure: DirectoryLoadFailure?
             switch step {
             case .association:
                 let load = await loaders.associations()
-                offline = load.isNoConnection
+                failure = load.failure
                 entries = load.items.map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
             case .league:
                 let load = await loaders.leagues(association?.id ?? "")
-                offline = load.isNoConnection
+                failure = load.failure
                 entries = load.items.map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
             case .player:
                 let load = await loaders.players(league?.id ?? "")
-                offline = load.isNoConnection
+                failure = load.failure
                 entries = load.items.map {
                     DirectoryEntryUi(id: $0.player.id, title: $0.player.name, subtitle: $0.clubName, selected: false)
                 }
             }
             guard !Task.isCancelled else { return }
             loaded = entries
-            if offline {
+            self.failure = failure
+            if failure == .noConnection {
                 onNoConnection()
             }
         }
