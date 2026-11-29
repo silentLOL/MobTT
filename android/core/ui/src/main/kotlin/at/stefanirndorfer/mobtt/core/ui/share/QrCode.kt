@@ -1,4 +1,4 @@
-package at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.views
+package at.stefanirndorfer.mobtt.core.ui.share
 
 import android.graphics.Bitmap
 import android.graphics.Color

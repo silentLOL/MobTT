@@ -1,6 +1,7 @@
 package at.stefanirndorfer.mobtt.feature.club.impl.presentation
 
 import at.stefanirndorfer.mobtt.core.ui.fixture.formatKickoff
+import at.stefanirndorfer.mobtt.core.ui.share.ShareContent
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureScore
@@ -11,7 +12,6 @@ import at.stefanirndorfer.mobtt.domain.club.MatchScore
 import at.stefanirndorfer.mobtt.domain.club.VenueAddress
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShare
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.fixtureShareCaption
-import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureShare
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -64,13 +64,13 @@ class FixtureShareTest {
     @After
     fun tearDown() = TimeZone.setDefault(defaultTimeZone)
 
-    private fun share(detail: FixtureDetail): FixtureShare = RuntimeEnvironment.getApplication().fixtureShare(detail, link)
+    private fun share(detail: FixtureDetail): ShareContent = RuntimeEnvironment.getApplication().fixtureShare(detail, link)
 
     @Test
     @Config(qualifiers = "de")
     fun aFinishedFixtureSharesEveryMatchInGerman() {
         assertEquals(
-            FixtureShare(
+            ShareContent(
                 subject = "Hagenberg 3 – Freistadt 6",
                 text = """
                     Hagenberg 3 – Freistadt 6  6 : 4
@@ -129,7 +129,7 @@ class FixtureShareTest {
     @Config(qualifiers = "de")
     fun theCaptionNextToTheImageIsThePairingTheResultTheKickoffAndTheLink() {
         assertEquals(
-            FixtureShare(
+            ShareContent(
                 subject = "Hagenberg 3 – Freistadt 6",
                 text = """
                     Hagenberg 3 – Freistadt 6  6 : 4
