@@ -17,6 +17,7 @@ object AnalyticsEvent {
     const val SUPPORT_LINK_OPENED = "support_link_opened"
     const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
     const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
+    const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
 }
 
 object AnalyticsParam {
@@ -101,6 +102,8 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
 fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
+
+fun AnalyticsTracker.reviewPromptRequested() = logEvent(AnalyticsEvent.REVIEW_PROMPT_REQUESTED, emptyMap())
 
 fun AnalyticsTracker.fixtureLinkOpened(start: String) = logEvent(AnalyticsEvent.FIXTURE_LINK_OPENED, mapOf(AnalyticsParam.START to start))
 

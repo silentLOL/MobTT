@@ -15,7 +15,7 @@ aboutLibraries {
     // A dependency under any other license, or under none, fails the build until it is looked at and listed here.
     license {
         strictMode = com.mikepenz.aboutlibraries.plugin.StrictMode.FAIL
-        allowedLicenses.addAll("Apache-2.0", "MIT", "BSD-3-Clause", "OFL-1.1", "ASDKL")
+        allowedLicenses.addAll("Apache-2.0", "MIT", "BSD-3-Clause", "OFL-1.1", "ASDKL", "PCSDKToS")
     }
 }
 
@@ -63,6 +63,7 @@ kotlin {
 dependencies {
     implementation(project(":core:di"))
     implementation(project(":core:network"))
+    implementation(project(":domain:review-prompt"))
     implementation(project(":domain:user"))
     implementation(project(":android:core:analytics"))
     implementation(project(":android:core:design-system"))
@@ -79,6 +80,7 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
+    implementation(libs.play.review.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)

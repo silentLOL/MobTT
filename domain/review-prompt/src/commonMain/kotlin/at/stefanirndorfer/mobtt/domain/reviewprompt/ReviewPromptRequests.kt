@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * review request, so no ViewModel needs a `Context` or a scene. A request nobody is collecting is dropped; the policy
  * has already recorded it.
  */
-class ReviewPromptRequests internal constructor() {
+class ReviewPromptRequests {
     private val shared = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val requests: Flow<Unit> = shared.asSharedFlow()

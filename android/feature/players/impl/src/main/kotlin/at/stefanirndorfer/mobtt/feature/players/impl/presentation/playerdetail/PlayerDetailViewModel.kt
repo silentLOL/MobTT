@@ -9,6 +9,7 @@ import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
 import at.stefanirndorfer.mobtt.core.analytics.ratingInfoOpened
+import at.stefanirndorfer.mobtt.core.analytics.reviewPromptRequested
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
@@ -16,6 +17,7 @@ import at.stefanirndorfer.mobtt.core.ui.section.section
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
@@ -31,7 +33,9 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +48,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
@@ -66,12 +71,20 @@ class PlayerDetailViewModel(
     private val observeFavorites: ObserveFavoritesUseCase,
     private val addFavorite: AddFavoriteUseCase,
     private val removeFavorite: RemoveFavoriteUseCase,
+    ratingHistoryVisits: RatingHistoryVisits,
+    private val appScope: CoroutineScope,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
     init {
         analytics.screenView(AnalyticsScreen.PLAYER_DETAIL)
     }
+
+    /** Counts the Rating history views of this visit for the Review prompt (ADR-0013). */
+    private val visit = ratingHistoryVisits.start()
+
+    /** The view is counted off the main thread; leaving waits for it, so a quick exit cannot overtake it. */
+    private var viewCounting: Job? = null
 
     private val clubRetry = RetryTrigger()
 
@@ -102,6 +115,7 @@ class PlayerDetailViewModel(
                 }
             }
         }
+        .onEach(::trackVisit)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerDetailUiState.Loading)
 
     private val eventChannel = Channel<PlayerDetailEvent>()
@@ -122,6 +136,29 @@ class PlayerDetailViewModel(
             }
             PlayerDetailAction.RatingInfoDismissed -> ratingInfoShown.value = false
             PlayerDetailAction.RatingInfoLinkClicked -> viewModelScope.launch { eventChannel.send(PlayerDetailEvent.OpenWebPage(getRatingHistory.explanationUrl)) }
+        }
+    }
+
+    private fun trackVisit(state: PlayerDetailUiState) {
+        when (state) {
+            PlayerDetailUiState.Loading, PlayerDetailUiState.Unavailable -> Unit
+            is PlayerDetailUiState.Content -> when (state.ratingHistory?.history) {
+                is SectionUi.Loaded -> if (viewCounting == null) {
+                    viewCounting = appScope.launch { visit.onRatingHistoryLoaded() }
+                }
+                SectionUi.Unavailable -> visit.onUnavailable()
+                SectionUi.Loading, null -> Unit
+            }
+        }
+    }
+
+    /** The screen was popped. [viewModelScope] is already cancelled, so the app's scope finishes the visit. */
+    override fun onCleared() {
+        appScope.launch {
+            viewCounting?.join()
+            if (visit.onLeave()) {
+                analytics.reviewPromptRequested()
+            }
         }
     }
 

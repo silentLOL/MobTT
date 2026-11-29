@@ -18,6 +18,7 @@ composeMultiplatform = "1.12.1"
 junit = "4.13.2"
 koin = "4.2.2"
 kermit = "2.2.0"
+play-review = "2.0.2"
 ktor = "3.6.0"
 slf4j = "2.0.17"
 kotlinx-coroutines = "1.11.0"
@@ -54,6 +55,7 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 xmlutil-serialization = { module = "io.github.pdvrieze.xmlutil:serialization", version.ref = "xmlutil" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
+play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "play-review" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }

@@ -1,5 +1,8 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
@@ -22,6 +25,11 @@ import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryAvailability
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryExplanation
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import at.stefanirndorfer.mobtt.domain.rating.RatingUpdate
+import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptSettings
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptState
+import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptStore
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
@@ -40,6 +48,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +63,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -160,12 +170,33 @@ private class FakeRatingHistories : RatingHistoryRepository {
     }
 }
 
+/** The Review prompt's counters, kept in memory. */
+private class InMemoryReviewStore(var state: ReviewPromptState = ReviewPromptState()) : ReviewPromptStore {
+    override suspend fun read() = state
+
+    override suspend fun update(transform: (ReviewPromptState) -> ReviewPromptState) {
+        state = transform(state)
+    }
+}
+
+/** Established for weeks, with four Rating history views over two days: the next view makes five. */
+private val establishedWithFourViews = ReviewPromptState(
+    firstLaunch = Instant.parse("2026-10-01T10:00:00Z"),
+    launchCount = 5,
+    viewCount = 4,
+    viewDayCount = 2,
+    lastViewDay = LocalDate(2026, 11, 6),
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerDetailViewModelTest {
     private val data = FakePlayerData()
     private val analytics = RecordingAnalyticsTracker()
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
+    private val reviewStore = InMemoryReviewStore()
+    private val reviewRequests = ReviewPromptRequests()
+    private var reviewsAskedFor = 0
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -174,6 +205,10 @@ class PlayerDetailViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(playerId: String = "p1"): PlayerDetailViewModel {
+        val fixedClock = object : Clock {
+            override fun now() = Instant.parse("2026-11-07T10:00:00Z")
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { reviewRequests.requests.collect { reviewsAskedFor++ } }
         val viewModel = PlayerDetailViewModel(
             playerId = playerId,
             getPlayer = GetPlayerUseCase(data),
@@ -188,10 +223,16 @@ class PlayerDetailViewModelTest {
             observeFavorites = ObserveFavoritesUseCase(data),
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
+            ratingHistoryVisits = RatingHistoryVisits(
+                store = reviewStore,
+                settings = ReviewPromptSettings(enabled = true, appVersion = "1.0"),
+                requests = reviewRequests,
+                clock = fixedClock,
+                timeZone = TimeZone.UTC,
+            ),
+            appScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
             analytics = analytics,
-            clock = object : Clock {
-                override fun now() = Instant.parse("2026-11-07T10:00:00Z")
-            },
+            clock = fixedClock,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         return viewModel
@@ -528,5 +569,102 @@ class PlayerDetailViewModelTest {
         viewModel.onAction(PlayerDetailAction.RatingInfoLinkClicked)
 
         assertEquals(PlayerDetailEvent.OpenWebPage("https://www.ratingscentral.com/HowItWorks.php"), viewModel.events.first())
+    }
+
+    /** The user leaves Player detail: the screen is popped and its ViewModel cleared. */
+    private fun PlayerDetailViewModel.leave() {
+        val store = ViewModelStore()
+        val viewModel = this
+        ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
+            },
+        )[PlayerDetailViewModel::class.java]
+        store.clear()
+    }
+
+    private val reviewPromptEvent = LoggedEvent("review_prompt_requested", emptyMap())
+
+    @Test
+    fun leavingAfterTheFifthRatingHistoryViewAsksForAReviewAndLogsIt() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel()
+        assertEquals(0, reviewsAskedFor)
+
+        viewModel.leave()
+
+        assertEquals(1, reviewsAskedFor)
+        assertEquals(listOf(reviewPromptEvent), analytics.events.filter { it.name == "review_prompt_requested" })
+    }
+
+    @Test
+    fun leavingBeforeEnoughViewsDoesNotAsk() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(1, reviewStore.state.viewCount)
+        assertTrue(analytics.events.none { it.name == "review_prompt_requested" })
+    }
+
+    @Test
+    fun aRatingHistoryThatCouldNotBeLoadedNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        histories.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun aRatingHistoryThatFailsToReloadAfterBeingViewedNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel()
+        assertEquals(5, reviewStore.state.viewCount)
+
+        histories.unavailable = true
+        viewModel.onAction(PlayerDetailAction.RatingHistoryRetryClicked)
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+    }
+
+    @Test
+    fun aPlayerWithoutARatingHistoryCountsNoView() = runTest {
+        reviewStore.state = establishedWithFourViews
+        data.ratingsCentralId = null
+        val viewModel = viewModel()
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
+        assertEquals(4, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun reloadingTheRatingHistoryCountsOneViewPerVisit() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+        viewModel.onAction(PlayerDetailAction.RatingHistoryRetryClicked)
+        viewModel.onAction(PlayerDetailAction.FavoriteClicked)
+
+        assertEquals(1, reviewStore.state.viewCount)
+    }
+
+    @Test
+    fun aPlayerThatCannotBeFoundNeverAsks() = runTest {
+        reviewStore.state = establishedWithFourViews
+        val viewModel = viewModel("gone")
+
+        viewModel.leave()
+
+        assertEquals(0, reviewsAskedFor)
     }
 }

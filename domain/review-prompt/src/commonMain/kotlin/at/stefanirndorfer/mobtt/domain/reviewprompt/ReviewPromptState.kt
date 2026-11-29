@@ -7,7 +7,7 @@ import kotlin.time.Instant
  * What the policy remembers between launches. Counters start at the first launch and survive app updates; only a
  * request resets the view counters.
  */
-internal data class ReviewPromptState(
+data class ReviewPromptState(
     val firstLaunch: Instant? = null,
     val launchCount: Int = 0,
     val viewCount: Int = 0,
@@ -18,7 +18,8 @@ internal data class ReviewPromptState(
     val lastRequestVersion: String? = null,
 )
 
-internal interface ReviewPromptStore {
+/** Where the counters live: DataStore in the app, an in-memory fake in tests. */
+interface ReviewPromptStore {
     suspend fun read(): ReviewPromptState
 
     suspend fun update(transform: (ReviewPromptState) -> ReviewPromptState)
