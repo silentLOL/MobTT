@@ -10,6 +10,7 @@
     <string name="core_section_expanded_cd">Genişletildi</string>
     <string name="core_section_collapsed_cd">Daraltıldı</string>
     <string name="core_section_retry_button">Tekrar dene</string>
+    <string name="core_snackbar_no_connection">İnternet bağlantısı yok</string>
     <string name="home_empty_title">MobTT\'ye hoş geldin</string>
     <string name="home_empty_body">Sonuçların, formun ve bir sonraki karşılaşman burada görünecek.</string>
     <string name="club_empty_title">Henüz kulüp yok</string>

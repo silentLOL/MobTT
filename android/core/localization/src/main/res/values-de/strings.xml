@@ -18,6 +18,7 @@
     <string name="core_section_expanded_cd">Aufgeklappt</string>
     <string name="core_section_collapsed_cd">Zugeklappt</string>
     <string name="core_section_retry_button">Erneut versuchen</string>
+    <string name="core_snackbar_no_connection">Keine Internetverbindung</string>
     <string name="home_empty_title">Willkommen bei MobTT</string>
     <string name="home_empty_body">Deine Ergebnisse, Form und nächste Begegnung erscheinen hier.</string>
     <string name="club_empty_title">Noch kein Verein</string>

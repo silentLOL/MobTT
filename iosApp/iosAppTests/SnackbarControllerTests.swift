@@ -1,0 +1,112 @@
+import Testing
+
+@testable import MobTT
+
+@MainActor
+struct SnackbarControllerTests {
+    private let first = SnackbarMessage(text: "first")
+    private let second = SnackbarMessage(text: "second")
+
+    /// A controller whose messages stay until `dismiss()`.
+    private func makeController() -> SnackbarController {
+        SnackbarController(sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+    }
+
+    @Test func showsTheFirstMessageAtOnce() {
+        let controller = makeController()
+
+        controller.show(first)
+
+        #expect(controller.current == first)
+    }
+
+    @Test func queuesLaterMessagesInOrder() {
+        let controller = makeController()
+        controller.show(first)
+        controller.show(second)
+
+        #expect(controller.current == first)
+        controller.dismiss()
+        #expect(controller.current == second)
+        controller.dismiss()
+        #expect(controller.current == nil)
+    }
+
+    @Test func dropsAnIdenticalMessageWhileItIsShowing() {
+        let controller = makeController()
+        controller.show(first)
+        controller.show(SnackbarMessage(text: "first"))
+
+        controller.dismiss()
+
+        #expect(controller.current == nil)
+    }
+
+    @Test func dropsAnIdenticalMessageAsTheLastWaitingOne() {
+        let controller = makeController()
+        controller.show(first)
+        controller.show(second)
+        controller.show(SnackbarMessage(text: "second"))
+
+        controller.dismiss()
+        controller.dismiss()
+
+        #expect(controller.current == nil)
+    }
+
+    @Test func theSameMessageCanBeShownAgainOnceItIsGone() {
+        let controller = makeController()
+        controller.show(first)
+        controller.dismiss()
+
+        controller.show(first)
+
+        #expect(controller.current == first)
+    }
+
+    @Test func theActionDoesNotMakeMessagesDiffer() {
+        #expect(SnackbarMessage.noConnection(onRetry: {}) == SnackbarMessage.noConnection(onRetry: {}))
+        #expect(SnackbarMessage.noConnection(onRetry: {}) != SnackbarMessage.noConnection(onRetry: nil))
+    }
+
+    @Test func performingTheActionRunsItAndDismisses() {
+        let controller = makeController()
+        var retried = false
+        controller.show(.noConnection(onRetry: { retried = true }))
+
+        controller.performAction()
+
+        #expect(retried)
+        #expect(controller.current == nil)
+    }
+
+    @Test func aMessageGoesAwayByItself() async {
+        let controller = SnackbarController(sleep: { _ in })
+        controller.show(first)
+
+        await Task.yield()
+        await Task.yield()
+
+        #expect(controller.current == nil)
+    }
+
+    @Test func aMessageWithAnActionStaysLongerThanOneWithout() {
+        #expect(SnackbarController.duration(for: .noConnection(onRetry: {})) > SnackbarController.duration(for: first))
+    }
+
+    @Test func aStaleTimeoutDoesNotCutTheNextMessageShort() async {
+        var release: [CheckedContinuation<Void, Never>] = []
+        let controller = SnackbarController(sleep: { _ in await withCheckedContinuation { release.append($0) } })
+        controller.show(first)
+        controller.show(second)
+        await Task.yield()
+
+        controller.dismiss()
+        await Task.yield()
+        release.first?.resume()
+        await Task.yield()
+        await Task.yield()
+
+        #expect(controller.current == second)
+    }
+}

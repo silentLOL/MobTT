@@ -16,6 +16,7 @@ enum AnalyticsEvent {
     static let supportLinkOpened = "support_link_opened"
     static let privacyPolicyOpened = "privacy_policy_opened"
     static let leagueDetailTabSelected = "league_detail_tab_selected"
+    static let noConnectionShown = "no_connection_shown"
 }
 
 enum AnalyticsParam {
@@ -121,6 +122,10 @@ extension AnalyticsTracker {
             AnalyticsParam.screen: screen,
             AnalyticsParam.queryLength: query.trimmingCharacters(in: .whitespacesAndNewlines).count,
         ])
+    }
+
+    func noConnectionShown(screen: String) {
+        logEvent(AnalyticsEvent.noConnectionShown, parameters: [AnalyticsParam.screen: screen])
     }
 
     func ratingInfoOpened() {

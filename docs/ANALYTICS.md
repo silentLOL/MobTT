@@ -42,6 +42,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `privacy_policy_opened` | none | The user taps "Privacy policy" in Settings to open it in the browser. Whether a browser opened is not known. |
 | `fixture_link_opened` | `start` | The app opens a Fixture from a Fixture link, started by it (`cold`) or already running (`running`). |
 | `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
+| `no_connection_shown` | `screen` | A load failed because the device has no internet connection and the screen showed the "No internet connection" snackbar. Sent once per snackbar, not per failed section. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
 
 ## Where each platform fires them

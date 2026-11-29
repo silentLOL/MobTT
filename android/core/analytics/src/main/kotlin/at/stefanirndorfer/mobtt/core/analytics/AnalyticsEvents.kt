@@ -18,6 +18,7 @@ object AnalyticsEvent {
     const val PRIVACY_POLICY_OPENED = "privacy_policy_opened"
     const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
+    const val NO_CONNECTION_SHOWN = "no_connection_shown"
 }
 
 object AnalyticsParam {
@@ -100,6 +101,8 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
 )
 
 fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
+
+fun AnalyticsTracker.noConnectionShown(screen: String) = logEvent(AnalyticsEvent.NO_CONNECTION_SHOWN, mapOf(AnalyticsParam.SCREEN to screen))
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
 

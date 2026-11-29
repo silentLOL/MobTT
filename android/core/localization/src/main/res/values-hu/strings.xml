@@ -10,6 +10,7 @@
     <string name="core_section_expanded_cd">Kinyitva</string>
     <string name="core_section_collapsed_cd">Összecsukva</string>
     <string name="core_section_retry_button">Próbáld újra</string>
+    <string name="core_snackbar_no_connection">Nincs internetkapcsolat</string>
     <string name="home_empty_title">Üdv a MobTT-ben</string>
     <string name="home_empty_body">Az eredményeid, a formád és a következő találkozód itt jelenik meg.</string>
     <string name="club_empty_title">Még nincs klub</string>

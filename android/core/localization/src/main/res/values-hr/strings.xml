@@ -10,6 +10,7 @@
     <string name="core_section_expanded_cd">Prošireno</string>
     <string name="core_section_collapsed_cd">Sažeto</string>
     <string name="core_section_retry_button">Pokušaj ponovo</string>
+    <string name="core_snackbar_no_connection">Nema internetske veze</string>
     <string name="home_empty_title">Dobro došli u MobTT</string>
     <string name="home_empty_body">Tvoji rezultati, forma i sljedeći susret pojavit će se ovdje.</string>
     <string name="club_empty_title">Još nema kluba</string>

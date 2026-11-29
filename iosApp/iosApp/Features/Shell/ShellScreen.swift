@@ -65,6 +65,8 @@ private struct LeagueDestination: Hashable {
 }
 
 struct ShellScreen: View {
+    private static let tabBarClearance: CGFloat = 64
+
     @Binding var appearance: AppearanceChoice
     @State private var selectedTab = ShellTab.home
     /// The Settings screens showing, each by its own id: a late disappear from a screen on another tab removes only that
@@ -246,6 +248,8 @@ struct ShellScreen: View {
                 .tag(ShellTab.players)
             }
             .tint(BatColor.brand)
+            // Lifted by the height of the tab bar, which sits inside the same safe area.
+            .batSnackbarHost(bottomInset: Self.tabBarClearance)
             .onChange(of: selectedTab) { _, tab in
                 // Leaving a tab drops what was pushed on it; the tab just chosen keeps its own, which a link may have set.
                 openSettingsIds = []

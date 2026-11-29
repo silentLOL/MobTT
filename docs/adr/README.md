@@ -24,3 +24,4 @@ should link here instead of duplicating the rationale.
 | [0011](0011-fixture-links-on-our-own-self-hosted-domain.md) | Fixture links on our own domain, self-hosted | Proposed |
 | [0012](0012-settings-as-a-pushed-destination.md) | Settings as a pushed destination on Android | Accepted |
 | [0013](0013-review-prompt-after-rating-history-views.md) | Ask for an app review after a Player has viewed the Rating history often enough | Accepted |
+| [0015](0015-app-scoped-snackbar-controller.md) | One app-scoped controller shows every snackbar | Accepted |
