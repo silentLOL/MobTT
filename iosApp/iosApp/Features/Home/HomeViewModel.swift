@@ -21,7 +21,7 @@ final class HomeViewModel {
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
-    @ObservationIgnored private let searchClubs: (String) async -> [Club]
+    @ObservationIgnored private let searchClubs: (String) async -> DirectoryLoad<Club>
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
@@ -35,7 +35,7 @@ final class HomeViewModel {
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         playerLoaders: PlayerDrillDownLoaders = .live,
-        searchClubs: @escaping (String) async -> [Club] = { (try? await KoinHelper.shared.getSearchClubsUseCase().invoke(query: $0)) ?? [] },
+        searchClubs: @escaping (String) async -> DirectoryLoad<Club> = { query in await .read { try await KoinHelper.shared.searchClubs(query: query) } },
         snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         searchSettle: Duration = .seconds(1)
@@ -51,6 +51,7 @@ final class HomeViewModel {
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.home)
         self.searchEvents = SearchEvents(tracker: analytics, screen: AnalyticsScreen.home, settle: searchSettle)
+        self.playerDrillDown.onNoConnection = { [weak self] in self?.reportNoConnection() }
     }
 
     /// Reports the screen view, once per screen.
@@ -153,7 +154,7 @@ final class HomeViewModel {
         }
     }
 
-    /// Home has no retry of its own, so the snackbar only says why Home came up empty.
+    /// Home has no retry of its own, so the snackbar only says why Home or its picker came up empty.
     private func reportNoConnection() {
         if snackbar.show(.noConnection()) {
             analytics.noConnectionShown(screen: AnalyticsScreen.home)
@@ -181,10 +182,13 @@ final class HomeViewModel {
         pickerQuery = query
         searchTask?.cancel()
         searchTask = Task {
-            let clubs = await searchClubs(query)
+            let load = await searchClubs(query)
             guard !Task.isCancelled else { return }
+            if load.isNoConnection {
+                reportNoConnection()
+            }
             // Results for an earlier query are kept until the new ones arrive, so the list does not flicker empty while typing.
-            pickerClubs = clubs
+            pickerClubs = load.items
         }
     }
 

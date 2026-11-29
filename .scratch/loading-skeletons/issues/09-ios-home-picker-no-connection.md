@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: [6]
 ---
 
@@ -11,8 +11,8 @@ On iOS, Home's favorite picker (the Club search and the Player drill-down) raise
 
 ## Acceptance criteria
 
-- [ ] `KoinHelper` has `DataResult` wrappers for the Club search, the Leagues of an Association and the Players of a League
-- [ ] A no-connection failure while the picker searches Clubs or browses Players raises one snackbar and sends `no_connection_shown` once
-- [ ] Any other failure stays an empty list with no snackbar
-- [ ] `PlayerDrillDownLoaders` and the Home view model tests are updated and cover both cases
-- [ ] `scripts/ios-build.sh` and `scripts/ios-test.sh` pass
+- [x] `KoinHelper` has `DataResult` wrappers for the Club search, the Leagues of an Association and the Players of a League
+- [x] A no-connection failure while the picker searches Clubs or browses Players raises one snackbar and sends `no_connection_shown` once
+- [x] Any other failure stays an empty list with no snackbar
+- [x] `PlayerDrillDownLoaders` and the Home view model tests are updated and cover both cases
+- [x] `scripts/ios-build.sh` and `scripts/ios-test.sh` pass

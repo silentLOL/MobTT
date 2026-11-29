@@ -12,18 +12,18 @@ final class PlayerDrillDownFixtures {
         loaders = PlayerDrillDownLoaders(
             associations: {
                 log.associationReads += 1
-                return [Association(id: "w", name: "Wiener Tischtennisverband", code: "WTTV"), Association(id: "n", name: "Niederösterreichischer Tischtennisverband", code: "NÖTTV")]
+                return .loaded([Association(id: "w", name: "Wiener Tischtennisverband", code: "WTTV"), Association(id: "n", name: "Niederösterreichischer Tischtennisverband", code: "NÖTTV")])
             },
             leagues: {
                 log.leagueReads.append($0)
-                return [League(id: "l1", name: "1. Landesliga Herren"), League(id: "l2", name: "Gebietsliga Nord")]
+                return .loaded([League(id: "l1", name: "1. Landesliga Herren"), League(id: "l2", name: "Gebietsliga Nord")])
             },
             players: {
                 log.playerReads.append($0)
-                return [
+                return .loaded([
                     PlayerSearchResult(player: Player(id: "p1", name: "Anna Gruber", clubId: "c1"), clubName: "TTC Olympic"),
                     PlayerSearchResult(player: Player(id: "p2", name: "Michael Huber", clubId: "c2"), clubName: "Nussdorf TTC"),
-                ]
+                ])
             }
         )
         self.log = log

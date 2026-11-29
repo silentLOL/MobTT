@@ -114,7 +114,7 @@ struct HomeViewModelSelectionTests {
             addFavorite: { _ in },
             removeFavorite: { _ in },
             playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in [] },
+            searchClubs: { _ in .loaded([]) },
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )

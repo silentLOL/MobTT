@@ -1,16 +1,41 @@
 import Observation
 import Shared
 
-struct PlayerDrillDownLoaders {
-    let associations: () async -> [Association]
-    let leagues: (_ associationId: String) async -> [League]
-    let players: (_ leagueId: String) async -> [PlayerSearchResult]
+/// What a picker's read gave: the entries, or why there are none. Either failure shows as an empty list, as for the
+/// other pickers; a missing internet connection is told apart so the screen can say so.
+enum DirectoryLoad<Item> {
+    case loaded([Item])
+    case noConnection
+    case failed
 
-    /// A failed read is an empty list, as for the other pickers.
+    var items: [Item] {
+        if case .loaded(let items) = self { items } else { [] }
+    }
+
+    var isNoConnection: Bool {
+        if case .noConnection = self { true } else { false }
+    }
+
+    /// Reads through one of `KoinHelper`'s `DataResult` wrappers.
+    static func read(_ load: () async throws -> DataResult) async -> DirectoryLoad<Item> {
+        guard let result = try? await load() else { return .failed }
+        switch onEnum(of: result) {
+        case .success(let success): return (success.value as? [Item]).map { .loaded($0) } ?? .failed
+        case .unavailable: return .failed
+        case .noConnection: return .noConnection
+        }
+    }
+}
+
+struct PlayerDrillDownLoaders {
+    let associations: () async -> DirectoryLoad<Association>
+    let leagues: (_ associationId: String) async -> DirectoryLoad<League>
+    let players: (_ leagueId: String) async -> DirectoryLoad<PlayerSearchResult>
+
     static let live = PlayerDrillDownLoaders(
-        associations: { (try? await KoinHelper.shared.getListAssociationsUseCase().invoke()) ?? [] },
-        leagues: { (try? await KoinHelper.shared.getListLeaguesUseCase().invoke(associationId: $0)) ?? [] },
-        players: { (try? await KoinHelper.shared.getListLeaguePlayersUseCase().invoke(leagueId: $0)) ?? [] }
+        associations: { await .read { try await KoinHelper.shared.listAssociations() } },
+        leagues: { id in await .read { try await KoinHelper.shared.listLeagues(associationId: id) } },
+        players: { id in await .read { try await KoinHelper.shared.listLeaguePlayers(leagueId: id) } }
     )
 }
 
@@ -37,6 +62,8 @@ final class PlayerDrillDown {
     private(set) var query = ""
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private let loaders: PlayerDrillDownLoaders
+    /// Runs when a step could not load because the device has no internet connection.
+    @ObservationIgnored var onNoConnection: () -> Void = {}
 
     init(loaders: PlayerDrillDownLoaders) {
         self.loaders = loaders
@@ -107,18 +134,28 @@ final class PlayerDrillDown {
         let league = league
         loadTask = Task {
             let entries: [DirectoryEntryUi]
+            var offline = false
             switch step {
             case .association:
-                entries = await loaders.associations().map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
+                let load = await loaders.associations()
+                offline = load.isNoConnection
+                entries = load.items.map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
             case .league:
-                entries = await loaders.leagues(association?.id ?? "").map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
+                let load = await loaders.leagues(association?.id ?? "")
+                offline = load.isNoConnection
+                entries = load.items.map { DirectoryEntryUi(id: $0.id, title: $0.name, subtitle: nil, selected: false) }
             case .player:
-                entries = await loaders.players(league?.id ?? "").map {
+                let load = await loaders.players(league?.id ?? "")
+                offline = load.isNoConnection
+                entries = load.items.map {
                     DirectoryEntryUi(id: $0.player.id, title: $0.player.name, subtitle: $0.clubName, selected: false)
                 }
             }
             guard !Task.isCancelled else { return }
             loaded = entries
+            if offline {
+                onNoConnection()
+            }
         }
     }
 }
