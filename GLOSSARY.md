@@ -61,6 +61,10 @@ _Avoid_: Satz, game, round
 A web address for one Fixture that anyone can open: it shows the Fixture in MobTT when the app is installed, and leads to the app stores otherwise.
 _Avoid_: Deep link, share link, dynamic link, universal link
 
+**Player link**, **League link**, **Team link**:
+The same kind of web address as a Fixture link, for one Player, League or Team. Each shows that screen in MobTT when the app is installed, and leads to the app stores otherwise.
+_Avoid_: Deep link, share link, dynamic link, universal link
+
 ### Rating
 
 **Ratings Central**:
