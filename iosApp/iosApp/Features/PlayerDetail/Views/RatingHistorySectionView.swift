@@ -6,11 +6,16 @@ struct RatingHistorySectionView: View {
     let onRetry: () -> Void
     let onSpanChosen: (RatingHistorySpan) -> Void
     let onInfo: () -> Void
+    /// Adds the Share button next to the info button.
+    var onShare: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: BatSpacing.sm) {
             HStack(spacing: BatSpacing.sm) {
                 BatSectionHeaderView(title: String(localized: "player_detail_rating_history_title"))
+                if let onShare {
+                    BatIconButtonView(icon: .share, accessibilityText: String(localized: "player_detail_rating_history_share_button_cd"), action: onShare)
+                }
                 BatIconButtonView(icon: .info, accessibilityText: String(localized: "player_detail_rating_info_cd"), action: onInfo)
             }
             SectionStateView(
@@ -118,7 +123,7 @@ private extension RatingHistorySpan {
     }
 }
 
-private extension Date {
+extension Date {
     /// Rating update dates are midnight UTC.
     var dayLabel: String { formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt)) }
 }
@@ -126,7 +131,7 @@ private extension Date {
 #Preview {
     BatPreviewMatrix {
         VStack(spacing: BatSpacing.lg) {
-            RatingHistorySectionView(section: RatingHistorySectionUi(history: .loaded(PlayerDetailPreviewData.ratingHistory)), onRetry: {}, onSpanChosen: { _ in }, onInfo: {})
+            RatingHistorySectionView(section: RatingHistorySectionUi(history: .loaded(PlayerDetailPreviewData.ratingHistory)), onRetry: {}, onSpanChosen: { _ in }, onInfo: {}, onShare: {})
             RatingHistorySectionView(
                 section: RatingHistorySectionUi(history: .loaded(RatingHistoryUi(updates: Array(PlayerDetailPreviewData.ratingHistory.updates.prefix(1))))),
                 onRetry: {},

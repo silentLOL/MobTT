@@ -128,6 +128,9 @@ object KoinHelper : KoinComponent {
     /** False in builds that may not show Rating histories (ADR-0010); the Player screen then never asks for one. */
     fun isRatingHistoryEnabled(): Boolean = get<GetRatingHistoryUseCase>().isEnabled
 
+    /** True when Rating histories are shown and sharing them is switched on. */
+    fun isRatingHistoryShareEnabled(): Boolean = get<GetRatingHistoryUseCase>().isShareEnabled
+
     /** Ratings Central's own explanation of the Rating, linked from the Rating history's info sheet. */
     fun ratingHistoryExplanationUrl(): String = get<GetRatingHistoryUseCase>().explanationUrl
 

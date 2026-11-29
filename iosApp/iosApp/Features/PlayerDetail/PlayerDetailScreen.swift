@@ -7,6 +7,8 @@ struct PlayerDetailRoute: View {
     @State private var viewModel: PlayerDetailViewModel
     /// Opened from the Rating history's explanation, so it is presented from that sheet.
     @State private var webPage: WebPage?
+    @State private var share: ShareContent?
+    @Environment(\.displayScale) private var displayScale
 
     init(playerId: String, onOpenClub: @escaping (String) -> Void, onOpenTeam: @escaping (String) -> Void) {
         self.onOpenClub = onOpenClub
@@ -25,9 +27,20 @@ struct PlayerDetailRoute: View {
                     case .openClub(let clubId): onOpenClub(clubId)
                     case .openTeam(let teamId): onOpenTeam(teamId)
                     case .openWebPage(let url): webPage = WebPage(url: url)
+                    case .shareRatingHistory(let ratingHistory): share = shareContent(of: ratingHistory)
                     }
                 }
             }
+            .sheet(item: $share) { content in
+                ShareSheetView(content: content)
+                    .presentationDetents([.medium, .large])
+            }
+    }
+
+    /// The picture with its short text; the text alone when the picture cannot be drawn.
+    private func shareContent(of ratingHistory: RatingHistoryShare) -> ShareContent {
+        let text = ratingHistory.content()
+        return .choosing(textOnly: text, caption: text, image: ShareImage.render(link: nil, scale: displayScale) { RatingHistoryShareCardView(share: ratingHistory) })
     }
 }
 
@@ -91,7 +104,8 @@ private struct ContentView: View {
                         section: ratingHistory,
                         onRetry: { onAction(.ratingHistoryRetryClicked) },
                         onSpanChosen: { onAction(.ratingHistorySpanChosen($0)) },
-                        onInfo: { onAction(.ratingInfoClicked) }
+                        onInfo: { onAction(.ratingInfoClicked) },
+                        onShare: ratingHistory.canShare ? { onAction(.ratingHistoryShareClicked) } : nil
                     )
                 }
             }

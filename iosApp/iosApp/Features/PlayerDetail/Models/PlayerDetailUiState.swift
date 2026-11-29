@@ -52,11 +52,23 @@ enum RatingHistorySpan: CaseIterable {
     case all
 }
 
-/// The Rating history section, always open. `since` is the first day (midnight UTC) the chosen `span` covers, nil for the whole history.
+/// What is shared of a Rating history: the Player, their latest `points` and `deviation`, and the `updates` the chart on screen shows.
+struct RatingHistoryShare: Equatable {
+    let playerName: String
+    let points: Int
+    let deviation: Int
+    let updates: [RatingUpdateUi]
+}
+
+/// The Rating history section, always open. `since` is the first day (midnight UTC) the chosen `span` covers, nil for the whole history. `shareEnabled` is whether sharing is switched on.
 struct RatingHistorySectionUi: Equatable {
     var history = SectionUiState<RatingHistoryUi>.loading
     var span = RatingHistorySpan.lastYear
     var since: Date?
+    var shareEnabled = false
+
+    /// Sharing is on and there is a chart to share: not while loading, unavailable, or without a Rating update in the span.
+    var canShare: Bool { shareEnabled && !visibleUpdates.isEmpty }
 
     /// The loaded Rating updates within `span`, oldest first.
     var visibleUpdates: [RatingUpdateUi] {

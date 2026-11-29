@@ -22,6 +22,7 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let loadClub: (Player) async throws -> DataResult
     @ObservationIgnored private let loadTeams: (Player) async throws -> DataResult
     @ObservationIgnored private let ratingHistoryEnabled: Bool
+    @ObservationIgnored private let ratingHistoryShareEnabled: Bool
     @ObservationIgnored private let loadRatingsCentralId: (String, [String]) async throws -> DataResult
     @ObservationIgnored private let loadRatingHistory: (String) async throws -> DataResult
     @ObservationIgnored private let now: () -> Date
@@ -41,6 +42,7 @@ final class PlayerDetailViewModel {
         loadClub: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerClub(player: $0) },
         loadTeams: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerTeams(player: $0) },
         ratingHistoryEnabled: Bool = KoinHelper.shared.isRatingHistoryEnabled(),
+        ratingHistoryShareEnabled: Bool = KoinHelper.shared.isRatingHistoryShareEnabled(),
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { try await KoinHelper.shared.loadRatingsCentralId(playerId: $0, leagueIds: $1) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadRatingHistory(ratingsCentralId: $0) },
         now: @escaping () -> Date = Date.init,
@@ -57,6 +59,7 @@ final class PlayerDetailViewModel {
         self.loadClub = loadClub
         self.loadTeams = loadTeams
         self.ratingHistoryEnabled = ratingHistoryEnabled
+        self.ratingHistoryShareEnabled = ratingHistoryShareEnabled
         self.loadRatingsCentralId = loadRatingsCentralId
         self.loadRatingHistory = loadRatingHistory
         self.now = now
@@ -121,6 +124,8 @@ final class PlayerDetailViewModel {
             startTeams()
         case .ratingHistoryRetryClicked:
             startRatingHistory()
+        case .ratingHistoryShareClicked:
+            shareRatingHistory()
         case .ratingInfoClicked:
             updateContent { $0.ratingInfoShown = true }
             analytics.ratingInfoOpened()
@@ -135,6 +140,12 @@ final class PlayerDetailViewModel {
                 $0.ratingHistory?.since = firstDay(of: span)
             }
         }
+    }
+
+    private func shareRatingHistory() {
+        guard case .content(let detail) = uiState, let section = detail.ratingHistory, section.canShare, let latest = section.visibleUpdates.last else { return }
+        analytics.ratingHistoryShareTapped()
+        eventStream.yield(.shareRatingHistory(RatingHistoryShare(playerName: detail.playerName, points: latest.points, deviation: latest.deviation, updates: section.visibleUpdates)))
     }
 
     private func refreshFavorite() {
@@ -216,7 +227,7 @@ final class PlayerDetailViewModel {
             guard case .success(let success) = onEnum(of: result), let id = success.value as? String else { return }
             ratingsCentralId = id
             // The section is always open, so its Rating history loads straight away.
-            updateContent { $0.ratingHistory = RatingHistorySectionUi(since: firstDay(of: .lastYear)) }
+            updateContent { $0.ratingHistory = RatingHistorySectionUi(since: firstDay(of: .lastYear), shareEnabled: ratingHistoryShareEnabled) }
             startRatingHistory()
         }
     }

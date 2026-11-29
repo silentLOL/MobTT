@@ -364,6 +364,69 @@ struct PlayerDetailViewModelTests {
         #expect(await events.next() == .openWebPage(url: URL(string: "https://www.ratingscentral.com/HowItWorks.php")!))
     }
 
+    @Test func aLoadedRatingHistoryCanBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true)
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == true)
+    }
+
+    @Test func withSharingSwitchedOffTheRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: false)
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func anUnavailableRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in unavailable })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func anEmptyRatingHistoryCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf() })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func aRatingHistoryWithoutAnUpdateInTheChosenSpanCannotBeShared() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(Fixture(epochDay: 19_783, points: 331)) })
+
+        await open(viewModel)
+
+        #expect(viewModel.ratingHistory?.canShare == false)
+    }
+
+    @Test func sharingTheRatingHistoryReportsItAndSendsTheChartOnScreen() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(old, recent) }, analytics: analytics)
+        await open(viewModel)
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        #expect(await events.next() == .shareRatingHistory(RatingHistoryShare(playerName: "Anna Gruber", points: 519, deviation: 70, updates: [recent.ui])))
+        #expect(analytics.events.contains(LoggedEvent("rating_history_share_tapped", [:])))
+    }
+
+    @Test func theSharedChartFollowsTheChosenSpan() async {
+        let viewModel = makeViewModel(ratingHistoryShareEnabled: true, loadRatingHistory: { _ in historyOf(old, recent) })
+        await open(viewModel)
+        viewModel.onAction(.ratingHistorySpanChosen(.all))
+        var events = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.ratingHistoryShareClicked)
+
+        #expect(await events.next() == .shareRatingHistory(RatingHistoryShare(playerName: "Anna Gruber", points: 519, deviation: 70, updates: [old.ui, recent.ui])))
+    }
+
     /// Loads the screen until the Rating history has an answer.
     private func open(_ viewModel: PlayerDetailViewModel) async {
         viewModel.loadIfNeeded()
@@ -377,6 +440,7 @@ struct PlayerDetailViewModelTests {
             DataResultSuccess(value: PlayerTeams(teams: [Team(id: "t1", name: "TTC Olympic 1", clubId: "1", leagueId: "l1")], rcPoints: 1992, ageGroup: "U171"))
         },
         ratingHistoryEnabled: Bool = true,
+        ratingHistoryShareEnabled: Bool = false,
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { _, _ in DataResultSuccess(value: "163468" as NSString) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { _ in history },
         favorites: [Set<AnyHashable>] = [],
@@ -391,6 +455,7 @@ struct PlayerDetailViewModelTests {
             loadClub: loadClub,
             loadTeams: loadTeams,
             ratingHistoryEnabled: ratingHistoryEnabled,
+            ratingHistoryShareEnabled: ratingHistoryShareEnabled,
             loadRatingsCentralId: loadRatingsCentralId,
             loadRatingHistory: loadRatingHistory,
             now: { now },
