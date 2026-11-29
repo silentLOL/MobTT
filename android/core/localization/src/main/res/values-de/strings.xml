@@ -19,6 +19,10 @@
     <string name="core_section_collapsed_cd">Zugeklappt</string>
     <string name="core_section_retry_button">Erneut versuchen</string>
     <string name="core_snackbar_no_connection">Keine Internetverbindung</string>
+    <string name="core_directory_associations_loading_cd">Verbände werden geladen</string>
+    <string name="core_directory_clubs_loading_cd">Vereine werden geladen</string>
+    <string name="players_list_loading_cd">Spieler werden geladen</string>
+    <string name="core_directory_unavailable_body">Diese Liste kann gerade nicht geladen werden.</string>
     <string name="home_empty_title">Willkommen bei MobTT</string>
     <string name="home_empty_body">Deine Ergebnisse, Form und nächste Begegnung erscheinen hier.</string>
     <string name="club_empty_title">Noch kein Verein</string>

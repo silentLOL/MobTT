@@ -11,6 +11,10 @@
     <string name="core_section_collapsed_cd">Sažeto</string>
     <string name="core_section_retry_button">Pokušaj ponovo</string>
     <string name="core_snackbar_no_connection">Nema internetske veze</string>
+    <string name="core_directory_associations_loading_cd">Učitavanje saveza</string>
+    <string name="core_directory_clubs_loading_cd">Učitavanje klubova</string>
+    <string name="players_list_loading_cd">Učitavanje igrača</string>
+    <string name="core_directory_unavailable_body">Ovaj popis trenutno nije moguće učitati.</string>
     <string name="home_empty_title">Dobro došli u MobTT</string>
     <string name="home_empty_body">Tvoji rezultati, forma i sljedeći susret pojavit će se ovdje.</string>
     <string name="club_empty_title">Još nema kluba</string>

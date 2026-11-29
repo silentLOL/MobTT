@@ -11,6 +11,10 @@
     <string name="core_section_collapsed_cd">Згорнуто</string>
     <string name="core_section_retry_button">Спробувати ще раз</string>
     <string name="core_snackbar_no_connection">Немає з’єднання з інтернетом</string>
+    <string name="core_directory_associations_loading_cd">Завантаження асоціацій</string>
+    <string name="core_directory_clubs_loading_cd">Завантаження клубів</string>
+    <string name="players_list_loading_cd">Завантаження гравців</string>
+    <string name="core_directory_unavailable_body">Цей список зараз не вдається завантажити.</string>
     <string name="home_empty_title">Ласкаво просимо до MobTT</string>
     <string name="home_empty_body">Твої результати, форма та наступна зустріч з’являться тут.</string>
     <string name="club_empty_title">Клубу ще немає</string>

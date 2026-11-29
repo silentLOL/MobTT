@@ -11,6 +11,10 @@
     <string name="core_section_collapsed_cd">Restrâns</string>
     <string name="core_section_retry_button">Încearcă din nou</string>
     <string name="core_snackbar_no_connection">Nu există conexiune la internet</string>
+    <string name="core_directory_associations_loading_cd">Se încarcă asociațiile</string>
+    <string name="core_directory_clubs_loading_cd">Se încarcă cluburile</string>
+    <string name="players_list_loading_cd">Se încarcă jucătorii</string>
+    <string name="core_directory_unavailable_body">Această listă nu poate fi încărcată acum.</string>
     <string name="home_empty_title">Bun venit la MobTT</string>
     <string name="home_empty_body">Rezultatele tale, forma ta și următorul meci vor apărea aici.</string>
     <string name="club_empty_title">Încă niciun club</string>
