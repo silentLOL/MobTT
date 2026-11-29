@@ -9,6 +9,8 @@ struct DirectoryPickerView: View {
     let onEntryClick: (_ sectionIndex: Int, _ entry: DirectoryEntryUi) -> Void
     var placeholder: String = String(localized: "core_search_placeholder")
     var scrollsList = false
+    /// Set when the list is empty because it could not load, so "no matches" is not shown.
+    var failure: DirectoryLoadFailure?
 
     var body: some View {
         VStack(alignment: .leading, spacing: BatSpacing.md) {
@@ -29,13 +31,22 @@ struct DirectoryPickerView: View {
         }
     }
 
+    private var emptyMessage: LocalizedStringResource {
+        switch failure {
+        case .noConnection: "core_snackbar_no_connection"
+        case .unavailable: "core_directory_unavailable_body"
+        case nil: "core_search_empty_body"
+        }
+    }
+
     @ViewBuilder
     private var list: some View {
         VStack(alignment: .leading, spacing: BatSpacing.md) {
             if sections.allSatisfy({ $0.entries.isEmpty }) {
-                Text("core_search_empty_body")
+                Text(emptyMessage)
                     .batTextStyle(BatTypography.body)
                     .foregroundStyle(BatColor.textSecondary)
+                    .onAppear { if failure != nil { AccessibilityNotification.Announcement(String(localized: emptyMessage)).post() } }
             }
             ForEach(Array(sections.enumerated()), id: \.offset) { sectionIndex, section in
                 if !section.entries.isEmpty {
@@ -88,3 +99,28 @@ private let previewSections = [
         )
     }
 }
+
+#Preview("No connection") {
+    BatPreviewMatrix {
+        DirectoryPickerView(
+            query: "",
+            onQueryChange: { _ in },
+            sections: [DirectorySectionUi(title: nil, entries: [])],
+            onEntryClick: { _, _ in },
+            failure: .noConnection
+        )
+    }
+}
+
+#Preview("Unavailable") {
+    BatPreviewMatrix {
+        DirectoryPickerView(
+            query: "",
+            onQueryChange: { _ in },
+            sections: [DirectorySectionUi(title: nil, entries: [])],
+            onEntryClick: { _, _ in },
+            failure: .unavailable
+        )
+    }
+}
+

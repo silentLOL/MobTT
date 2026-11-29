@@ -10,11 +10,15 @@ import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.fixtureShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.fixtureVenueTapped
+import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetFixtureDetailUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.formatting.venueSearchText
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailEvent
@@ -33,6 +37,7 @@ class FixtureDetailViewModel(
     private val fixtureId: String,
     private val getFixtureDetail: GetFixtureDetailUseCase,
     private val fixtureLinks: FixtureLinks,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -90,7 +95,17 @@ class FixtureDetailViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        if (e is NoConnection) {
+            reportNoConnection()
+        }
         FixtureDetailUiState.Error
+    }
+
+    /** The inline error stays; the snackbar says why, and its Retry is the screen's own. */
+    private fun reportNoConnection() {
+        if (snackbar.show(SnackbarMessage.noConnection(onRetry = { onAction(FixtureDetailAction.RetryClicked) }))) {
+            analytics.noConnectionShown(AnalyticsScreen.FIXTURE_DETAIL)
+        }
     }
 
     private companion object {

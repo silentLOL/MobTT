@@ -2,6 +2,7 @@ package at.stefanirndorfer.mobtt.domain.user
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.TeamDetail
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -19,6 +20,9 @@ sealed interface MyTeams {
 
     /** XTTV could not answer for My Player's Club Teams. A later change of My Player is still followed. */
     data object Unavailable : MyTeams
+
+    /** As [Unavailable], because the device has no internet connection, so the screen can say so. */
+    data object NoConnection : MyTeams
 }
 
 class ObserveMyTeamsUseCase(
@@ -35,6 +39,8 @@ class ObserveMyTeamsUseCase(
         when (context) {
             is UserContext.MyPlayer -> try {
                 MyTeams.Found(context.player, teamsOf(context.player))
+            } catch (e: NoConnection) {
+                MyTeams.NoConnection
             } catch (e: DataUnavailable) {
                 MyTeams.Unavailable
             }

@@ -34,16 +34,21 @@ enum class RatingHistorySpan { LAST_YEAR, ALL }
 
 /**
  * The Rating history section, shown only for a Player with a Ratings Central entry and always open. [since] is the
- * first day the chosen [span] covers, null for the whole history.
+ * first day the chosen [span] covers, null for the whole history. [shareEnabled] is whether sharing is switched on.
  */
 data class RatingHistorySectionUi(
     val history: SectionUi<RatingHistory> = SectionUi.Loading,
     val span: RatingHistorySpan = RatingHistorySpan.LAST_YEAR,
     val since: LocalDate? = null,
+    val shareEnabled: Boolean = false,
 ) {
     /** The loaded Rating updates within [span], oldest first. */
     val visibleUpdates: List<RatingUpdate>
         get() = (history as? SectionUi.Loaded)?.value?.updates.orEmpty().filter { since == null || it.date >= since }
+
+    /** Sharing is on and there is a chart to share: not while loading, unavailable, or without a Rating update in the span. */
+    val canShare: Boolean
+        get() = shareEnabled && visibleUpdates.isNotEmpty()
 
     /** The Player has Rating updates, just none in the chosen span. */
     val hasNoRecentUpdate: Boolean

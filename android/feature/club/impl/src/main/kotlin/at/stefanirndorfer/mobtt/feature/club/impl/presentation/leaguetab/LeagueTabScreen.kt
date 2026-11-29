@@ -3,19 +3,16 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +31,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.Leag
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabUiState
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.views.LeagueTabSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamLeagueCardView
@@ -86,7 +84,7 @@ fun LeagueTabScreen(
     league: @Composable (leagueId: String, teamId: String) -> Unit = { _, _ -> },
 ) {
     when (state) {
-        LeagueTabUiState.Loading -> LoadingView(modifier)
+        LeagueTabUiState.Loading -> LeagueTabSkeletonView(stringResource(R.string.league_tab_loading_cd), modifier)
         is LeagueTabUiState.League -> Box(modifier) { league(state.leagueId, state.teamId) }
         LeagueTabUiState.NoMyPlayer -> MessageView(
             title = stringResource(R.string.league_tab_no_player_title),
@@ -138,17 +136,6 @@ private fun TeamsView(teams: List<TeamDetail>, onAction: (LeagueTabAction) -> Un
                 teamName = detail.team.name,
             )
         }
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.league_tab_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 

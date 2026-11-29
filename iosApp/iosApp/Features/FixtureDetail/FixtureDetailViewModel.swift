@@ -16,6 +16,7 @@ final class FixtureDetailViewModel {
     private let loadDetail: (String) async throws -> DataResult
     @ObservationIgnored private let sharingEnabled: Bool
     @ObservationIgnored private let linkTo: (String) -> String?
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -24,12 +25,14 @@ final class FixtureDetailViewModel {
         loadDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadFixtureDetail(fixtureId: $0) },
         sharingEnabled: Bool = KoinHelper.shared.isFixtureSharingEnabled(),
         linkTo: @escaping (String) -> String? = { KoinHelper.shared.fixtureLink(fixtureId: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.fixtureId = fixtureId
         self.loadDetail = loadDetail
         self.sharingEnabled = sharingEnabled
         self.linkTo = linkTo
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.fixtureDetail)
     }
@@ -72,6 +75,13 @@ final class FixtureDetailViewModel {
         eventStream.yield(.share(detail: detail, link: linkTo(fixtureId)))
     }
 
+    /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.fixtureDetail)
+        }
+    }
+
     private func load() async {
         uiState = .loading
         do {
@@ -80,6 +90,9 @@ final class FixtureDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? FixtureDetail).map { .content($0.toUi(canShare: sharingEnabled)) } ?? .error
             case .unavailable: uiState = .error
+            case .noConnection:
+                uiState = .error
+                reportNoConnection()
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

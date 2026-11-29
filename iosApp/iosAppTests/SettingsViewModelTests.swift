@@ -80,162 +80,15 @@ struct SettingsViewModelTests {
         #expect(viewModel.uiState == SettingsUiState())
     }
 
-    @Test func pickerOpensForTheChosenKindAndBackClosesIt() {
+    @Test func theChooseButtonsAskToOpenTheChooseScreens() async {
         let viewModel = makeViewModel(emitting: [])
-
-        viewModel.onAction(.chooseClubClicked)
-        #expect(viewModel.uiState.picker?.kind == .club)
-
-        viewModel.onAction(.pickerBackClicked)
-        #expect(viewModel.uiState.picker == nil)
-    }
-
-    @Test func pickerShowsTheSearchResults() async {
-        let viewModel = makeViewModel(emitting: [], clubs: [club])
-
-        viewModel.onAction(.chooseClubClicked)
-        await waitUntil { !(viewModel.uiState.picker?.entries.isEmpty ?? true) }
-
-        #expect(viewModel.uiState.picker?.entries == [DirectoryEntryUi(id: "c1", title: "Nussdorf TTC", subtitle: nil, selected: false)])
-    }
-
-    @Test func choosingAnEntrySavesItAndClosesThePicker() async {
-        var saved: [String] = []
-        let viewModel = makeViewModel(emitting: [], clubs: [club], setMyClub: { saved.append($0) })
-
-        viewModel.onAction(.chooseClubClicked)
-        viewModel.onAction(.pickerEntryClicked(id: "c1"))
-        await waitUntil { viewModel.uiState.picker == nil }
-
-        #expect(saved == ["c1"])
-        #expect(viewModel.uiState.picker == nil)
-    }
-
-    @Test func aFailedSaveKeepsThePickerOpen() async {
-        struct SaveFailed: Error {}
-        var attempts = 0
-        let viewModel = makeViewModel(emitting: [], clubs: [club], setMyClub: { _ in
-            attempts += 1
-            throw SaveFailed()
-        })
-
-        viewModel.onAction(.chooseClubClicked)
-        viewModel.onAction(.pickerEntryClicked(id: "c1"))
-        await waitUntil { attempts > 0 }
-
-        #expect(attempts == 1)
-        #expect(viewModel.uiState.picker?.kind == .club)
-    }
-
-    @Test func playerPickerStartsAtTheVerbandStep() async {
-        let viewModel = makeViewModel(emitting: [])
+        var events = viewModel.events.makeAsyncIterator()
 
         viewModel.onAction(.choosePlayerClicked)
-        await waitUntil { !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
+        viewModel.onAction(.chooseClubClicked)
 
-        let drillDown = viewModel.uiState.picker?.playerDrillDown
-        #expect(viewModel.uiState.picker?.kind == .player)
-        #expect(drillDown?.step == .association)
-        #expect(drillDown?.contextName == nil)
-        #expect(drillDown?.entries.map(\.title) == ["Wiener Tischtennisverband", "Niederösterreichischer Tischtennisverband"])
-    }
-
-    @Test func choosingAVerbandThenALeagueListsItsPlayers() async {
-        let fixtures = PlayerDrillDownFixtures()
-        let viewModel = makeViewModel(emitting: [], playerLoaders: fixtures.loaders)
-
-        viewModel.onAction(.choosePlayerClicked)
-        await waitUntil { !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-        viewModel.onAction(.pickerEntryClicked(id: "w"))
-        await waitUntil { viewModel.uiState.picker?.playerDrillDown?.step == .league && !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-
-        #expect(viewModel.uiState.picker?.playerDrillDown?.contextName == "Wiener Tischtennisverband")
-        #expect(viewModel.uiState.picker?.playerDrillDown?.entries.map(\.title) == ["1. Landesliga Herren", "Gebietsliga Nord"])
-
-        viewModel.onAction(.pickerEntryClicked(id: "l1"))
-        await waitUntil { viewModel.uiState.picker?.playerDrillDown?.step == .player && !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-
-        let drillDown = viewModel.uiState.picker?.playerDrillDown
-        #expect(drillDown?.contextName == "1. Landesliga Herren")
-        #expect(drillDown?.entries == [
-            DirectoryEntryUi(id: "p1", title: "Anna Gruber", subtitle: "TTC Olympic", selected: false),
-            DirectoryEntryUi(id: "p2", title: "Michael Huber", subtitle: "Nussdorf TTC", selected: false),
-        ])
-        #expect(fixtures.reads.leagues == ["w"])
-        #expect(fixtures.reads.players == ["l1"])
-    }
-
-    @Test func typingOnlyFiltersTheStepLocallyWithoutReadingAgain() async {
-        let fixtures = PlayerDrillDownFixtures()
-        let viewModel = await playerStep(fixtures: fixtures)
-
-        viewModel.onAction(.pickerQueryChanged("HUB"))
-
-        #expect(viewModel.uiState.picker?.playerDrillDown?.entries.map(\.id) == ["p2"])
-        #expect(viewModel.uiState.picker?.query == "HUB")
-        viewModel.onAction(.pickerQueryChanged("nobody"))
-        #expect(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty == true)
-        await Task.yield()
-        #expect(fixtures.reads.players == ["l1"])
-        #expect(fixtures.reads.associations == 1)
-    }
-
-    @Test func backGoesOneStepBackAndClosesFromTheFirstStep() async {
-        let viewModel = await playerStep()
-
-        viewModel.onAction(.pickerBackClicked)
-        #expect(viewModel.uiState.picker?.playerDrillDown?.step == .league)
-        viewModel.onAction(.pickerBackClicked)
-        #expect(viewModel.uiState.picker?.playerDrillDown?.step == .association)
-        viewModel.onAction(.pickerBackClicked)
-        #expect(viewModel.uiState.picker == nil)
-    }
-
-    @Test func enteringAStepClearsTheFilter() async {
-        let viewModel = makeViewModel(emitting: [])
-        viewModel.onAction(.choosePlayerClicked)
-        await waitUntil { !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-        viewModel.onAction(.pickerQueryChanged("wiener"))
-
-        viewModel.onAction(.pickerEntryClicked(id: "w"))
-
-        #expect(viewModel.uiState.picker?.query == "")
-    }
-
-    @Test func pickingAPlayerSavesItAndClosesThePicker() async {
-        var saved: [String] = []
-        let viewModel = await playerStep(setMyPlayer: { saved.append($0) })
-
-        viewModel.onAction(.pickerEntryClicked(id: "p2"))
-        await waitUntil { viewModel.uiState.picker == nil }
-
-        #expect(saved == ["p2"])
-        #expect(viewModel.uiState.picker == nil)
-    }
-
-    @Test func theChosenPlayerIsMarkedSelected() async {
-        let player = Player(id: "p1", name: "Anna Gruber", clubId: "c1")
-        let context = UserContextMyPlayer(player: player, club: club, association: association)
-        let viewModel = await playerStep(emitting: [DataResultSuccess(value: context)])
-        await viewModel.observe()
-
-        #expect(viewModel.uiState.picker?.playerDrillDown?.entries.map(\.selected) == [true, false])
-    }
-
-    /// A Player picker already at the Player step of the first Verband's first League.
-    private func playerStep(
-        fixtures: PlayerDrillDownFixtures = PlayerDrillDownFixtures(),
-        emitting results: [DataResult] = [],
-        setMyPlayer: @escaping (String) async throws -> Void = { _ in }
-    ) async -> SettingsViewModel {
-        let viewModel = makeViewModel(emitting: results, playerLoaders: fixtures.loaders, setMyPlayer: setMyPlayer)
-        viewModel.onAction(.choosePlayerClicked)
-        await waitUntil { !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-        viewModel.onAction(.pickerEntryClicked(id: "w"))
-        await waitUntil { viewModel.uiState.picker?.playerDrillDown?.step == .league && !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-        viewModel.onAction(.pickerEntryClicked(id: "l1"))
-        await waitUntil { viewModel.uiState.picker?.playerDrillDown?.step == .player && !(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty ?? true) }
-        return viewModel
+        #expect(await events.next() == .openChoosePlayer)
+        #expect(await events.next() == .openChooseClub)
     }
 
     @Test func theCoffeeRowShowsOnlyWhenATipPageIsSet() {
@@ -314,40 +167,12 @@ struct SettingsViewModelTests {
         ])
     }
 
-    @Test func savingMyClubReportsTheChoiceFromSettings() async {
-        let analytics = RecordingAnalyticsTracker()
-        let viewModel = makeViewModel(emitting: [], clubs: [club], analytics: analytics)
-        viewModel.onAction(.chooseClubClicked)
-
-        viewModel.onAction(.pickerEntryClicked(id: "c1"))
-        await waitUntil { !analytics.events.isEmpty }
-
-        #expect(analytics.events == [LoggedEvent("my_club_selected", ["source": "settings"])])
-    }
-
-    @Test func searchReportsOnlyTheQueryLengthOncePausedAndNeverTheText() async throws {
-        let analytics = RecordingAnalyticsTracker()
-        let viewModel = makeViewModel(emitting: [], analytics: analytics, searchSettle: .milliseconds(20))
-        viewModel.onAction(.chooseClubClicked)
-
-        viewModel.onAction(.pickerQueryChanged("n"))
-        viewModel.onAction(.pickerQueryChanged("nussdorf"))
-        try await Task.sleep(for: .milliseconds(200))
-
-        #expect(analytics.events == [LoggedEvent("search_performed", ["screen": "settings", "query_length": "8"])])
-    }
-
     private func makeViewModel(
         emitting results: [DataResult],
-        clubs: [Club] = [],
-        playerLoaders: PlayerDrillDownLoaders = PlayerDrillDownFixtures().loaders,
         consents: [UsageConsent] = [],
         setUsageConsent: @escaping (Bool) async throws -> Void = { _ in },
-        setMyPlayer: @escaping (String) async throws -> Void = { _ in },
-        setMyClub: @escaping (String) async throws -> Void = { _ in },
         supportUrl: String? = nil,
-        analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
-        searchSettle: Duration = .seconds(1)
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) -> SettingsViewModel {
         let stream = AsyncStream<DataResult> { continuation in
             results.forEach { continuation.yield($0) }
@@ -361,13 +186,8 @@ struct SettingsViewModelTests {
             observeUserContext: stream,
             observeUsageConsent: consentStream,
             setUsageConsent: setUsageConsent,
-            setMyPlayer: setMyPlayer,
-            setMyClub: setMyClub,
-            playerLoaders: playerLoaders,
-            searchClubs: { _ in clubs },
             supportUrl: supportUrl,
-            analytics: analytics,
-            searchSettle: searchSettle
+            analytics: analytics
         )
     }
 }

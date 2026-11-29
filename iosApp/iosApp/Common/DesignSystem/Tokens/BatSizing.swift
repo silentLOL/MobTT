@@ -18,4 +18,5 @@ enum BatSizing {
     static let chartHeight: CGFloat = 200
     static let chartLine: CGFloat = 2
     static let chartDot: CGFloat = 6
+    static let skeletonLine: CGFloat = 12
 }

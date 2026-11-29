@@ -4,10 +4,13 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetKin
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
+import at.stefanirndorfer.mobtt.core.ui.directory.models.toLoadFailure
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.launch
  * Association, then one of its Clubs, each chosen in a bottom sheet. A sheet's entries are loaded when it opens and
  * filtered locally as the user types. A screen owns one, runs it in its ViewModel's [scope], and reacts to the
  * choices through [onAssociationChanged] and [onClubChosen]; both fire only when the choice actually changes.
+ * [onNoConnection] runs when a sheet could not load because the device has no internet connection.
  */
 class AssociationClubPicker(
     private val scope: CoroutineScope,
@@ -27,6 +31,7 @@ class AssociationClubPicker(
     private val listAssociationClubs: ListAssociationClubsUseCase,
     private val onAssociationChanged: () -> Unit = {},
     private val onClubChosen: (PickedUi) -> Unit = {},
+    private val onNoConnection: () -> Unit = {},
 ) {
     private val mutableState = MutableStateFlow(AssociationClubUi())
     val state: StateFlow<AssociationClubUi> = mutableState.asStateFlow()
@@ -77,24 +82,28 @@ class AssociationClubPicker(
         mutableState.update { it.copy(sheet = AssociationClubSheetUi(kind, query = "", entries = emptyList(), isLoading = true)) }
         job?.cancel()
         job = scope.launch {
-            val loaded = load(kind, current)
+            val (loaded, failure) = load(kind, current)
             entries = loaded
             mutableState.update { s ->
-                s.sheet?.let { s.copy(sheet = it.copy(entries = loaded.markSelected(s, kind), isLoading = false)) } ?: s
+                s.sheet?.let { s.copy(sheet = it.copy(entries = loaded.markSelected(s, kind), isLoading = false, failure = failure)) } ?: s
             }
         }
     }
 
-    /** An unreachable XTTV reads as an empty sheet rather than an error. */
-    private suspend fun load(kind: AssociationClubSheetKind, current: AssociationClubUi): List<DirectoryEntryUi> = try {
-        when (kind) {
+    /** An unreachable XTTV reads as an empty sheet that says why, rather than ending the picker. */
+    private suspend fun load(kind: AssociationClubSheetKind, current: AssociationClubUi): Pair<List<DirectoryEntryUi>, DirectoryLoadFailure?> = try {
+        val entries = when (kind) {
             AssociationClubSheetKind.ASSOCIATION -> listAssociations().map { DirectoryEntryUi(it.id, it.code, subtitle = null, selected = false) }
             AssociationClubSheetKind.CLUB -> listAssociationClubs(current.association!!.id).map {
                 DirectoryEntryUi(it.id, it.name, subtitle = null, selected = false)
             }
         }
+        entries to null
     } catch (e: DataUnavailable) {
-        emptyList()
+        if (e is NoConnection) {
+            onNoConnection()
+        }
+        emptyList<DirectoryEntryUi>() to e.toLoadFailure()
     }
 
     private fun List<DirectoryEntryUi>.markSelected(s: AssociationClubUi, kind: AssociationClubSheetKind): List<DirectoryEntryUi> {

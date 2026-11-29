@@ -6,7 +6,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 
 - Names and parameter keys are `snake_case`.
 - Parameters carry enum values only. Never an ID of a Player, Club, Team, League or Fixture (it could reveal a Favorite), a user ID, a name, or free text. `search_performed` sends the query *length*, never the text.
-- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code.
+- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The one exception is `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
 - Nothing is sent before Usage Consent is allowed, and nothing is sent from `deb` (its tracker is a no-op).
 - Automatic Firebase screen reporting is off, so `screen_view` is sent by hand.
 - Booleans are sent as the strings `true` and `false`, because Firebase accepts only strings and numbers.
@@ -28,13 +28,14 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | Event | Parameters | Sent when |
 |---|---|---|
 | `screen_view` | `screen` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. |
-| `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. |
-| `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. |
+| `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. `settings` when the choose screen was opened from Settings. |
+| `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. `settings` when the choose screen was opened from Settings. |
 | `favorite_toggled` | `kind` (`player`, `club`, `team`), `enabled` | A Favorite is added (`true`) or removed (`false`). |
 | `detail_opened` | `kind`, `from` | A Player, Team, League or Club screen is opened from another screen. |
 | `search_performed` | `screen`, `query_length` | The user stopped typing in a search field for a moment and the query is not blank. |
 | `consent_changed` | `enabled`, `source` (`prompt`, `settings`) | The user answers the consent step or flips the Settings toggle. Only an allow can reach Firebase (collection is off after a decline), and it can be lost if it is logged before collection switches on. |
 | `rating_info_opened` | none | The user opens the explanation of the Rating history from its info button. |
+| `rating_history_share_tapped` | none | The user taps Share on a Player's Rating history. Whether anything was sent from the share sheet is not known. |
 | `review_prompt_requested` | none | The user leaves Player detail and the app asks the operating system for a Review prompt (ADR-0013). Logged as the screen is popped (Android: `PlayerDetailViewModel.onCleared`, iOS: `PlayerDetailViewModel.deinit`), not from `onAction`. Whether the system showed it, or the user rated, is not known. |
 | `fixture_share_tapped` | `status` | The user taps Share on a Fixture. Whether anything was sent from the share sheet is not known. |
 | `fixture_venue_tapped` | `status` | The user taps a Fixture's Venue to open it in a maps app. Whether a maps app opened is not known. |
@@ -42,6 +43,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `privacy_policy_opened` | none | The user taps "Privacy policy" in Settings to open it in the browser. Whether a browser opened is not known. |
 | `fixture_link_opened` | `start` | The app opens a Fixture from a Fixture link, started by it (`cold`) or already running (`running`). |
 | `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
+| `no_connection_shown` | `screen` | A load failed because the device has no internet connection and the screen showed the "No internet connection" snackbar. Sent once per snackbar, not per failed section. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
 
 ## Where each platform fires them

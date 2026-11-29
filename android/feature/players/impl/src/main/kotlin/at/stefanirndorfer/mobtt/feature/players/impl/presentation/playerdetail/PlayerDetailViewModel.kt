@@ -8,12 +8,16 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
+import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
+import at.stefanirndorfer.mobtt.core.analytics.ratingHistoryShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.ratingInfoOpened
 import at.stefanirndorfer.mobtt.core.analytics.reviewPromptRequested
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.section
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
@@ -30,6 +34,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CancellationException
@@ -73,6 +78,7 @@ class PlayerDetailViewModel(
     private val removeFavorite: RemoveFavoriteUseCase,
     ratingHistoryVisits: RatingHistoryVisits,
     private val appScope: CoroutineScope,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
@@ -102,11 +108,11 @@ class PlayerDetailViewModel(
             if (player == null) {
                 flowOf(PlayerDetailUiState.Unavailable)
             } else {
-                val teams = teamsRetry.section { getPlayerTeams(player) }
+                val teams = teamsRetry.section(onNoConnection = ::reportNoConnection) { getPlayerTeams(player) }
                     .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
                 combine(
                     observeFavorites(),
-                    clubRetry.section { getPlayerClub(player) },
+                    clubRetry.section(onNoConnection = ::reportNoConnection) { getPlayerClub(player) },
                     teams,
                     ratingHistorySection(player, teams),
                     ratingInfoShown,
@@ -130,12 +136,36 @@ class PlayerDetailViewModel(
             PlayerDetailAction.TeamsRetryClicked -> teamsRetry.retry()
             PlayerDetailAction.RatingHistoryRetryClicked -> ratingHistoryRetry.retry()
             is PlayerDetailAction.RatingHistorySpanChosen -> ratingHistorySpan.value = action.span
+            PlayerDetailAction.RatingHistoryShareClicked -> shareRatingHistory()
             PlayerDetailAction.RatingInfoClicked -> {
                 ratingInfoShown.value = true
                 analytics.ratingInfoOpened()
             }
             PlayerDetailAction.RatingInfoDismissed -> ratingInfoShown.value = false
             PlayerDetailAction.RatingInfoLinkClicked -> viewModelScope.launch { eventChannel.send(PlayerDetailEvent.OpenWebPage(getRatingHistory.explanationUrl)) }
+        }
+    }
+
+    /**
+     * Sections that fail together produce one snackbar (the controller drops a repeat). Its Retry reloads the sections
+     * that are unavailable now, not the ones that loaded.
+     */
+    private fun reportNoConnection() {
+        if (snackbar.show(SnackbarMessage.noConnection(onRetry = ::retryUnavailableSections))) {
+            analytics.noConnectionShown(AnalyticsScreen.PLAYER_DETAIL)
+        }
+    }
+
+    private fun retryUnavailableSections() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        if (content.club == SectionUi.Unavailable) {
+            clubRetry.retry()
+        }
+        if (content.teams == SectionUi.Unavailable) {
+            teamsRetry.retry()
+        }
+        if (content.ratingHistory?.history == SectionUi.Unavailable) {
+            ratingHistoryRetry.retry()
         }
     }
 
@@ -161,6 +191,15 @@ class PlayerDetailViewModel(
                 analytics.reviewPromptRequested()
             }
         }
+    }
+
+    private fun shareRatingHistory() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        val section = content.ratingHistory?.takeIf { it.canShare } ?: return
+        val updates = section.visibleUpdates
+        analytics.ratingHistoryShareTapped()
+        val share = RatingHistoryShare(playerName = content.player.name, current = updates.last().after, updates = updates)
+        viewModelScope.launch { eventChannel.send(PlayerDetailEvent.ShareRatingHistory(share)) }
     }
 
     private fun openClub() {
@@ -206,8 +245,8 @@ class PlayerDetailViewModel(
                 if (ratingsCentralId == null) {
                     flowOf(null)
                 } else {
-                    combine(ratingHistoryRetry.section { getRatingHistory(ratingsCentralId) }, ratingHistorySpan) { history, span ->
-                        RatingHistorySectionUi(history, span, since = firstDayOf(span))
+                    combine(ratingHistoryRetry.section(onNoConnection = ::reportNoConnection) { getRatingHistory(ratingsCentralId) }, ratingHistorySpan) { history, span ->
+                        RatingHistorySectionUi(history, span, since = firstDayOf(span), shareEnabled = getRatingHistory.isShareEnabled)
                     }
                 }
             }

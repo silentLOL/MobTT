@@ -2,6 +2,7 @@ package at.stefanirndorfer.mobtt.feature.club.impl.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.feature.club.api.ChooseClubDestination
 import at.stefanirndorfer.mobtt.feature.club.api.ClubDestination
 import at.stefanirndorfer.mobtt.feature.club.api.ClubDetailDestination
@@ -48,8 +49,11 @@ fun EntryProviderScope<NavKey>.clubGraph(navigator: GlobalNavigator) {
             onOpenPlayer = navigator::navigateToPlayerDetail,
         )
     }
-    entry<ChooseClubDestination> {
-        ChooseClubRoute(onChosen = navigator::goBack)
+    entry<ChooseClubDestination> { destination ->
+        ChooseClubRoute(
+            onChosen = navigator::goBack,
+            source = if (destination.fromSettings) AnalyticsSource.SETTINGS else AnalyticsSource.HOME,
+        )
     }
     entry<TeamDetailDestination> { destination ->
         TeamDetailRoute(

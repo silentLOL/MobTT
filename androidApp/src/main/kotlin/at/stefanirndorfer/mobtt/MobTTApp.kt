@@ -15,6 +15,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.rememberSnackbarHostState
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatTheme
@@ -22,6 +24,7 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatNavigationBar
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatNavigationItem
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatScreenScaffold
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSnackbarHost
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBar
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatTopBarBack
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToFixtureFromLink
@@ -41,6 +44,7 @@ import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.consent.Usage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 /** [incomingLinks] are the links the app is opened with; a Fixture link opens that Fixture on top of Home. */
 @Composable
@@ -48,7 +52,9 @@ fun MobTTApp(
     modifier: Modifier = Modifier,
     incomingLinks: Flow<IncomingLink> = emptyFlow(),
     fixtureLinkViewModel: FixtureLinkViewModel = koinViewModel(),
+    snackbarController: SnackbarController = koinInject(),
 ) {
+    val snackbarHostState = rememberSnackbarHostState(snackbarController)
     val backStack = rememberNavBackStack(HomeDestination)
     val navigator = remember(backStack) { BackStackGlobalNavigator(HomeDestination, backStack) }
     LaunchedEffect(incomingLinks) {
@@ -86,6 +92,7 @@ fun MobTTApp(
                 },
             )
         },
+        snackbarHost = { BatSnackbarHost(snackbarHostState) },
         bottomBar = {
             BatNavigationBar {
                 topLevelTabs.forEach { tab ->

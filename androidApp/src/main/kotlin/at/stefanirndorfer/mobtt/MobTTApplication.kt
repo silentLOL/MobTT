@@ -9,6 +9,7 @@ import at.stefanirndorfer.mobtt.core.di.initKoin
 import at.stefanirndorfer.mobtt.core.network.AppConfig
 import at.stefanirndorfer.mobtt.core.network.Environment
 import at.stefanirndorfer.mobtt.core.network.installLogWriters
+import at.stefanirndorfer.mobtt.core.ui.di.coreUiModule
 import at.stefanirndorfer.mobtt.domain.reviewprompt.RecordLaunchUseCase
 import at.stefanirndorfer.mobtt.feature.club.impl.di.clubModule
 import at.stefanirndorfer.mobtt.feature.home.impl.di.homeModule
@@ -34,6 +35,7 @@ class MobTTApplication : Application() {
             installLogWriters(config.environment, crashLogWriter(config.xttvApiKey) { koin.get<CrashReporter>() })
             modules(
                 directoryModules + listOf(
+                    coreUiModule,
                     analyticsModule(analyticsEnabled = config.environment != Environment.Deb),
                     clubModule,
                     homeModule,

@@ -6,12 +6,15 @@ import androidx.lifecycle.ViewModelStore
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubRepository
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -46,6 +49,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.m
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailUiState
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySectionUi
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistoryShare
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.RatingHistorySpan
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -88,6 +92,7 @@ private class FakePlayerData :
     UserSelectionRepository {
     var unavailable = false
     var clubUnavailable = false
+    var offline = false
     var teamsUnavailable = false
     var teamListReads = 0
 
@@ -120,7 +125,10 @@ private class FakePlayerData :
     override suspend fun getClub(id: String): Club? {
         sectionsGate?.await()
         if (clubUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(Club("c1", "TTC Olympic", "a1").takeIf { it.id == id })
     }
@@ -137,7 +145,10 @@ private class FakePlayerData :
         teamListReads++
         sectionsGate?.await()
         if (teamsUnavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return read(teams.filter { it.clubId == clubId })
     }
@@ -192,8 +203,10 @@ private val establishedWithFourViews = ReviewPromptState(
 class PlayerDetailViewModelTest {
     private val data = FakePlayerData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
     private val histories = FakeRatingHistories()
     private var ratingHistoryEnabled = true
+    private var ratingHistoryShareEnabled = true
     private val reviewStore = InMemoryReviewStore()
     private val reviewRequests = ReviewPromptRequests()
     private var reviewsAskedFor = 0
@@ -217,7 +230,7 @@ class PlayerDetailViewModelTest {
             getRatingsCentralId = GetRatingsCentralIdUseCase(data),
             getRatingHistory = GetRatingHistoryUseCase(
                 histories,
-                RatingHistoryAvailability(ratingHistoryEnabled),
+                RatingHistoryAvailability(ratingHistoryEnabled, ratingHistoryShareEnabled),
                 RatingHistoryExplanation("https://www.ratingscentral.com/HowItWorks.php"),
             ),
             observeFavorites = ObserveFavoritesUseCase(data),
@@ -231,6 +244,7 @@ class PlayerDetailViewModelTest {
                 timeZone = TimeZone.UTC,
             ),
             appScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+            snackbar = snackbar,
             analytics = analytics,
             clock = fixedClock,
         )
@@ -289,6 +303,46 @@ class PlayerDetailViewModelTest {
 
         assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
         assertEquals(SectionUi.Unavailable, state.teams)
+    }
+
+    @Test
+    fun noConnectionOnSeveralSectionsShowsOneSnackbarAndOneEvent() = runTest {
+        data.clubUnavailable = true
+        data.teamsUnavailable = true
+        data.offline = true
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel().uiState.value)
+
+        assertEquals(SectionUi.Unavailable, state.club)
+        assertEquals(SectionUi.Unavailable, state.teams)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(LoggedEvent("no_connection_shown", mapOf("screen" to "player_detail")), analytics.events.last { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aSectionFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.clubUnavailable = true
+
+        viewModel()
+
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(0, analytics.events.count { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheUnavailableSectionsOnly() = runTest {
+        data.clubUnavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+        val teamReadsBefore = data.teamListReads
+
+        data.clubUnavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        val state = assertIs<PlayerDetailUiState.Content>(viewModel.uiState.value)
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Olympic", "WTTV")), state.club)
+        assertEquals(teamReadsBefore, data.teamListReads)
     }
 
     @Test
@@ -417,7 +471,7 @@ class PlayerDetailViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7)),
+            RatingHistorySectionUi(history = SectionUi.Loaded(histories.history), since = LocalDate(2025, 11, 7), shareEnabled = true),
             viewModel.content().ratingHistory,
         )
         assertEquals(listOf("163468"), histories.reads)
@@ -540,6 +594,70 @@ class PlayerDetailViewModelTest {
         histories.history = RatingHistory(histories.history.updates.takeLast(40))
         val fewer = viewModel()
         assertTrue(fewer.openedRatingHistory().showsDots)
+    }
+
+    @Test
+    fun aLoadedRatingHistoryCanBeShared() = runTest {
+        assertTrue(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun withSharingSwitchedOffTheRatingHistoryCannotBeShared() = runTest {
+        ratingHistoryShareEnabled = false
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anUnavailableRatingHistoryCannotBeShared() = runTest {
+        histories.unavailable = true
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun anEmptyRatingHistoryCannotBeShared() = runTest {
+        histories.history = RatingHistory(emptyList())
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun aRatingHistoryWithoutAnUpdateInTheChosenSpanCannotBeShared() = runTest {
+        histories.history = RatingHistory(listOf(update(LocalDate(2024, 3, 2), 331)))
+
+        assertFalse(viewModel().openedRatingHistory().canShare)
+    }
+
+    @Test
+    fun sharingTheRatingHistoryReportsItAndSendsTheChartOnScreen() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(
+            PlayerDetailEvent.ShareRatingHistory(RatingHistoryShare(playerName = "Anna Gruber", current = Rating(519, 70), updates = listOf(recent))),
+            viewModel.events.first(),
+        )
+        assertEquals(listOf(LoggedEvent("rating_history_share_tapped", emptyMap())), analytics.events.drop(1))
+    }
+
+    @Test
+    fun theSharedChartFollowsTheChosenSpan() = runTest {
+        val old = update(LocalDate(2025, 10, 19), 331)
+        val recent = update(LocalDate(2026, 10, 25), 519)
+        histories.history = RatingHistory(listOf(old, recent))
+        val viewModel = viewModel()
+        viewModel.openedRatingHistory()
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+
+        viewModel.onAction(PlayerDetailAction.RatingHistoryShareClicked)
+
+        assertEquals(listOf(old, recent), (viewModel.events.first() as PlayerDetailEvent.ShareRatingHistory).share.updates)
     }
 
     @Test

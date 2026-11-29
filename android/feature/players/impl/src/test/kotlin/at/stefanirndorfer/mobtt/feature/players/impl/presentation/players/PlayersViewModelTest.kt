@@ -1,8 +1,11 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.players
 
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetKind
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
 import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
@@ -12,6 +15,7 @@ import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
@@ -47,15 +51,19 @@ private class FakeDirectory :
     PlayerRepository,
     UserSelectionRepository {
     var unavailable = false
-    val remembered = mutableListOf<Player>()
+    var offline = false
     val clubsWithoutTeams = mutableSetOf<String>()
+    val remembered = mutableListOf<Player>()
     val saved = mutableListOf<UserSelection>()
 
     private val clubs = listOf(Club("c1", "TTC Olympic", "a1"), Club("c2", "Nussdorf TTC", "a1"), Club("c3", "Linz AG", "a2"))
 
     private fun <T> read(value: T): T {
         if (unavailable) {
-            throw DataUnavailable("XTTV unreachable")
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
         }
         return value
     }
@@ -97,6 +105,7 @@ private class FakeDirectory :
 class PlayersViewModelTest {
     private val data = FakeDirectory()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -104,13 +113,15 @@ class PlayersViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(mode: PlayersMode = PlayersMode.Browse) = PlayersViewModel(
+    private fun viewModel(mode: PlayersMode = PlayersMode.Browse, source: String = AnalyticsSource.HOME) = PlayersViewModel(
         mode = mode,
+        source = source,
         listAssociations = ListAssociationsUseCase(data),
         listAssociationClubs = ListAssociationClubsUseCase(data),
         listClubPlayers = ListClubPlayersUseCase(data),
         rememberPlayer = RememberPlayerUseCase(data),
         setMyPlayer = SetMyPlayerUseCase(data, data),
+        snackbar = snackbar,
         analytics = analytics,
     )
 
@@ -176,8 +187,6 @@ class PlayersViewModelTest {
     }
 
     @Test
-    fun changingTheAssociationClearsClubAndSearch() = runTest {
-    @Test
     fun aClubWithoutTeamsShowsTheNoTeamsStateAndFailureStillShowsUnavailable() = runTest {
         data.clubsWithoutTeams += "c1"
         val viewModel = viewModel()
@@ -192,6 +201,8 @@ class PlayersViewModelTest {
         assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
     }
 
+    @Test
+    fun changingTheAssociationClearsClubAndSearch() = runTest {
         val viewModel = viewModel()
         viewModel.pickClub()
         viewModel.onAction(PlayersAction.QueryChanged("zoe"))
@@ -228,6 +239,57 @@ class PlayersViewModelTest {
         data.unavailable = false
         viewModel.onAction(PlayersAction.RetryClicked)
         assertIs<PlayersListUi.Loaded>(viewModel.uiState.value.list)
+    }
+
+    @Test
+    fun noConnectionShowsUnavailableAndOneSnackbarAndEvent() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pickClub()
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "players"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+
+        viewModel.pickClub()
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsThePlayers() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pickClub()
+
+        data.unavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<PlayersListUi.Loaded>(viewModel.uiState.value.list)
+    }
+
+    @Test
+    fun aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.RetryClicked)
+
+        assertEquals(1, snackbar.messages.size)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
     }
 
     @Test
@@ -293,5 +355,15 @@ class PlayersViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun choosingMyPlayerFromSettingsReportsTheChoiceFromSettings() = runTest {
+        val viewModel = viewModel(PlayersMode.ChooseMine, AnalyticsSource.SETTINGS)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(LoggedEvent("my_player_selected", mapOf("source" to "settings")), analytics.events.last())
     }
 }

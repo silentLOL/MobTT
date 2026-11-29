@@ -13,10 +13,13 @@ import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.catchUnavailable
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.GetClubOverviewUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
@@ -53,6 +56,7 @@ class ClubViewModel(
     private val rememberPlayer: RememberPlayerUseCase,
     listAssociations: ListAssociationsUseCase,
     listAssociationClubs: ListAssociationClubsUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -68,6 +72,7 @@ class ClubViewModel(
         listAssociations = listAssociations,
         listAssociationClubs = listAssociationClubs,
         onClubChosen = { pickedClubId.value = it.id },
+        onNoConnection = { snackbar.showNoConnection(analytics, AnalyticsScreen.CLUB) },
     )
 
     private val searchEvents = SearchEvents(viewModelScope, analytics, AnalyticsScreen.CLUB)
@@ -99,7 +104,7 @@ class ClubViewModel(
                 }
             }
         }
-        .catchUnavailable(ClubUiState.Error)
+        .catchUnavailable(ClubUiState.Error, onNoConnection = ::reportNoConnection)
 
     private val eventChannel = Channel<ClubEvent>()
     val events: Flow<ClubEvent> = eventChannel.receiveAsFlow()
@@ -153,8 +158,14 @@ class ClubViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        if (e is NoConnection) {
+            reportNoConnection()
+        }
         ClubUiState.Error
     }
+
+    /** The inline error stays; the snackbar says why, and its Retry is the screen's own. */
+    private fun reportNoConnection() = snackbar.showNoConnection(analytics, AnalyticsScreen.CLUB, onRetry = { onAction(ClubAction.RetryClicked) })
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

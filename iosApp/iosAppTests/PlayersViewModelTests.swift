@@ -53,6 +53,30 @@ struct PlayersViewModelTests {
         #expect(entryIds(viewModel) == ["a1", "a2"])
     }
 
+    @Test func noConnectionWhileASheetLoadsShowsTheErrorAndOneSnackbarWithTheSheetRetry() async {
+        var failing = true
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(
+            loadAssociations: { failing ? self.noConnection : self.success(self.associations) },
+            snackbar: snackbar,
+            analytics: analytics
+        )
+
+        viewModel.onAction(.associationRowClicked)
+        await waitUntil { viewModel.uiState.sheet?.content != .loading }
+
+        #expect(viewModel.uiState.sheet?.content == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "players"])])
+
+        failing = false
+        snackbar.performAction()
+        await waitUntil { viewModel.uiState.sheet?.content != .loading }
+
+        #expect(entryIds(viewModel) == ["a1", "a2"])
+    }
+
     @Test func choosingAnAssociationClosesTheSheetAndEnablesTheClubRow() async {
         let viewModel = await chooseAssociation(makeViewModel())
 
@@ -94,6 +118,57 @@ struct PlayersViewModelTests {
         await waitUntil { viewModel.uiState.list != .loading }
 
         #expect(playerIds(viewModel) == ["p1", "p2"])
+    }
+
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in self.noConnection }, snackbar: snackbar, analytics: analytics)))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(viewModel.uiState.list == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "players"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in self.unavailable }, snackbar: snackbar, analytics: analytics)))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(viewModel.uiState.list == .error)
+        #expect(snackbar.messages.isEmpty)
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.isEmpty)
+    }
+
+    @Test func theSnackbarRetryReloadsThePlayers() async {
+        var failing = true
+        let snackbar = SnackbarController()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            loadPlayers: { _ in failing ? self.noConnection : self.listed(self.lineup) },
+            snackbar: snackbar
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        failing = false
+        snackbar.performAction()
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(playerIds(viewModel) == ["p1", "p2"])
+    }
+
+    @Test func aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(loadPlayers: { _ in self.noConnection }, snackbar: snackbar, analytics: analytics)))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        viewModel.onAction(.retryClicked)
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        #expect(snackbar.messages.count == 1)
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
     }
 
     @Test func aClubWithoutTeamsShowsTheNoTeamsStateNotAnEmptyList() async {
@@ -259,30 +334,46 @@ struct PlayersViewModelTests {
         ])
     }
 
+    @Test func choosingMyPlayerFromSettingsReportsTheChoiceFromSettings() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(mode: .myPlayer, source: AnalyticsSource.settings, analytics: analytics)))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        await waitUntil { !analytics.events.isEmpty }
+
+        #expect(analytics.events == [LoggedEvent("my_player_selected", ["source": "settings"])])
+    }
+
     private func makeViewModel(
         mode: PlayersMode = .browse,
+        source: String = AnalyticsSource.home,
         loadAssociations: (() async throws -> DataResult)? = nil,
         loadClubs: ((String) async throws -> DataResult)? = nil,
         loadPlayers: ((String) async throws -> DataResult)? = nil,
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         setMyPlayer: @escaping (String) async throws -> Void = { _ in },
         setMyClub: @escaping (String) async throws -> Void = { _ in },
+        snackbar: SnackbarController? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) -> PlayersViewModel {
         PlayersViewModel(
             mode: mode,
+            source: source,
             loadAssociations: loadAssociations ?? { self.success(self.associations) },
             loadClubs: loadClubs ?? { _ in self.success(self.clubs) },
             loadPlayers: loadPlayers ?? { _ in self.listed(self.lineup) },
             rememberPlayer: rememberPlayer,
             setMyPlayer: setMyPlayer,
             setMyClub: setMyClub,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }
 
-    private func success(_ value: [Any]) -> DataResult { DataResultSuccess(value: value as NSArray) }
-    private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
-}
     private func listed(_ players: [LineupPlayer]) -> DataResult { DataResultSuccess(value: ClubPlayersListed(players: players)) }
     private var noTeams: DataResult { DataResultSuccess(value: ClubPlayersNoTeams.shared) }
+    private func success(_ value: [Any]) -> DataResult { DataResultSuccess(value: value as NSArray) }
+    private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+    private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
+}

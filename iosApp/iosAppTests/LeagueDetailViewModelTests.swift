@@ -148,6 +148,51 @@ struct LeagueDetailViewModelTests {
         #expect(rankingLoads == 0)
     }
 
+    @Test func noConnectionShowsTheErrorAndOneSnackbarAndEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar) { _ in self.offline }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "league_detail"])])
+    }
+
+    @Test func aFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar) { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        #expect(viewModel.uiState == .error)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func noConnectionOnTheFixturesAndRankingPagesShowsOneSnackbar() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(
+            analytics: analytics,
+            loadRanking: { _ in self.offline },
+            loadFixtures: { _ in self.offline },
+            snackbar: snackbar
+        ) { _ in self.twoTeamLeague() }
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+        viewModel.onAction(.tabSelected(.ranking))
+        await settleRanking(viewModel)
+
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+    }
+
     @Test func fixturesXttvCannotAnswerForLeaveTheRestOfTheLeague() async {
         let viewModel = makeViewModel(loadFixtures: { _ in
             DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil))
@@ -569,6 +614,7 @@ struct LeagueDetailViewModelTests {
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         loadRanking: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
         loadFixtures: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
+        snackbar: SnackbarController? = nil,
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> LeagueDetailViewModel {
         LeagueDetailViewModel(
@@ -580,10 +626,13 @@ struct LeagueDetailViewModelTests {
             loadRanking: loadRanking,
             observeUserContext: observeUserContext,
             rememberPlayer: rememberPlayer,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics,
             reportsScreenView: reportsScreenView
         )
     }
+
+    private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private func settleFixtures(_ viewModel: LeagueDetailViewModel) async {
         for _ in 0..<200 {

@@ -18,6 +18,11 @@
     <string name="core_section_expanded_cd">Expanded</string>
     <string name="core_section_collapsed_cd">Collapsed</string>
     <string name="core_section_retry_button">Try again</string>
+    <string name="core_snackbar_no_connection">No internet connection</string>
+    <string name="core_directory_associations_loading_cd">Loading Associations</string>
+    <string name="core_directory_clubs_loading_cd">Loading Clubs</string>
+    <string name="players_list_loading_cd">Loading Players</string>
+    <string name="core_directory_unavailable_body">This list can\'t be loaded right now.</string>
     <string name="home_empty_title">Welcome to MobTT</string>
     <string name="home_empty_body">Your results, form and next Fixture will show up here.</string>
     <string name="club_empty_title">No Club yet</string>
@@ -73,9 +78,6 @@
     <string name="settings_derived_from_player_hint">Derived from My Player, so it can\'t be edited.</string>
     <string name="settings_derived_from_club_hint">Derived from My Club, so it can\'t be edited.</string>
     <string name="settings_derived_none_hint">Appears once you choose My Player or My Club.</string>
-    <string name="settings_picker_player_title">Choose My Player</string>
-    <string name="settings_picker_club_title">Choose My Club</string>
-    <string name="settings_picker_back_cd">Back to Settings</string>
     <string name="club_hero_overline">Club</string>
     <string name="club_teams_title">Teams</string>
     <string name="club_players_title">Players</string>
@@ -189,6 +191,9 @@
     <string name="player_detail_teams_loading_cd">Loading Teams</string>
     <string name="player_detail_teams_unavailable_body">The Teams can\'t be loaded right now.</string>
     <string name="player_detail_rating_history_title">Rating history</string>
+    <string name="player_detail_rating_history_share_button_cd">Share Rating history</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – Rating history</string>
+    <string name="player_detail_rating_history_share_text">%1$s: Rating %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Loading Rating history</string>
     <string name="player_detail_rating_history_unavailable_body">The Rating history can\'t be loaded right now.</string>
     <string name="player_detail_rating_history_empty_body">No Rating history yet.</string>

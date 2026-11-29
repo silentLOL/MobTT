@@ -13,9 +13,12 @@ import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.lazySection
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
@@ -50,6 +53,7 @@ class LeagueDetailViewModel(
     private val getPlayerRanking: GetPlayerRankingUseCase,
     observeUserContext: ObserveUserContextUseCase,
     private val rememberPlayer: RememberPlayerUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
     reportsScreenView: Boolean = true,
 ) : ViewModel() {
@@ -72,9 +76,9 @@ class LeagueDetailViewModel(
 
     private val chosenFixtureList = MutableStateFlow<LeagueFixtureList?>(null)
 
-    private val fixtures = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Fixtures }) { getLeagueFixtures(leagueId) }
+    private val fixtures = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Fixtures }, onNoConnection = ::reportNoConnection) { getLeagueFixtures(leagueId) }
 
-    private val ranking = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Ranking }) { getPlayerRanking(leagueId) }
+    private val ranking = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Ranking }, onNoConnection = ::reportNoConnection) { getPlayerRanking(leagueId) }
 
     val uiState: StateFlow<LeagueDetailUiState> = combine(
         retry.restarting {
@@ -154,8 +158,17 @@ class LeagueDetailViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        if (e is NoConnection) {
+            reportNoConnection()
+        }
         LeagueDetailUiState.Error
     }
+
+    /**
+     * The League and its pages that failed together produce one snackbar (the controller drops a repeat). Its Retry
+     * reloads the League and only the pages already opened, as the inline retry does.
+     */
+    private fun reportNoConnection() = snackbar.showNoConnection(analytics, AnalyticsScreen.LEAGUE_DETAIL, onRetry = { onAction(LeagueDetailAction.RetryClicked) })
 
     private val LeagueDetailTab.analyticsValue: String
         get() = when (this) {

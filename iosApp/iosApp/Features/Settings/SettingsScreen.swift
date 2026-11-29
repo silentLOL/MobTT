@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsRoute: View {
     @Binding var appearance: AppearanceChoice
     let onOpenLicenses: () -> Void
+    let onChoosePlayer: () -> Void
+    let onChooseClub: () -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var viewModel = SettingsViewModel()
@@ -10,9 +12,6 @@ struct SettingsRoute: View {
     var body: some View {
         let state = viewModel.uiState
         SettingsScreen(state: state, appearance: $appearance, onAction: viewModel.onAction)
-            // Inside a picker the screen's own back arrow, the left-edge swipe and the VoiceOver escape step back first,
-            // so the system's back button (and its swipe) stays hidden until the picker is closed.
-            .navigationBarBackButtonHidden(state.picker != nil)
             .onAppear { viewModel.screenShown() }
             .task { await viewModel.observe() }
             .task {
@@ -20,6 +19,8 @@ struct SettingsRoute: View {
                     switch event {
                     case .openSupportLink(let url): openURL(url)
                     case .openLicenses: onOpenLicenses()
+                    case .openChoosePlayer: onChoosePlayer()
+                    case .openChooseClub: onChooseClub()
                     case .openPrivacyPolicy(let url): openURL(url)
                     }
                 }
@@ -35,11 +36,7 @@ struct SettingsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BatSpacing.lg) {
-                if let picker = state.picker {
-                    pickerContent(picker)
-                } else {
-                    mainContent
-                }
+                mainContent
             }
             .padding(.horizontal, BatSpacing.lg)
             .padding(.vertical, BatSpacing.lg)
@@ -47,26 +44,7 @@ struct SettingsScreen: View {
             .frame(maxWidth: .infinity)
         }
         .batBackground()
-        .overlay(alignment: .leading) { pickerBackSwipeStrip }
-        .modifier(PickerEscapeModifier(isActive: state.picker != nil) { onAction(.pickerBackClicked) })
     }
-
-    /// A thin strip at the left edge that stands in for the system's back swipe while a picker is open.
-    @ViewBuilder
-    private var pickerBackSwipeStrip: some View {
-        if state.picker != nil {
-            Color.clear
-                .frame(width: BatSpacing.lg)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: BatSpacing.md).onEnded { drag in
-                        if drag.translation.width > Self.backSwipeDistance { onAction(.pickerBackClicked) }
-                    }
-                )
-        }
-    }
-
-    private static let backSwipeDistance: CGFloat = 60
 
     @ViewBuilder
     private var mainContent: some View {
@@ -113,11 +91,11 @@ struct SettingsScreen: View {
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: BatSpacing.sm) {
             BatSectionHeaderView(title: String(localized: "settings_about_title"))
-            licensesRow
-            privacyRow
             if state.showSupportLink {
                 supportRow
             }
+            licensesRow
+            privacyRow
             dataSourceCredit
         }
     }
@@ -180,58 +158,6 @@ struct SettingsScreen: View {
         }
         .accessibilityHint(Text("settings_data_source_link_label"))
     }
-
-    @ViewBuilder
-    private func pickerContent(_ picker: SettingsPickerUi) -> some View {
-        if let drillDown = picker.playerDrillDown {
-            header(
-                title: drillDown.step == .player ? "settings_picker_player_title" : drillDown.step.title,
-                icon: .arrowBack,
-                accessibilityLabel: drillDown.step == .association ? "settings_picker_back_cd" : "player_picker_back_cd"
-            ) { onAction(.pickerBackClicked) }
-            PlayerDrillDownView(
-                drillDown: drillDown,
-                onQueryChange: { onAction(.pickerQueryChanged($0)) },
-                onEntryClick: { onAction(.pickerEntryClicked(id: $0)) }
-            )
-        } else {
-            header(title: "settings_picker_club_title", icon: .arrowBack, accessibilityLabel: "settings_picker_back_cd") {
-                onAction(.pickerBackClicked)
-            }
-            DirectoryPickerView(
-                query: picker.query,
-                onQueryChange: { onAction(.pickerQueryChanged($0)) },
-                sections: [DirectorySectionUi(title: nil, entries: picker.entries)],
-                onEntryClick: { _, entry in onAction(.pickerEntryClicked(id: entry.id)) }
-            )
-        }
-    }
-
-    private func header(title: LocalizedStringKey, icon: BatIcon, accessibilityLabel: String.LocalizationValue, onTap: @escaping () -> Void) -> some View {
-        HStack {
-            Text(title)
-                .batTextStyle(BatTypography.headline)
-                .foregroundStyle(BatColor.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: BatSpacing.sm)
-            BatIconButtonView(icon: icon, accessibilityText: String(localized: accessibilityLabel), action: onTap)
-        }
-    }
-}
-
-/// VoiceOver's two-finger scrub steps back inside a picker, and only there: elsewhere it still goes back a screen.
-private struct PickerEscapeModifier: ViewModifier {
-    let isActive: Bool
-    let action: () -> Void
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isActive {
-            content.accessibilityAction(.escape, action)
-        } else {
-            content
-        }
-    }
 }
 
 private let chosenPlayerState = SettingsUiState(
@@ -290,63 +216,4 @@ private let withSupportLinkState: SettingsUiState = {
         onAction: { _ in }
     )
     .dynamicTypeSize(.accessibility2)
-}
-
-#Preview("Club picker") {
-    @Previewable @State var appearance = AppearanceChoice.system
-    SettingsScreen(
-        state: SettingsUiState(
-            picker: SettingsPickerUi(
-                kind: .club,
-                query: "",
-                entries: [DirectoryEntryUi(id: "nussdorf", title: "Nussdorf TTC", subtitle: nil, selected: true)]
-            )
-        ),
-        appearance: $appearance,
-        onAction: { _ in }
-    )
-}
-
-#Preview("Player picker, Verband step") {
-    @Previewable @State var appearance = AppearanceChoice.system
-    SettingsScreen(
-        state: SettingsUiState(
-            picker: SettingsPickerUi(
-                kind: .player,
-                query: "",
-                entries: [],
-                playerDrillDown: PlayerDrillDownUi(
-                    step: .association,
-                    contextName: nil,
-                    query: "",
-                    entries: [
-                        DirectoryEntryUi(id: "wttv", title: "WTTV", subtitle: nil, selected: false),
-                        DirectoryEntryUi(id: "noettv", title: "NÖTTV", subtitle: nil, selected: false),
-                    ]
-                )
-            )
-        ),
-        appearance: $appearance,
-        onAction: { _ in }
-    )
-}
-
-#Preview("Player picker, Player step") {
-    @Previewable @State var appearance = AppearanceChoice.system
-    let entries = [
-        DirectoryEntryUi(id: "huber", title: "Michael Huber", subtitle: "TTC Olympic", selected: true),
-        DirectoryEntryUi(id: "gruber", title: "Anna Gruber", subtitle: "TTC Olympic", selected: false),
-    ]
-    SettingsScreen(
-        state: SettingsUiState(
-            picker: SettingsPickerUi(
-                kind: .player,
-                query: "",
-                entries: entries,
-                playerDrillDown: PlayerDrillDownUi(step: .player, contextName: "1. Landesliga Herren", query: "", entries: entries)
-            )
-        ),
-        appearance: $appearance,
-        onAction: { _ in }
-    )
 }

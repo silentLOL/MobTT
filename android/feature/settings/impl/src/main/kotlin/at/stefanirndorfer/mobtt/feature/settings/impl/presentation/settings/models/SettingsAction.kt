@@ -9,12 +9,6 @@ sealed interface SettingsAction {
 
     data object ChooseClubClicked : SettingsAction
 
-    data class PickerQueryChanged(val query: String) : SettingsAction
-
-    data class PickerEntryClicked(val id: String) : SettingsAction
-
-    data object PickerBackClicked : SettingsAction
-
     data class UsageConsentToggled(val allowed: Boolean) : SettingsAction
 
     data object LicensesClicked : SettingsAction

@@ -10,6 +10,11 @@
     <string name="core_section_expanded_cd">Kinyitva</string>
     <string name="core_section_collapsed_cd">Összecsukva</string>
     <string name="core_section_retry_button">Próbáld újra</string>
+    <string name="core_snackbar_no_connection">Nincs internetkapcsolat</string>
+    <string name="core_directory_associations_loading_cd">Szövetségek betöltése</string>
+    <string name="core_directory_clubs_loading_cd">Klubok betöltése</string>
+    <string name="players_list_loading_cd">Játékosok betöltése</string>
+    <string name="core_directory_unavailable_body">Ezt a listát most nem lehet betölteni.</string>
     <string name="home_empty_title">Üdv a MobTT-ben</string>
     <string name="home_empty_body">Az eredményeid, a formád és a következő találkozód itt jelenik meg.</string>
     <string name="club_empty_title">Még nincs klub</string>
@@ -65,9 +70,6 @@
     <string name="settings_derived_from_player_hint">A saját játékosból származik, ezért nem szerkeszthető.</string>
     <string name="settings_derived_from_club_hint">A saját klubból származik, ezért nem szerkeszthető.</string>
     <string name="settings_derived_none_hint">Akkor jelenik meg, ha kiválasztod a saját játékost vagy a saját klubot.</string>
-    <string name="settings_picker_player_title">Saját játékos kiválasztása</string>
-    <string name="settings_picker_club_title">Saját klub kiválasztása</string>
-    <string name="settings_picker_back_cd">Vissza a Beállításokhoz</string>
     <string name="club_hero_overline">Klub</string>
     <string name="club_teams_title">Csapatok</string>
     <string name="club_players_title">Játékosok</string>
@@ -181,6 +183,9 @@
     <string name="player_detail_teams_loading_cd">Csapatok betöltése</string>
     <string name="player_detail_teams_unavailable_body">A csapatok jelenleg nem tölthetők be.</string>
     <string name="player_detail_rating_history_title">Értékszámtörténet</string>
+    <string name="player_detail_rating_history_share_button_cd">Értékszámtörténet megosztása</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – értékszámtörténet</string>
+    <string name="player_detail_rating_history_share_text">%1$s: értékszám %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Értékszámtörténet betöltése</string>
     <string name="player_detail_rating_history_unavailable_body">Az értékszámtörténet jelenleg nem tölthető be.</string>
     <string name="player_detail_rating_history_empty_body">Még nincs értékszámtörténet.</string>

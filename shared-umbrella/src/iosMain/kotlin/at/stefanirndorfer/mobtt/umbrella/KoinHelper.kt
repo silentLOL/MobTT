@@ -18,6 +18,7 @@ import at.stefanirndorfer.mobtt.domain.club.GetFixtureDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
+import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueDetail
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
@@ -50,6 +51,7 @@ import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
 import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
+import at.stefanirndorfer.mobtt.domain.user.PlayerSearchResult
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
@@ -148,6 +150,12 @@ object KoinHelper : KoinComponent {
     suspend fun listAssociations(): DataResult<List<Association>> = dataResult { getListAssociationsUseCase().invoke() }
 
     suspend fun listAssociationClubs(associationId: String): DataResult<List<Club>> = dataResult { getListAssociationClubsUseCase().invoke(associationId) }
+
+    suspend fun listLeagues(associationId: String): DataResult<List<League>> = dataResult { getListLeaguesUseCase().invoke(associationId) }
+
+    suspend fun listLeaguePlayers(leagueId: String): DataResult<List<PlayerSearchResult>> = dataResult { getListLeaguePlayersUseCase().invoke(leagueId) }
+
+    suspend fun searchClubs(query: String): DataResult<List<Club>> = dataResult { getSearchClubsUseCase().invoke(query) }
 
     suspend fun listClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId) }
 

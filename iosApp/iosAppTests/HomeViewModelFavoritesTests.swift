@@ -131,6 +131,61 @@ struct HomeViewModelFavoritesTests {
         #expect(fixtures.reads.players == ["l1"])
     }
 
+    @Test func noConnectionWhileSearchingClubsShowsOneSnackbarAndOneEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(clubSearch: { _ in .noConnection }, snackbar: snackbar, analytics: analytics)
+
+        viewModel.onAction(.addFavoriteClicked)
+        await waitUntil { !snackbar.messages.isEmpty }
+
+        #expect(viewModel.uiState.picker?.clubs.isEmpty == true)
+        #expect(viewModel.uiState.picker?.failure == .noConnection)
+        #expect(snackbar.messages == [.noConnection()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "home"])])
+    }
+
+    @Test func aClubSearchThatFailsForAnotherReasonShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(clubSearch: { _ in .failed }, snackbar: snackbar)
+
+        viewModel.onAction(.addFavoriteClicked)
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(viewModel.uiState.picker?.clubs.isEmpty == true)
+        #expect(viewModel.uiState.picker?.failure == .unavailable)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func noConnectionWhileBrowsingPlayersShowsOneSnackbar() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let loaders = PlayerDrillDownLoaders(
+            associations: { .noConnection },
+            leagues: { _ in .noConnection },
+            players: { _ in .noConnection }
+        )
+        let viewModel = makeViewModel(snackbar: snackbar, playerLoaders: loaders, analytics: analytics)
+
+        viewModel.onAction(.addFavoriteClicked)
+        viewModel.onAction(.browsePlayersClicked)
+        await waitUntil { !snackbar.messages.isEmpty }
+
+        #expect(viewModel.uiState.picker?.playerDrillDown?.entries.isEmpty == true)
+        #expect(viewModel.uiState.picker?.playerDrillDown?.failure == .noConnection)
+        #expect(snackbar.messages == [.noConnection()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+    }
+
+    @Test func aPickerThatLoadedHasNoFailure() async {
+        let viewModel = makeViewModel(clubSearch: { _ in .loaded([]) })
+
+        viewModel.onAction(.addFavoriteClicked)
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(viewModel.uiState.picker?.failure == nil)
+    }
+
     @Test func dismissingThePickerClosesIt() {
         let viewModel = makeViewModel()
 
@@ -208,6 +263,8 @@ struct HomeViewModelFavoritesTests {
         resolved: [DataResult] = [],
         favorites: Set<AnyHashable> = [],
         clubs: [Club] = [],
+        clubSearch: ((String) async -> DirectoryLoad<Club>)? = nil,
+        snackbar: SnackbarController? = nil,
         playerLoaders: PlayerDrillDownLoaders = PlayerDrillDownFixtures().loaders,
         addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         removeFavorite: @escaping (Favorite) async throws -> Void = { _ in },
@@ -221,7 +278,8 @@ struct HomeViewModelFavoritesTests {
             addFavorite: addFavorite,
             removeFavorite: removeFavorite,
             playerLoaders: playerLoaders,
-            searchClubs: { _ in clubs },
+            searchClubs: clubSearch ?? { _ in .loaded(clubs) },
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics,
             searchSettle: searchSettle
         )

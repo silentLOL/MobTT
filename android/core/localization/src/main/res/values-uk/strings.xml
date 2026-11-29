@@ -10,6 +10,11 @@
     <string name="core_section_expanded_cd">Розгорнуто</string>
     <string name="core_section_collapsed_cd">Згорнуто</string>
     <string name="core_section_retry_button">Спробувати ще раз</string>
+    <string name="core_snackbar_no_connection">Немає з’єднання з інтернетом</string>
+    <string name="core_directory_associations_loading_cd">Завантаження асоціацій</string>
+    <string name="core_directory_clubs_loading_cd">Завантаження клубів</string>
+    <string name="players_list_loading_cd">Завантаження гравців</string>
+    <string name="core_directory_unavailable_body">Цей список зараз не вдається завантажити.</string>
     <string name="home_empty_title">Ласкаво просимо до MobTT</string>
     <string name="home_empty_body">Твої результати, форма та наступна зустріч з’являться тут.</string>
     <string name="club_empty_title">Клубу ще немає</string>
@@ -65,9 +70,6 @@
     <string name="settings_derived_from_player_hint">Походить від «Мій гравець», тому не редагується.</string>
     <string name="settings_derived_from_club_hint">Походить від «Мій клуб», тому не редагується.</string>
     <string name="settings_derived_none_hint">З’являється, коли обереш «Мій гравець» або «Мій клуб».</string>
-    <string name="settings_picker_player_title">Обрати мого гравця</string>
-    <string name="settings_picker_club_title">Обрати мій клуб</string>
-    <string name="settings_picker_back_cd">Назад до налаштувань</string>
     <string name="club_hero_overline">Клуб</string>
     <string name="club_teams_title">Команди</string>
     <string name="club_players_title">Гравці</string>
@@ -181,6 +183,9 @@
     <string name="player_detail_teams_loading_cd">Завантаження команд</string>
     <string name="player_detail_teams_unavailable_body">Команди зараз не вдається завантажити.</string>
     <string name="player_detail_rating_history_title">Історія рейтингу</string>
+    <string name="player_detail_rating_history_share_button_cd">Поділитися історією рейтингу</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – історія рейтингу</string>
+    <string name="player_detail_rating_history_share_text">%1$s: рейтинг %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Завантаження історії рейтингу</string>
     <string name="player_detail_rating_history_unavailable_body">Історію рейтингу зараз не вдається завантажити.</string>
     <string name="player_detail_rating_history_empty_body">Історії рейтингу ще немає.</string>

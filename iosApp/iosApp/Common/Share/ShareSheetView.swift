@@ -19,6 +19,14 @@ struct ShareContent: Identifiable, Equatable {
     let text: String
     var image: UIImage?
     var id: String { subject + "\n" + text }
+
+    /// The `caption` with the `image`, or the full `textOnly` when the picture could not be drawn.
+    static func choosing(textOnly: ShareContent, caption: ShareContent, image: UIImage?) -> ShareContent {
+        guard let image else { return textOnly }
+        var content = caption
+        content.image = image
+        return content
+    }
 }
 
 private final class ShareTextItem: NSObject, UIActivityItemSource {

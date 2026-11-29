@@ -1,22 +1,16 @@
 package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
@@ -32,6 +26,7 @@ import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeS
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeUiState
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.FavoritePickerSheet
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.FavoriteRowView
+import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.HomeSkeletonView
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.MySelectionView
 import org.koin.androidx.compose.koinViewModel
 
@@ -65,7 +60,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     if (state.isLoading) {
-        LoadingView(modifier)
+        HomeSkeletonView(stringResource(R.string.home_loading_cd), modifier)
     } else {
         Column(
             modifier = modifier
@@ -124,17 +119,6 @@ fun HomeScreen(
             onClubClick = { onAction(HomeAction.PickerClubClicked(it)) },
             onBackClick = { onAction(HomeAction.PickerBackClicked) },
             onDismiss = { onAction(HomeAction.PickerDismissed) },
-        )
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.home_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
         )
     }
 }

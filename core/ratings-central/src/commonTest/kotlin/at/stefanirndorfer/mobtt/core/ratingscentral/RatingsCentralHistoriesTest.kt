@@ -1,6 +1,7 @@
 package at.stefanirndorfer.mobtt.core.ratingscentral
 
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.rating.Rating
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingUpdate
@@ -20,12 +21,18 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.TestTimeSource
 
+private class OfflineFailure : Exception("offline")
+
 private class FakeRatingsCentral(var body: String = RatingsCentralSamples.HISTORY_163468) {
     val requests = mutableListOf<String>()
     var failing = false
+    var offline = false
     val client = HttpClient(
         MockEngine { request ->
             requests += request.url.toString()
+            if (offline) {
+                throw OfflineFailure()
+            }
             if (failing || request.url.toString() != RatingsCentralSamples.HISTORY_URL_163468) {
                 respond("", HttpStatusCode.ServiceUnavailable)
             } else {
@@ -38,7 +45,7 @@ private class FakeRatingsCentral(var body: String = RatingsCentralSamples.HISTOR
 class RatingsCentralHistoriesTest {
     private val ratingsCentral = FakeRatingsCentral()
     private val timeSource = TestTimeSource()
-    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource)
+    private val histories = RatingsCentralHistories(ratingsCentral.client, RatingsCentralSamples.HOST, timeSource, isOffline = { it is OfflineFailure })
 
     private val recorded = RatingHistory(
         listOf(
@@ -90,6 +97,30 @@ class RatingsCentralHistoriesTest {
         ratingsCentral.failing = true
 
         assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468") }
+    }
+
+    @Test
+    fun anOfflineDeviceIsNoConnection() = runTest {
+        ratingsCentral.offline = true
+
+        assertFailsWith<NoConnection> { histories.getRatingHistory("163468") }
+    }
+
+    @Test
+    fun aServerErrorIsNotNoConnection() = runTest {
+        ratingsCentral.failing = true
+
+        val thrown = assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468") }
+        assertEquals(false, thrown is NoConnection)
+    }
+
+    @Test
+    fun anOfflineRefreshServesTheHeldHistory() = runTest {
+        histories.getRatingHistory("163468")
+        timeSource += 25.hours
+        ratingsCentral.offline = true
+
+        assertEquals(recorded, histories.getRatingHistory("163468"))
     }
 
     @Test

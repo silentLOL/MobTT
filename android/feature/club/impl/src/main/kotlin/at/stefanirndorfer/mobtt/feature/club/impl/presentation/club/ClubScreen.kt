@@ -3,12 +3,10 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.club
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +44,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.models.ClubU
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.preview.clubOverviewLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.preview.clubOverviewNoTeamsPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.preview.clubOverviewPreview
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.views.ClubSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.views.TeamRowView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -78,7 +77,7 @@ fun ClubScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        ClubUiState.Loading -> LoadingView(modifier)
+        ClubUiState.Loading -> ClubSkeletonView(stringResource(R.string.club_loading_cd), modifier)
         is ClubUiState.NoClub -> PickClubView(state.picker, onAction, modifier)
         ClubUiState.Error -> MessageView(
             title = stringResource(R.string.club_error_title),
@@ -89,17 +88,6 @@ fun ClubScreen(
             modifier = modifier,
         )
         is ClubUiState.Content -> ContentView(state.overview, state.isFavorite, onAction, modifier)
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.club_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 

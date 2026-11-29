@@ -382,6 +382,7 @@ struct PlayerDetailViewModelTests {
         favorites: [Set<AnyHashable>] = [],
         addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         removeFavorite: @escaping (Favorite) async throws -> Void = { _ in },
+        snackbar: SnackbarController? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
     ) -> PlayerDetailViewModel {
         PlayerDetailViewModel(
@@ -400,9 +401,64 @@ struct PlayerDetailViewModelTests {
             },
             addFavorite: addFavorite,
             removeFavorite: removeFavorite,
+            snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
     }
+
+    @Test func noConnectionOnSeveralSectionsShowsOneSnackbarAndOneEvent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(loadClub: { _ in self.offline }, loadTeams: { _ in self.offline }, snackbar: snackbar, analytics: analytics)
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .unavailable)
+        #expect(detail.teams == .unavailable)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" } == [LoggedEvent("no_connection_shown", ["screen": "player_detail"])])
+    }
+
+    @Test func aSectionFailureThatIsNotNoConnectionShowsNoSnackbar() async {
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(loadClub: { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }, snackbar: snackbar)
+
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .unavailable)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func theSnackbarRetryReloadsTheUnavailableSectionsOnly() async {
+        var clubOffline = true
+        var teamReads = 0
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(
+            loadClub: { _ in clubOffline ? self.offline : DataResultSuccess(value: PlayerClub(clubName: "TTC Olympic", associationCode: "WTTV")) },
+            loadTeams: { _ -> DataResult in
+                teamReads += 1
+                return DataResultSuccess(value: PlayerTeams(teams: [Team(id: "t1", name: "TTC Olympic 1", clubId: "1", leagueId: "l1")], rcPoints: 1992, ageGroup: "U171"))
+            },
+            snackbar: snackbar
+        )
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+        let teamReadsBefore = teamReads
+
+        clubOffline = false
+        snackbar.performAction()
+        await settle(viewModel)
+
+        guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
+        #expect(detail.club == .loaded(PlayerClubUi(clubName: "TTC Olympic", associationName: "WTTV")))
+        #expect(teamReads == teamReadsBefore)
+    }
+
+    private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 
     private func settle(_ viewModel: PlayerDetailViewModel) async {
         await waitUntil {

@@ -1,13 +1,11 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.players
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -15,10 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubRows
@@ -45,6 +43,7 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.previe
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.preview.playersNoClubPreview
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.preview.playersNoMatchesPreview
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.preview.playersUnavailablePreview
+import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.views.PlayersListSkeletonView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -53,10 +52,11 @@ fun PlayersRoute(
     onOpenPlayer: (String) -> Unit,
     modifier: Modifier = Modifier,
     mode: PlayersMode = PlayersMode.Browse,
+    source: String = AnalyticsSource.HOME,
     onChosen: () -> Unit = {},
     viewModel: PlayersViewModel = koinViewModel(
-        key = mode.name,
-        parameters = { parametersOf(mode) },
+        key = "${mode.name}-$source",
+        parameters = { parametersOf(mode, source) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -107,15 +107,7 @@ private fun PlayersList(state: PlayersUiState, onAction: (PlayersAction) -> Unit
             title = stringResource(R.string.core_tab_players_label),
             body = stringResource(R.string.players_pick_club_body),
         )
-        PlayersListUi.Loading -> {
-            val loadingLabel = stringResource(R.string.player_detail_loading_cd)
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    modifier = Modifier.semantics { contentDescription = loadingLabel },
-                    color = BatDesign.colors.brand,
-                )
-            }
-        }
+        PlayersListUi.Loading -> PlayersListSkeletonView(stringResource(R.string.players_list_loading_cd))
         PlayersListUi.Unavailable -> Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
@@ -131,14 +123,14 @@ private fun PlayersList(state: PlayersUiState, onAction: (PlayersAction) -> Unit
                 onClick = { onAction(PlayersAction.RetryClicked) },
             )
         }
-        is PlayersListUi.Loaded -> DirectoryPickerView(
-            query = state.query,
         PlayersListUi.NoTeams -> BatEmptyState(
             icon = BatIcon.Search,
             title = stringResource(R.string.players_no_teams_title),
             body = stringResource(R.string.players_no_teams_body),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        is PlayersListUi.Loaded -> DirectoryPickerView(
+            query = state.query,
             onQueryChange = { onAction(PlayersAction.QueryChanged(it)) },
             sections = listOf(DirectorySectionUi(title = null, entries = list.entries.map { it.toDirectoryEntry() })),
             onEntryClick = { _, entry -> onAction(PlayersAction.PlayerClicked(entry.id)) },

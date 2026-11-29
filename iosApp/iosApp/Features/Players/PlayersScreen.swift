@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 struct PlayersRoute: View {
@@ -9,6 +10,7 @@ struct PlayersRoute: View {
 
     init(
         mode: PlayersMode = .browse,
+        source: String = AnalyticsSource.home,
         onOpenPlayer: @escaping (String) -> Void = { _ in },
         onChooseClub: @escaping (String) -> Void = { _ in },
         onDone: @escaping () -> Void = {}
@@ -16,7 +18,7 @@ struct PlayersRoute: View {
         self.onOpenPlayer = onOpenPlayer
         self.onChooseClub = onChooseClub
         self.onDone = onDone
-        _viewModel = State(initialValue: PlayersViewModel(mode: mode))
+        _viewModel = State(initialValue: PlayersViewModel(mode: mode, source: source))
     }
 
     var body: some View {
@@ -87,18 +89,13 @@ struct PlayersScreen: View {
                 message: String(localized: "players_pick_club_body")
             )
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("club_loading_cd"))
-                .frame(maxWidth: .infinity)
+            PlayersListSkeletonView(loadingLabel: String(localized: "players_list_loading_cd"))
         case .error:
             VStack(spacing: BatSpacing.md) {
                 BatEmptyStateView(icon: .search, title: String(localized: "players_error_title"), message: String(localized: "players_error_body"))
                 BatPrimaryButtonView(title: String(localized: "club_error_retry_button")) { onAction(.retryClicked) }
             }
             .onAppear { AccessibilityNotification.Announcement(String(localized: "players_error_body")).post() }
-        case .players(let players):
-            BatTextFieldView(
         case .noTeams:
             BatEmptyStateView(
                 icon: .search,
@@ -106,6 +103,8 @@ struct PlayersScreen: View {
                 message: String(localized: "players_no_teams_body")
             )
             .onAppear { AccessibilityNotification.Announcement(String(localized: "players_no_teams_title")).post() }
+        case .players(let players):
+            BatTextFieldView(
                 text: Binding(get: { state.query }, set: { onAction(.queryChanged($0)) }),
                 label: String(localized: "core_search_label"),
                 placeholder: String(localized: "players_search_placeholder"),

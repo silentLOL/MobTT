@@ -16,9 +16,12 @@ data object LeagueTabDestination : GlobalAppDestination
 @Serializable
 data class ClubDetailDestination(val clubId: String) : GlobalAppDestination
 
-/** The Association → Club search where choosing a Club makes it My Club; pushed from Home's choose prompt. */
+/**
+ * The Association → Club search where choosing a Club makes it My Club; pushed from Home's choose prompt and from
+ * Settings. [fromSettings] only tells analytics where the choice was made.
+ */
 @Serializable
-data object ChooseClubDestination : GlobalAppDestination
+data class ChooseClubDestination(val fromSettings: Boolean = false) : GlobalAppDestination
 
 @Serializable
 data class TeamDetailDestination(val teamId: String) : GlobalAppDestination
@@ -49,7 +52,7 @@ fun GlobalNavigator.navigateToLeagueDetail(leagueId: String, highlightTeamId: St
 /** The League of [teamId], opened from that Team's screen: the Team is highlighted and its row is not a link. */
 fun GlobalNavigator.navigateToLeagueDetailFromTeam(leagueId: String, teamId: String) = navigate(LeagueDetailDestination(leagueId, highlightTeamId = teamId, openedFromTeamId = teamId))
 
-fun GlobalNavigator.navigateToChooseClub() = navigate(ChooseClubDestination)
+fun GlobalNavigator.navigateToChooseClub(fromSettings: Boolean = false) = navigate(ChooseClubDestination(fromSettings))
 
 fun GlobalNavigator.navigateToFixtureDetail(fixtureId: String) = navigate(FixtureDetailDestination(fixtureId))
 

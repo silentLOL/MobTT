@@ -38,7 +38,7 @@ private val sharedModules = listOf(
 
 /** Shared settings derived from the build's [AppConfig]. */
 private fun configModule(config: AppConfig): Module = module {
-    single { RatingHistoryAvailability(config.ratingHistoryEnabled) }
+    single { RatingHistoryAvailability(config.ratingHistoryEnabled, config.ratingHistoryShareEnabled) }
     single { RatingHistoryExplanation(config.ratingsCentralExplanationUrl) }
     single { FixtureLinks(config.linksHost, config.fixtureSharingEnabled) }
     single { SupportLink(config.supportUrl) }

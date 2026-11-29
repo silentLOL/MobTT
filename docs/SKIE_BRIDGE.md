@@ -6,7 +6,8 @@ Facts about the `Shared` framework that the generated Swift does not confess. Ve
 
 - A Kotlin exception thrown from a `suspend` function reaches Swift as an `NSError`. `catch is DataUnavailable` compiles and never matches. `scripts/check-conventions.sh` rejects it.
 - An error inside a `Flow` ends the app (`fatalError` in SKIE's iterator). Swift cannot catch it.
-- So a call that can fail with `DataUnavailable` returns `DataResult` (`Success(value)` or `Unavailable(error)`), built in `shared-umbrella/.../DataResult.kt` and exposed through `KoinHelper`. Swift matches it with `onEnum(of:)`. Flows are wrapped with `asDataResult()`, single calls with `dataResult { }`.
+- So a call that can fail with `DataUnavailable` returns `DataResult` (`Success(value)`, `Unavailable(error)`, or `NoConnection(error)` when the device has no internet connection), built in `shared-umbrella/.../DataResult.kt` and exposed through `KoinHelper`. Swift matches it with `onEnum(of:)`. Flows are wrapped with `asDataResult()`, single calls with `dataResult { }`.
+- `NoConnection` is a subclass of `DataUnavailable` in Kotlin, so Android's existing `catch (e: DataUnavailable)` still catches it. In Swift it is its own case: a switch that does not care about the difference writes `case .unavailable, .noConnection:`.
 - Add a `KoinHelper` wrapper for every new use case that can throw `DataUnavailable`; the use case itself stays unchanged for Android.
 
 ## Types

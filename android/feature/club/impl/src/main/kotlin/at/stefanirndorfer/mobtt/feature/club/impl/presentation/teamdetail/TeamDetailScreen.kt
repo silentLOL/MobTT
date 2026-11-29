@@ -3,12 +3,10 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +41,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.previe
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailNoLeaguePreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.preview.teamDetailPreview
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.views.TeamLeagueCardView
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -75,20 +74,9 @@ fun TeamDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        TeamDetailUiState.Loading -> LoadingView(modifier)
+        TeamDetailUiState.Loading -> TeamDetailSkeletonView(stringResource(R.string.team_detail_loading_cd), modifier)
         TeamDetailUiState.Error -> ErrorView(onRetry = { onAction(TeamDetailAction.RetryClicked) }, modifier = modifier)
         is TeamDetailUiState.Content -> ContentView(state.detail, state.isFavorite, onAction, modifier)
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.team_detail_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 

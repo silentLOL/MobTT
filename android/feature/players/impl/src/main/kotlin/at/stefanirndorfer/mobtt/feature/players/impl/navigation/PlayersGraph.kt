@@ -2,6 +2,7 @@ package at.stefanirndorfer.mobtt.feature.players.impl.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToClubDetail
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToTeamDetail
 import at.stefanirndorfer.mobtt.feature.navigation.GlobalNavigator
@@ -17,10 +18,11 @@ fun EntryProviderScope<NavKey>.playersGraph(navigator: GlobalNavigator) {
     entry<PlayersDestination> {
         PlayersRoute(onOpenPlayer = navigator::navigateToPlayerDetail)
     }
-    entry<ChoosePlayerDestination> {
+    entry<ChoosePlayerDestination> { destination ->
         PlayersRoute(
             onOpenPlayer = navigator::navigateToPlayerDetail,
             mode = PlayersMode.ChooseMine,
+            source = if (destination.fromSettings) AnalyticsSource.SETTINGS else AnalyticsSource.HOME,
             onChosen = navigator::goBack,
         )
     }

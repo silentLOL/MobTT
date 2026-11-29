@@ -29,6 +29,7 @@ fun PlayerRankingSectionView(
         loadingLabel = stringResource(R.string.league_detail_ranking_loading_cd),
         unavailableText = stringResource(R.string.league_detail_ranking_unavailable_body),
         modifier = modifier,
+        skeleton = { PlayerRankingPageSkeletonView(stringResource(R.string.league_detail_ranking_loading_cd)) },
     ) { rows ->
         if (rows.isEmpty()) {
             SectionMessage(stringResource(R.string.league_detail_ranking_empty_body))

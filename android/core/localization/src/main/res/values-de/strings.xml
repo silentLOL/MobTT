@@ -18,6 +18,11 @@
     <string name="core_section_expanded_cd">Aufgeklappt</string>
     <string name="core_section_collapsed_cd">Zugeklappt</string>
     <string name="core_section_retry_button">Erneut versuchen</string>
+    <string name="core_snackbar_no_connection">Keine Internetverbindung</string>
+    <string name="core_directory_associations_loading_cd">Verbände werden geladen</string>
+    <string name="core_directory_clubs_loading_cd">Vereine werden geladen</string>
+    <string name="players_list_loading_cd">Spieler werden geladen</string>
+    <string name="core_directory_unavailable_body">Diese Liste kann gerade nicht geladen werden.</string>
     <string name="home_empty_title">Willkommen bei MobTT</string>
     <string name="home_empty_body">Deine Ergebnisse, Form und nächste Begegnung erscheinen hier.</string>
     <string name="club_empty_title">Noch kein Verein</string>
@@ -73,9 +78,6 @@
     <string name="settings_derived_from_player_hint">Aus Mein Spieler abgeleitet und daher nicht änderbar.</string>
     <string name="settings_derived_from_club_hint">Aus Mein Verein abgeleitet und daher nicht änderbar.</string>
     <string name="settings_derived_none_hint">Erscheint, sobald du Mein Spieler oder Mein Verein wählst.</string>
-    <string name="settings_picker_player_title">Mein Spieler wählen</string>
-    <string name="settings_picker_club_title">Mein Verein wählen</string>
-    <string name="settings_picker_back_cd">Zurück zu den Einstellungen</string>
     <string name="club_hero_overline">Verein</string>
     <string name="club_teams_title">Mannschaften</string>
     <string name="club_players_title">Spieler</string>
@@ -189,6 +191,9 @@
     <string name="player_detail_teams_loading_cd">Mannschaften werden geladen</string>
     <string name="player_detail_teams_unavailable_body">Die Mannschaften können gerade nicht geladen werden.</string>
     <string name="player_detail_rating_history_title">Ratingverlauf</string>
+    <string name="player_detail_rating_history_share_button_cd">Ratingverlauf teilen</string>
+    <string name="player_detail_rating_history_share_subject">%1$s – Ratingverlauf</string>
+    <string name="player_detail_rating_history_share_text">%1$s: Rating %2$d ±%3$d</string>
     <string name="player_detail_rating_history_loading_cd">Ratingverlauf wird geladen</string>
     <string name="player_detail_rating_history_unavailable_body">Der Ratingverlauf kann gerade nicht geladen werden.</string>
     <string name="player_detail_rating_history_empty_body">Noch kein Ratingverlauf.</string>

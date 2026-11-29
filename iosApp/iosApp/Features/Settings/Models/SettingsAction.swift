@@ -3,9 +3,6 @@ import Foundation
 enum SettingsAction {
     case choosePlayerClicked
     case chooseClubClicked
-    case pickerQueryChanged(String)
-    case pickerEntryClicked(id: String)
-    case pickerBackClicked
     case appearanceSelected(AppearanceChoice)
     case usageConsentToggled(Bool)
     case supportClicked
@@ -14,6 +11,8 @@ enum SettingsAction {
 }
 
 enum SettingsEvent: Equatable {
+    case openChoosePlayer
+    case openChooseClub
     case openSupportLink(URL)
     case openLicenses
     case openPrivacyPolicy(URL)

@@ -10,14 +10,18 @@ struct FixtureShareImageTests {
         let played = FixtureDetailPreviewData.played
         let scheduled = FixtureDetailPreviewData.scheduled
 
-        let finishedImage = try #require(FixtureShareImageView.render(detail: played, link: "https://links.mobtt.example/f/464821", scale: 2))
-        let scheduledImage = try #require(FixtureShareImageView.render(detail: scheduled, link: "https://links.mobtt.example/f/464821", scale: 2))
+        let finishedImage = try #require(render(played, link: "https://links.mobtt.example/f/464821"))
+        let scheduledImage = try #require(render(scheduled, link: "https://links.mobtt.example/f/464821"))
 
-        #expect(finishedImage.size.width == FixtureShareImageView.width)
+        #expect(finishedImage.size.width == ShareImage.width)
         #expect(finishedImage.size.height > scheduledImage.size.height)
     }
 
     @Test func withoutALinkTheImageIsStillDrawn() {
-        #expect(FixtureShareImageView.render(detail: FixtureDetailPreviewData.scheduled, link: nil, scale: 2) != nil)
+        #expect(render(FixtureDetailPreviewData.scheduled, link: nil) != nil)
+    }
+
+    private func render(_ detail: FixtureDetailUi, link: String?) -> UIImage? {
+        ShareImage.render(link: link, scale: 2) { FixtureShareCardView(detail: detail) }
     }
 }

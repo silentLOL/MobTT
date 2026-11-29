@@ -31,6 +31,7 @@ final class LeagueDetailViewModel {
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     /// The Players of the loaded ranking, by ID, so a tapped one can be saved before their screen opens.
     @ObservationIgnored private var rankedPlayers: [String: Player] = [:]
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
     private let reportsScreenView: Bool
@@ -44,6 +45,7 @@ final class LeagueDetailViewModel {
         loadRanking: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerRanking(leagueId: $0) },
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
         reportsScreenView: Bool = true
     ) {
@@ -56,6 +58,7 @@ final class LeagueDetailViewModel {
         self.loadRanking = loadRanking
         self.observeUserContext = observeUserContext
         self.rememberPlayer = rememberPlayer
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.leagueDetail)
     }
@@ -127,9 +130,19 @@ final class LeagueDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? LeagueDetail).map { .content(withSections($0.toUi(highlightTeamId: highlightTeamId, openedFromTeamId: openedFromTeamId, onlyTeamFixtures: onlyTeamFixtures))) } ?? .error
             case .unavailable: uiState = .error
+            case .noConnection:
+                uiState = .error
+                reportNoConnection()
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.
+        }
+    }
+
+    /// The League and its pages that failed together produce one snackbar (the controller drops a repeat). Its Retry reloads the League and only the pages already opened, as the inline retry does.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.leagueDetail)
         }
     }
 
@@ -183,6 +196,9 @@ final class LeagueDetailViewModel {
             switch onEnum(of: result) {
             case .success(let success): return (success.value as? [Item]).map { .loaded(map($0)) } ?? .unavailable
             case .unavailable: return .unavailable
+            case .noConnection:
+                reportNoConnection()
+                return .unavailable
             }
         } catch {
             // Only cancellation can throw now.
