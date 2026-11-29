@@ -71,7 +71,7 @@ final class ClubViewModel {
             for await result in observeUserContext {
                 loadTask?.cancel()
                 switch onEnum(of: result) {
-                case .unavailable:
+                case .unavailable, .noConnection:
                     clubId = nil
                     uiState = .error
                 case .success(let success):
@@ -149,7 +149,7 @@ final class ClubViewModel {
             guard !Task.isCancelled else { return }
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? ClubOverview).map { .content($0.toUi(isFavorite: isFavoriteClub(clubId))) } ?? .error
-            case .unavailable: uiState = .error
+            case .unavailable, .noConnection: uiState = .error
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

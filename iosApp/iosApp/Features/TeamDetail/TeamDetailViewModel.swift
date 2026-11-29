@@ -118,7 +118,7 @@ final class TeamDetailViewModel {
                 let detail = success.value as? TeamDetail
                 clubId = detail?.team.clubId
                 uiState = detail.map { .content($0.toUi(isFavorite: isFavoriteTeam)) } ?? .error
-            case .unavailable: uiState = .error
+            case .unavailable, .noConnection: uiState = .error
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

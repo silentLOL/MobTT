@@ -79,7 +79,7 @@ final class FixtureDetailViewModel {
             guard !Task.isCancelled else { return }
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? FixtureDetail).map { .content($0.toUi(canShare: sharingEnabled)) } ?? .error
-            case .unavailable: uiState = .error
+            case .unavailable, .noConnection: uiState = .error
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

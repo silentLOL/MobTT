@@ -122,7 +122,7 @@ final class LeagueDetailViewModel {
             guard !Task.isCancelled else { return }
             switch onEnum(of: result) {
             case .success(let success): uiState = (success.value as? LeagueDetail).map { .content(withSections($0.toUi(highlightTeamId: highlightTeamId, openedFromTeamId: openedFromTeamId, onlyTeamFixtures: onlyTeamFixtures))) } ?? .error
-            case .unavailable: uiState = .error
+            case .unavailable, .noConnection: uiState = .error
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.
@@ -178,7 +178,7 @@ final class LeagueDetailViewModel {
             guard !Task.isCancelled else { return nil }
             switch onEnum(of: result) {
             case .success(let success): return (success.value as? [Item]).map { .loaded(map($0)) } ?? .unavailable
-            case .unavailable: return .unavailable
+            case .unavailable, .noConnection: return .unavailable
             }
         } catch {
             // Only cancellation can throw now.

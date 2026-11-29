@@ -96,7 +96,7 @@ final class SettingsViewModel {
             switch onEnum(of: result) {
             case .success(let success): apply((success.value as? UserContext) ?? UserContextNone.shared)
             // Home shows the failure; Settings falls back to nothing chosen until a later emission.
-            case .unavailable: apply(UserContextNone.shared)
+            case .unavailable, .noConnection: apply(UserContextNone.shared)
             }
         }
     }

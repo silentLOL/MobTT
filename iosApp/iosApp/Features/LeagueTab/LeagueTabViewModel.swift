@@ -38,7 +38,7 @@ final class LeagueTabViewModel {
             switch onEnum(of: result) {
             case .success(let success):
                 uiState = (success.value as? MyTeams).map(Self.state(of:)) ?? .unavailable
-            case .unavailable:
+            case .unavailable, .noConnection:
                 uiState = .unavailable
             }
         }

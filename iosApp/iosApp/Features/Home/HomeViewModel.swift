@@ -128,7 +128,7 @@ final class HomeViewModel {
         for await result in observeUserContext {
             switch onEnum(of: result) {
             case .success(let success): selection = (success.value as? UserContext)?.toSelectionUi() ?? .none
-            case .unavailable: selection = .unavailable
+            case .unavailable, .noConnection: selection = .unavailable
             }
             hasSelection = true
         }
@@ -138,7 +138,7 @@ final class HomeViewModel {
         for await result in observeHomeFavorites {
             switch onEnum(of: result) {
             case .success(let success): favorites = (success.value as? [ResolvedFavorite])?.map { $0.toUi() } ?? []
-            case .unavailable: favorites = []
+            case .unavailable, .noConnection: favorites = []
             }
             hasFavorites = true
         }

@@ -1,6 +1,8 @@
 package at.stefanirndorfer.mobtt.core.ratingscentral
 
+import at.stefanirndorfer.mobtt.core.network.isNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.rating.RatingHistoryRepository
 import co.touchlab.kermit.Logger
@@ -24,13 +26,14 @@ import kotlin.time.TimeSource
 /**
  * Rating histories from Ratings Central's history export (ADR-0010), asked for one Player at a time and only when the
  * user opens the section. Each history is held in memory for [freshFor]; a failed refresh serves the held one, and
- * identical concurrent requests share one call. With nothing held, a failure throws [DataUnavailable].
+ * identical concurrent requests share one call. With nothing held, a failure throws [DataUnavailable], or [NoConnection] when the device is offline.
  */
 class RatingsCentralHistories(
     private val client: HttpClient,
     private val host: String,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     private val freshFor: Duration = 24.hours,
+    private val isOffline: (Throwable) -> Boolean = Throwable::isNoConnection,
 ) : RatingHistoryRepository {
     private class Held(val history: RatingHistory, val storedAt: TimeMark)
 
@@ -69,7 +72,11 @@ class RatingsCentralHistories(
             val fallback = cached?.history
             log.w(e) { "Rating history of Ratings Central ID $ratingsCentralId failed; ${fallback?.let { "serving the held one" } ?: "nothing held"}" }
             if (fallback == null) {
-                val unavailable = DataUnavailable("Ratings Central is unavailable for $ratingsCentralId", e)
+                val message = "Ratings Central is unavailable for $ratingsCentralId"
+                val unavailable = when {
+                    isOffline(e) -> NoConnection(message, e)
+                    else -> DataUnavailable(message, e)
+                }
                 pending.completeExceptionally(unavailable)
                 throw unavailable
             }

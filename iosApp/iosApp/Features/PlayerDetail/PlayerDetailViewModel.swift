@@ -274,7 +274,7 @@ final class PlayerDetailViewModel {
             guard !Task.isCancelled else { return nil }
             switch onEnum(of: result) {
             case .success(let success): return .loaded(map(success.value as? Item))
-            case .unavailable: return .unavailable
+            case .unavailable, .noConnection: return .unavailable
             }
         } catch {
             // Only cancellation can throw now.

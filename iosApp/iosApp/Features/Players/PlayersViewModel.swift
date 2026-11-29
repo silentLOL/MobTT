@@ -248,7 +248,7 @@ final class PlayersViewModel {
         guard let result = try? await load() else { return .failed }
         switch onEnum(of: result) {
         case .success(let success): return map(success.value).map { .ready($0) } ?? .failed
-        case .unavailable: return .failed
+        case .unavailable, .noConnection: return .failed
         }
     }
 }
