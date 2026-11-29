@@ -28,8 +28,8 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | Event | Parameters | Sent when |
 |---|---|---|
 | `screen_view` | `screen` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. |
-| `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. |
-| `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. |
+| `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. `settings` when the choose screen was opened from Settings. |
+| `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. `settings` when the choose screen was opened from Settings. |
 | `favorite_toggled` | `kind` (`player`, `club`, `team`), `enabled` | A Favorite is added (`true`) or removed (`false`). |
 | `detail_opened` | `kind`, `from` | A Player, Team, League or Club screen is opened from another screen. |
 | `search_performed` | `screen`, `query_length` | The user stopped typing in a search field for a moment and the query is not blank. |

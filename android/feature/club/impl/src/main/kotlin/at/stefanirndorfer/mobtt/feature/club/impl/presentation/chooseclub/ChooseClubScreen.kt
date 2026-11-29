@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubRows
@@ -23,12 +24,14 @@ import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatEmptyState
 import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @Composable
 fun ChooseClubRoute(
     onChosen: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ChooseClubViewModel = koinViewModel(),
+    source: String = AnalyticsSource.HOME,
+    viewModel: ChooseClubViewModel = koinViewModel(key = source, parameters = { parametersOf(source) }),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ObserveAsEvents(viewModel.events) { event ->

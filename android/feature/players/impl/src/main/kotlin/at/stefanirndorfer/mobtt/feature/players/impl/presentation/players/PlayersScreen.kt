@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubRows
@@ -51,10 +52,11 @@ fun PlayersRoute(
     onOpenPlayer: (String) -> Unit,
     modifier: Modifier = Modifier,
     mode: PlayersMode = PlayersMode.Browse,
+    source: String = AnalyticsSource.HOME,
     onChosen: () -> Unit = {},
     viewModel: PlayersViewModel = koinViewModel(
-        key = mode.name,
-        parameters = { parametersOf(mode) },
+        key = "${mode.name}-$source",
+        parameters = { parametersOf(mode, source) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

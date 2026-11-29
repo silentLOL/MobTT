@@ -1,9 +1,10 @@
 package at.stefanirndorfer.mobtt.feature.club.impl.presentation.chooseclub
 
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
+import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
-import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyClubUseCase
@@ -33,7 +34,7 @@ class ChooseClubViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), snackbar, analytics)
+    private fun viewModel(source: String = AnalyticsSource.HOME) = ChooseClubViewModel(ListAssociationsUseCase(data), ListAssociationClubsUseCase(data), SetMyClubUseCase(data), source, snackbar, analytics)
 
     @Test
     fun choosingAnAssociationThenAClubSavesMyClubAndFinishes() = runTest {
@@ -95,5 +96,17 @@ class ChooseClubViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun choosingFromSettingsReportsTheChoiceFromSettings() = runTest {
+        val viewModel = viewModel(AnalyticsSource.SETTINGS)
+
+        viewModel.onAction(ChooseClubAction.AssociationRowClicked)
+        viewModel.onAction(ChooseClubAction.PickerEntryClicked("a1"))
+        viewModel.onAction(ChooseClubAction.ClubRowClicked)
+        viewModel.onAction(ChooseClubAction.PickerEntryClicked("c1"))
+
+        assertEquals(LoggedEvent("my_club_selected", mapOf("source" to "settings")), analytics.events.last())
     }
 }

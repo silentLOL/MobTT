@@ -11,12 +11,15 @@ data object PlayersDestination : GlobalAppDestination
 @Serializable
 data class PlayerDetailDestination(val playerId: String) : GlobalAppDestination
 
-/** The Players search where tapping a Player makes them My Player; pushed from Home's choose prompt. */
+/**
+ * The Players search where tapping a Player makes them My Player; pushed from Home's choose prompt and from Settings.
+ * [fromSettings] only tells analytics where the choice was made.
+ */
 @Serializable
-data object ChoosePlayerDestination : GlobalAppDestination
+data class ChoosePlayerDestination(val fromSettings: Boolean = false) : GlobalAppDestination
 
 fun GlobalNavigator.navigateToPlayers() = navigateTopLevel(PlayersDestination)
 
 fun GlobalNavigator.navigateToPlayerDetail(playerId: String) = navigate(PlayerDetailDestination(playerId))
 
-fun GlobalNavigator.navigateToChoosePlayer() = navigate(ChoosePlayerDestination)
+fun GlobalNavigator.navigateToChoosePlayer(fromSettings: Boolean = false) = navigate(ChoosePlayerDestination(fromSettings))

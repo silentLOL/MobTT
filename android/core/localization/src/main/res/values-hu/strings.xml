@@ -66,9 +66,6 @@
     <string name="settings_derived_from_player_hint">A saját játékosból származik, ezért nem szerkeszthető.</string>
     <string name="settings_derived_from_club_hint">A saját klubból származik, ezért nem szerkeszthető.</string>
     <string name="settings_derived_none_hint">Akkor jelenik meg, ha kiválasztod a saját játékost vagy a saját klubot.</string>
-    <string name="settings_picker_player_title">Saját játékos kiválasztása</string>
-    <string name="settings_picker_club_title">Saját klub kiválasztása</string>
-    <string name="settings_picker_back_cd">Vissza a Beállításokhoz</string>
     <string name="club_hero_overline">Klub</string>
     <string name="club_teams_title">Csapatok</string>
     <string name="club_players_title">Játékosok</string>

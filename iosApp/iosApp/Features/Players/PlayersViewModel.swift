@@ -8,6 +8,7 @@ import Shared
 @Observable
 final class PlayersViewModel {
     private let mode: PlayersMode
+    private let source: String
 
     private struct Choice {
         let id: String
@@ -49,6 +50,7 @@ final class PlayersViewModel {
 
     init(
         mode: PlayersMode = .browse,
+        source: String = AnalyticsSource.home,
         loadAssociations: @escaping () async throws -> DataResult = { try await KoinHelper.shared.listAssociations() },
         loadClubs: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listAssociationClubs(associationId: $0) },
         loadPlayers: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listClubPlayers(clubId: $0) },
@@ -60,6 +62,7 @@ final class PlayersViewModel {
         searchSettle: Duration = .seconds(1)
     ) {
         self.mode = mode
+        self.source = source
         self.loadAssociations = loadAssociations
         self.loadClubs = loadClubs
         self.loadPlayers = loadPlayers
@@ -221,7 +224,7 @@ final class PlayersViewModel {
         Task {
             if mode == .myClub {
                 guard (try? await setMyClub(club.id)) != nil else { return }
-                analytics.myClubSelected(source: AnalyticsSource.home)
+                analytics.myClubSelected(source: source)
                 eventStream.yield(.done)
             } else {
                 eventStream.yield(.clubChosen(clubId: club.id))
@@ -236,7 +239,7 @@ final class PlayersViewModel {
                 // A failed save keeps the screen open so the Player can be tapped again.
                 guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil,
                       (try? await setMyPlayer(playerId)) != nil else { return }
-                analytics.myPlayerSelected(source: AnalyticsSource.home)
+                analytics.myPlayerSelected(source: source)
                 eventStream.yield(.done)
             } else {
                 try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))

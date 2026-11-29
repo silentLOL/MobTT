@@ -15,7 +15,7 @@ private val visitScope = named("playerDetailVisitScope")
 
 val playersModule = module {
     single(visitScope) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
-    viewModel { params -> PlayersViewModel(params.get<PlayersMode>(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> PlayersViewModel(params.get<PlayersMode>(), params.get<String>(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params ->
         PlayerDetailViewModel(
             params.get<String>(),

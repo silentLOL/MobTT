@@ -3,17 +3,16 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.chooseclub
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsScreen
-import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.analytics.myClubSelected
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
-import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
-import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyClubUseCase
@@ -46,6 +45,7 @@ class ChooseClubViewModel(
     listAssociations: ListAssociationsUseCase,
     listAssociationClubs: ListAssociationClubsUseCase,
     private val setMyClub: SetMyClubUseCase,
+    private val source: String,
     private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
@@ -83,7 +83,7 @@ class ChooseClubViewModel(
         viewModelScope.launch {
             try {
                 setMyClub(club.id)
-                analytics.myClubSelected(AnalyticsSource.HOME)
+                analytics.myClubSelected(source)
                 eventChannel.send(ChooseClubEvent.Chosen)
             } catch (e: CancellationException) {
                 throw e

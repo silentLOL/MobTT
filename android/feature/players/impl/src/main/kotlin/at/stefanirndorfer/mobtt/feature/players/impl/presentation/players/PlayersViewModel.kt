@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsKind
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsScreen
-import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
@@ -13,11 +12,11 @@ import at.stefanirndorfer.mobtt.core.analytics.myPlayerSelected
 import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
-import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
+import at.stefanirndorfer.mobtt.domain.club.ClubPlayers
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
@@ -55,6 +54,7 @@ private data class PlayersListState(val query: String = "", val list: PlayersLis
  */
 class PlayersViewModel(
     private val mode: PlayersMode,
+    private val source: String,
     listAssociations: ListAssociationsUseCase,
     listAssociationClubs: ListAssociationClubsUseCase,
     private val listClubPlayers: ListClubPlayersUseCase,
@@ -182,7 +182,7 @@ class PlayersViewModel(
                 }
                 PlayersMode.ChooseMine -> {
                     setMyPlayer(playerId)
-                    analytics.myPlayerSelected(AnalyticsSource.HOME)
+                    analytics.myPlayerSelected(source)
                     eventChannel.send(PlayersEvent.Chosen)
                 }
             }

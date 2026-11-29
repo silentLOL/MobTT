@@ -334,8 +334,20 @@ struct PlayersViewModelTests {
         ])
     }
 
+    @Test func choosingMyPlayerFromSettingsReportsTheChoiceFromSettings() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(mode: .myPlayer, source: AnalyticsSource.settings, analytics: analytics)))
+        await waitUntil { viewModel.uiState.list != .loading }
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        await waitUntil { !analytics.events.isEmpty }
+
+        #expect(analytics.events == [LoggedEvent("my_player_selected", ["source": "settings"])])
+    }
+
     private func makeViewModel(
         mode: PlayersMode = .browse,
+        source: String = AnalyticsSource.home,
         loadAssociations: (() async throws -> DataResult)? = nil,
         loadClubs: ((String) async throws -> DataResult)? = nil,
         loadPlayers: ((String) async throws -> DataResult)? = nil,
@@ -347,6 +359,7 @@ struct PlayersViewModelTests {
     ) -> PlayersViewModel {
         PlayersViewModel(
             mode: mode,
+            source: source,
             loadAssociations: loadAssociations ?? { self.success(self.associations) },
             loadClubs: loadClubs ?? { _ in self.success(self.clubs) },
             loadPlayers: loadPlayers ?? { _ in self.listed(self.lineup) },
@@ -358,9 +371,9 @@ struct PlayersViewModelTests {
         )
     }
 
+    private func listed(_ players: [LineupPlayer]) -> DataResult { DataResultSuccess(value: ClubPlayersListed(players: players)) }
+    private var noTeams: DataResult { DataResultSuccess(value: ClubPlayersNoTeams.shared) }
     private func success(_ value: [Any]) -> DataResult { DataResultSuccess(value: value as NSArray) }
     private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
     private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
 }
-    private func listed(_ players: [LineupPlayer]) -> DataResult { DataResultSuccess(value: ClubPlayersListed(players: players)) }
-    private var noTeams: DataResult { DataResultSuccess(value: ClubPlayersNoTeams.shared) }

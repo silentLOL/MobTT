@@ -1,5 +1,6 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.players
 
+import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetKind
@@ -51,8 +52,8 @@ private class FakeDirectory :
     UserSelectionRepository {
     var unavailable = false
     var offline = false
-    val remembered = mutableListOf<Player>()
     val clubsWithoutTeams = mutableSetOf<String>()
+    val remembered = mutableListOf<Player>()
     val saved = mutableListOf<UserSelection>()
 
     private val clubs = listOf(Club("c1", "TTC Olympic", "a1"), Club("c2", "Nussdorf TTC", "a1"), Club("c3", "Linz AG", "a2"))
@@ -112,8 +113,9 @@ class PlayersViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(mode: PlayersMode = PlayersMode.Browse) = PlayersViewModel(
+    private fun viewModel(mode: PlayersMode = PlayersMode.Browse, source: String = AnalyticsSource.HOME) = PlayersViewModel(
         mode = mode,
+        source = source,
         listAssociations = ListAssociationsUseCase(data),
         listAssociationClubs = ListAssociationClubsUseCase(data),
         listClubPlayers = ListClubPlayersUseCase(data),
@@ -185,8 +187,6 @@ class PlayersViewModelTest {
     }
 
     @Test
-    fun changingTheAssociationClearsClubAndSearch() = runTest {
-    @Test
     fun aClubWithoutTeamsShowsTheNoTeamsStateAndFailureStillShowsUnavailable() = runTest {
         data.clubsWithoutTeams += "c1"
         val viewModel = viewModel()
@@ -201,6 +201,8 @@ class PlayersViewModelTest {
         assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
     }
 
+    @Test
+    fun changingTheAssociationClearsClubAndSearch() = runTest {
         val viewModel = viewModel()
         viewModel.pickClub()
         viewModel.onAction(PlayersAction.QueryChanged("zoe"))
@@ -353,5 +355,15 @@ class PlayersViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun choosingMyPlayerFromSettingsReportsTheChoiceFromSettings() = runTest {
+        val viewModel = viewModel(PlayersMode.ChooseMine, AnalyticsSource.SETTINGS)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(LoggedEvent("my_player_selected", mapOf("source" to "settings")), analytics.events.last())
     }
 }

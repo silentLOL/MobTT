@@ -1,6 +1,6 @@
 # ADR-0012: Settings as a pushed destination on Android
 
-**Status:** Accepted
+**Status:** Accepted. The My Player and My Club pickers inside Settings are superseded by [ADR-0014](0014-settings-reuses-the-choose-flows.md).
 **Date:** 2026-11-07
 **Deciders:** Tech Lead
 

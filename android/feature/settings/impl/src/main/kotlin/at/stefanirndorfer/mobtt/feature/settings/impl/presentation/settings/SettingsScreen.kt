@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,15 +28,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
-import at.stefanirndorfer.mobtt.core.ui.directory.DirectoryPickerView
-import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryEntryUi
-import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectorySectionUi
-import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
-import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconView
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSecondaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSectionHeader
@@ -45,23 +39,26 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSelectableRow
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSwitchRow
 import at.stefanirndorfer.mobtt.feature.settings.api.Appearance
 import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.DerivedFrom
-import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.PickerKind
 import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.SettingsAction
 import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.SettingsEvent
-import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.SettingsPickerUi
 import at.stefanirndorfer.mobtt.feature.settings.impl.presentation.settings.models.SettingsUiState
 import co.touchlab.kermit.Logger
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun SettingsRoute(onOpenLicenses: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
+fun SettingsRoute(
+    onOpenLicenses: () -> Unit,
+    onChoosePlayer: () -> Unit,
+    onChooseClub: () -> Unit,
+    viewModel: SettingsViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Back, from the system or the shell's chevron, steps out of an open picker before it leaves Settings.
-    BackHandler(enabled = uiState.picker != null) { viewModel.onAction(SettingsAction.PickerBackClicked) }
     val context = LocalContext.current
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             SettingsEvent.OpenLicenses -> onOpenLicenses()
+            SettingsEvent.OpenChoosePlayer -> onChoosePlayer()
+            SettingsEvent.OpenChooseClub -> onChooseClub()
             is SettingsEvent.OpenSupportLink -> context.openInBrowser(event.url)
             is SettingsEvent.OpenPrivacyPolicy -> context.openInBrowser(event.url)
         }
@@ -92,11 +89,7 @@ fun SettingsScreen(
             .padding(vertical = BatDesign.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
     ) {
-        if (state.picker != null) {
-            PickerContent(picker = state.picker, onAction = onAction)
-        } else {
-            MainContent(state = state, onAction = onAction)
-        }
+        MainContent(state = state, onAction = onAction)
     }
 }
 
@@ -203,58 +196,6 @@ private fun DataSourceCredit() {
 private const val XTTV_WEBSITE = "https://oettv.xttv.at"
 
 @Composable
-private fun PickerContent(picker: SettingsPickerUi, onAction: (SettingsAction) -> Unit) {
-    val title = when (picker.step) {
-        PlayerStep.ASSOCIATION -> stringResource(R.string.core_drilldown_association_title)
-        PlayerStep.LEAGUE -> stringResource(R.string.core_drilldown_league_title)
-        PlayerStep.PLAYER -> stringResource(R.string.core_drilldown_player_title)
-        null -> stringResource(R.string.settings_picker_club_title)
-    }
-    // Inside the drill-down, back goes up one step; from its first step and from the Club picker it returns to Settings.
-    val backDescription = if (picker.step == PlayerStep.LEAGUE || picker.step == PlayerStep.PLAYER) {
-        stringResource(R.string.core_drilldown_back_cd)
-    } else {
-        stringResource(R.string.settings_picker_back_cd)
-    }
-    PickerHeader(
-        title = title,
-        icon = BatIcon.ArrowBack,
-        iconContentDescription = backDescription,
-        onIconClick = { onAction(SettingsAction.PickerBackClicked) },
-    )
-    if (picker.breadcrumb != null) {
-        Text(text = picker.breadcrumb, color = BatDesign.colors.textSecondary, style = BatDesign.typography.caption)
-    }
-    DirectoryPickerView(
-        query = picker.query,
-        onQueryChange = { onAction(SettingsAction.PickerQueryChanged(it)) },
-        sections = listOf(DirectorySectionUi(title = null, entries = picker.entries)),
-        onEntryClick = { _, entry -> onAction(SettingsAction.PickerEntryClicked(entry.id)) },
-        entryRole = if (picker.step == PlayerStep.ASSOCIATION || picker.step == PlayerStep.LEAGUE) Role.Button else Role.RadioButton,
-    )
-}
-
-@Composable
-private fun PickerHeader(
-    title: String,
-    icon: Int,
-    iconContentDescription: String,
-    onIconClick: () -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-            color = BatDesign.colors.textPrimary,
-            style = BatDesign.typography.headline,
-        )
-        BatIconButton(icon = icon, contentDescription = iconContentDescription, onClick = onIconClick)
-    }
-}
-
-@Composable
 private fun ChoiceRow(
     title: String,
     value: String?,
@@ -347,49 +288,6 @@ private fun SettingsScreenLongNamePreview() {
             state = chosenPlayerState.copy(
                 myPlayerName = "Katharina Habsburg-Lothringen-Esterházy",
                 derivedClubName = "Union Tischtennisclub St. Pölten Nord-West",
-            ),
-            onAction = {},
-        )
-    }
-}
-
-@BatScreenPreview
-@Composable
-private fun SettingsScreenPickerPreview() {
-    BatPreviewSurface {
-        SettingsScreen(
-            state = SettingsUiState(
-                picker = SettingsPickerUi(
-                    kind = PickerKind.PLAYER,
-                    query = "",
-                    entries = listOf(
-                        DirectoryEntryUi("huber", "Michael Huber", "TTC Olympic", selected = true),
-                        DirectoryEntryUi("gruber", "Anna Gruber", "TTC Olympic", selected = false),
-                    ),
-                    step = PlayerStep.PLAYER,
-                    breadcrumb = "Wiener Tischtennisverband (WTTV) › 1. Landesliga Herren",
-                ),
-            ),
-            onAction = {},
-        )
-    }
-}
-
-@BatScreenPreview
-@Composable
-private fun SettingsScreenAssociationStepPreview() {
-    BatPreviewSurface {
-        SettingsScreen(
-            state = SettingsUiState(
-                picker = SettingsPickerUi(
-                    kind = PickerKind.PLAYER,
-                    query = "",
-                    entries = listOf(
-                        DirectoryEntryUi("wttv", "Wiener Tischtennisverband (WTTV)", null, selected = false),
-                        DirectoryEntryUi("noettv", "Niederösterreichischer Tischtennisverband (NÖTTV)", null, selected = false),
-                    ),
-                    step = PlayerStep.ASSOCIATION,
-                ),
             ),
             onAction = {},
         )
