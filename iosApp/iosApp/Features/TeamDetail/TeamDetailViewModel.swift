@@ -20,6 +20,7 @@ final class TeamDetailViewModel {
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private var clubId: String?
+    @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
 
@@ -30,6 +31,7 @@ final class TeamDetailViewModel {
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
+        snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.teamId = teamId
@@ -38,6 +40,7 @@ final class TeamDetailViewModel {
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
         self.rememberPlayer = rememberPlayer
+        self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.teamDetail)
     }
@@ -108,6 +111,13 @@ final class TeamDetailViewModel {
         }
     }
 
+    /// The inline error stays; the snackbar says why, and its Retry is the screen's own.
+    private func reportNoConnection() {
+        if snackbar.show(.noConnection(onRetry: { [weak self] in self?.onAction(.retryClicked) })) {
+            analytics.noConnectionShown(screen: AnalyticsScreen.teamDetail)
+        }
+    }
+
     private func load() async {
         uiState = .loading
         do {
@@ -118,7 +128,10 @@ final class TeamDetailViewModel {
                 let detail = success.value as? TeamDetail
                 clubId = detail?.team.clubId
                 uiState = detail.map { .content($0.toUi(isFavorite: isFavoriteTeam)) } ?? .error
-            case .unavailable, .noConnection: uiState = .error
+            case .unavailable: uiState = .error
+            case .noConnection:
+                uiState = .error
+                reportNoConnection()
             }
         } catch {
             // Only cancellation can throw now, and the load that replaced this one owns the state.

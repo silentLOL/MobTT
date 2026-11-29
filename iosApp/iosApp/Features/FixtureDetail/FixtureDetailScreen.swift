@@ -52,10 +52,7 @@ struct FixtureDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("fixture_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            FixtureDetailSkeletonView(loadingLabel: String(localized: "fixture_detail_loading_cd"))
         case .error:
             ScrollView {
                 VStack(spacing: BatSpacing.md) {

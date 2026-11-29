@@ -2,6 +2,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
@@ -34,6 +36,7 @@ import kotlin.test.assertTrue
 class TeamDetailViewModelTest {
     private val data = FakeClubData()
     private val analytics = RecordingAnalyticsTracker()
+    private val snackbar = SnackbarController()
 
     @Before
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -49,6 +52,7 @@ class TeamDetailViewModelTest {
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
             rememberPlayer = RememberPlayerUseCase(data),
+            snackbar = snackbar,
             analytics = analytics,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -65,6 +69,53 @@ class TeamDetailViewModelTest {
         viewModel.onAction(TeamDetailAction.RetryClicked)
 
         assertIs<TeamDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun noConnectionShowsTheErrorAndOneSnackbarAndEvent() = runTest {
+        data.unavailable = true
+        data.offline = true
+
+        val viewModel = viewModel()
+
+        assertEquals(TeamDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(listOf(LoggedEvent("no_connection_shown", mapOf("screen" to "team_detail"))), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun aFailureThatIsNotNoConnectionShowsNoSnackbar() = runTest {
+        data.unavailable = true
+
+        val viewModel = viewModel()
+
+        assertEquals(TeamDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), analytics.events.filter { it.name == "no_connection_shown" })
+    }
+
+    @Test
+    fun theSnackbarRetryReloadsTheTeam() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        data.unavailable = false
+        snackbar.messages.single().onAction?.invoke()
+
+        assertIs<TeamDetailUiState.Content>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun aRetryThatFailsAgainWhileTheSnackbarIsUpAddsNoSecondOne() = runTest {
+        data.unavailable = true
+        data.offline = true
+        val viewModel = viewModel()
+
+        viewModel.onAction(TeamDetailAction.RetryClicked)
+
+        assertEquals(1, snackbar.messages.size)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
     }
 
     @Test

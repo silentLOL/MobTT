@@ -8,10 +8,14 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
+import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
+import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
+import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
@@ -38,6 +42,7 @@ class TeamDetailViewModel(
     private val addFavorite: AddFavoriteUseCase,
     private val removeFavorite: RemoveFavoriteUseCase,
     private val rememberPlayer: RememberPlayerUseCase,
+    private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     init {
@@ -106,7 +111,17 @@ class TeamDetailViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        if (e is NoConnection) {
+            reportNoConnection()
+        }
         TeamDetailUiState.Error
+    }
+
+    /** The inline error stays; the snackbar says why, and its Retry is the screen's own. */
+    private fun reportNoConnection() {
+        if (snackbar.show(SnackbarMessage.noConnection(onRetry = { onAction(TeamDetailAction.RetryClicked) }))) {
+            analytics.noConnectionShown(AnalyticsScreen.TEAM_DETAIL)
+        }
     }
 
     private companion object {

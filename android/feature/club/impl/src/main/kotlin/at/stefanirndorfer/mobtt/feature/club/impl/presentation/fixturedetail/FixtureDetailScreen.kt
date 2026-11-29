@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +70,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.pre
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.preview.fixtureDetailNoVenuePreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.preview.fixtureDetailPlayedPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.preview.fixtureDetailScheduledPreview
+import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.views.FixtureDetailSkeletonView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.views.FixtureShareImage
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.views.MatchRowView
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.views.qrCode
@@ -162,20 +161,9 @@ fun FixtureDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     when (state) {
-        FixtureDetailUiState.Loading -> LoadingView(modifier)
+        FixtureDetailUiState.Loading -> FixtureDetailSkeletonView(stringResource(R.string.fixture_detail_loading_cd), modifier)
         FixtureDetailUiState.Error -> ErrorView(onRetry = { onAction(FixtureDetailAction.RetryClicked) }, modifier = modifier)
         is FixtureDetailUiState.Content -> ContentView(state.detail, state.canShare, onAction, modifier)
-    }
-}
-
-@Composable
-private fun LoadingView(modifier: Modifier = Modifier) {
-    val loadingLabel = stringResource(R.string.fixture_detail_loading_cd)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { contentDescription = loadingLabel },
-            color = BatDesign.colors.brand,
-        )
     }
 }
 

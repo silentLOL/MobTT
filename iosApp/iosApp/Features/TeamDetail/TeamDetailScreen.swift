@@ -39,10 +39,7 @@ struct TeamDetailScreen: View {
     var body: some View {
         switch state {
         case .loading:
-            ProgressView()
-                .tint(BatColor.brand)
-                .accessibilityLabel(Text("team_detail_loading_cd"))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            TeamDetailSkeletonView(loadingLabel: String(localized: "team_detail_loading_cd"))
         case .error:
             ScrollView {
                 VStack(spacing: BatSpacing.md) {
