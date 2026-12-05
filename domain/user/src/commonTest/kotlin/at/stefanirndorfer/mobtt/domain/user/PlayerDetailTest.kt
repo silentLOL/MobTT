@@ -48,7 +48,7 @@ private class PlayerDirectory(
 
     override suspend fun getTeam(id: String) = teams.firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsFail) {
             throw DataUnavailable("XTTV unreachable")
         }
@@ -162,5 +162,16 @@ class PlayerDetailTest {
     @Test
     fun unreachableTeamListFailsThePlayerTeams() = runTest {
         assertFailsWith<DataUnavailable> { getPlayerTeams(directory(teamsFail = true))(anna) }
+    }
+
+    @Test
+    fun aForcedReadLetsAFailingLineupFailInsteadOfDroppingItsTeam() = runTest {
+        val directory = directory(
+            teams = listOf(first, second),
+            lineups = mapOf("t1" to inLineup, "t2" to inLineup),
+            failingLineups = setOf("t1"),
+        )
+
+        assertFailsWith<DataUnavailable> { getPlayerTeams(directory)(anna, forceRefresh = true) }
     }
 }

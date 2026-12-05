@@ -17,7 +17,7 @@ struct PlayerDetailRoute: View {
     }
 
     var body: some View {
-        PlayerDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction, webPage: $webPage)
+        PlayerDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction, webPage: $webPage, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .onAppear { viewModel.loadIfNeeded() }
             .task { await viewModel.observe() }
@@ -48,6 +48,8 @@ struct PlayerDetailScreen: View {
     let state: PlayerDetailUiState
     let onAction: (PlayerDetailAction) -> Void
     var webPage: Binding<WebPage?> = .constant(nil)
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     var body: some View {
         switch state {
@@ -64,7 +66,7 @@ struct PlayerDetailScreen: View {
             }
             .onAppear { AccessibilityNotification.Announcement(String(localized: "player_detail_unavailable_body")).post() }
         case .content(let detail):
-            ContentView(detail: detail, onAction: onAction, webPage: webPage)
+            ContentView(detail: detail, onAction: onAction, webPage: webPage, onRefresh: onRefresh)
         }
     }
 }
@@ -73,6 +75,7 @@ private struct ContentView: View {
     let detail: PlayerDetailUi
     let onAction: (PlayerDetailAction) -> Void
     let webPage: Binding<WebPage?>
+    let onRefresh: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -111,6 +114,8 @@ private struct ContentView: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
         .sheet(isPresented: Binding(get: { detail.ratingInfoShown }, set: { if !$0 { onAction(.ratingInfoDismissed) } })) {
             BatInfoSheetView(
                 title: String(localized: "player_detail_rating_info_title"),

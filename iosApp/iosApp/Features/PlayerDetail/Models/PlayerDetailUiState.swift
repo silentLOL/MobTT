@@ -30,6 +30,8 @@ struct PlayerDetailUi: Equatable {
     var ratingHistory: RatingHistorySectionUi?
     /// While the Rating history's explanation is open.
     var ratingInfoShown = false
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 }
 
 /// The Rating after one Rating update, so Ratings Central's unrated default before the first one never appears.

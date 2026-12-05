@@ -97,7 +97,7 @@ private class FakeData :
 
     override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
 
-    override suspend fun getTeams(clubId: String): List<Team> = read(teams)
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = read(teams)
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = read(emptyList())
 

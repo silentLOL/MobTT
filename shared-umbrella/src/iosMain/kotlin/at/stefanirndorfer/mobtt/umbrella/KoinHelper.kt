@@ -131,6 +131,12 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadPlayerTeams(player: Player): DataResult<PlayerTeams> = dataResult { get<GetPlayerTeamsUseCase>().invoke(player) }
 
+    /** A Refresh of [loadPlayerClub]: asks XTTV again, and answers a failure instead of the stale Club. */
+    suspend fun refreshPlayerClub(player: Player): DataResult<PlayerClub?> = dataResult { get<GetPlayerClubUseCase>().invoke(player, forceRefresh = true) }
+
+    /** A Refresh of [loadPlayerTeams]. */
+    suspend fun refreshPlayerTeams(player: Player): DataResult<PlayerTeams> = dataResult { get<GetPlayerTeamsUseCase>().invoke(player, forceRefresh = true) }
+
     /** The developer's tip page, or null when none is set (or it is not an `https://` address): Settings then has no coffee row. */
     fun supportUrl(): String? = get<SupportLink>().url
 
@@ -180,6 +186,9 @@ object KoinHelper : KoinComponent {
     suspend fun loadRatingsCentralId(playerId: String, leagueIds: List<String>): DataResult<String?> = dataResult { get<GetRatingsCentralIdUseCase>().invoke(playerId, leagueIds) }
 
     suspend fun loadRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId) }
+
+    /** A Refresh of [loadRatingHistory]: asks Ratings Central again, and answers a failure instead of the held history. */
+    suspend fun refreshRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId, forceRefresh = true) }
 
     /** One visit to Player detail for the Review prompt (ADR-0013). */
     fun startRatingHistoryVisit(): RatingHistoryVisit = get<RatingHistoryVisits>().start()

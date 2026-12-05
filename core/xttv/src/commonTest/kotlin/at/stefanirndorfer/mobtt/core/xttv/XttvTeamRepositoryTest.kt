@@ -94,14 +94,17 @@ class XttvTeamRepositoryTest {
     }
 
     @Test
-    fun aForcedLineupAsksXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+    fun aForcedTeamListAndLineupAskXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+        repository.getTeams("140")
         repository.getLineup("501")
+        repository.getTeams("140", forceRefresh = true)
         repository.getLineup("501", forceRefresh = true)
 
-        assertEquals(2, xttv.requests.count { it == XttvSamples.TEAM_501_URL })
+        assertEquals(listOf(XttvSamples.CLUB_140_URL, XttvSamples.TEAM_501_URL, XttvSamples.CLUB_140_URL, XttvSamples.TEAM_501_URL), xttv.requests)
 
         xttv.failing = true
 
+        assertFailsWith<DataUnavailable> { repository.getTeams("140", forceRefresh = true) }
         assertFailsWith<DataUnavailable> { repository.getLineup("501", forceRefresh = true) }
     }
 }

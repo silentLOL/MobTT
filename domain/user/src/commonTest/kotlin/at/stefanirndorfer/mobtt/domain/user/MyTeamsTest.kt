@@ -67,7 +67,7 @@ private class MyTeamsDirectory(
         return teams.firstOrNull { it.id == id }
     }
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsUnavailable) {
             throw when {
                 offline -> NoConnection("No connection")

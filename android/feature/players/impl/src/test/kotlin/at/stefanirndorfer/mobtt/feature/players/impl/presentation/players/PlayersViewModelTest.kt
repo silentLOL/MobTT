@@ -78,7 +78,7 @@ private class FakeDirectory :
 
     override suspend fun getTeam(id: String): Team? = null
 
-    override suspend fun getTeams(clubId: String): List<Team> = read(teamsOf(clubId))
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = read(teamsOf(clubId))
 
     private fun teamsOf(clubId: String) = listOf(Team("t-$clubId", "Team", clubId, "l1")).filter { clubId !in clubsWithoutTeams }
 

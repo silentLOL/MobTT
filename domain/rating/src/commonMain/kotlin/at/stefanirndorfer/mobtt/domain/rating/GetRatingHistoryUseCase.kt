@@ -19,6 +19,6 @@ class GetRatingHistoryUseCase(
     val explanationUrl: String
         get() = explanation.url
 
-    /** Throws [DataUnavailable] when Ratings Central cannot answer and nothing is held. */
-    suspend operator fun invoke(ratingsCentralId: String): RatingHistory = ratingHistoryRepository.getRatingHistory(ratingsCentralId)
+    /** Throws [DataUnavailable] when Ratings Central cannot answer and nothing is held; a [forceRefresh] throws even when something is held. */
+    suspend operator fun invoke(ratingsCentralId: String, forceRefresh: Boolean = false): RatingHistory = ratingHistoryRepository.getRatingHistory(ratingsCentralId, forceRefresh)
 }

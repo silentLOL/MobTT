@@ -17,7 +17,7 @@ import kotlin.random.Random
  * through three seasons, starting from Ratings Central's unrated default.
  */
 class FakeRatingHistories : RatingHistoryRepository {
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory {
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory {
         val seed = abs(ratingsCentralId.hashCode())
         return when (seed % 7) {
             0 -> RatingHistory(emptyList())

@@ -458,6 +458,9 @@ struct PlayerDetailViewModelTests {
         linkTo: @escaping (String) -> String? = { _ in nil },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { _, _ in DataResultSuccess(value: "163468" as NSString) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { _ in history },
+        refreshClub: @escaping (Player) async throws -> DataResult = { _ in club },
+        refreshTeams: @escaping (Player) async throws -> DataResult = { _ in teams },
+        refreshRatingHistory: @escaping (String) async throws -> DataResult = { _ in history },
         favorites: [Set<AnyHashable>] = [],
         addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         removeFavorite: @escaping (Favorite) async throws -> Void = { _ in },
@@ -474,6 +477,9 @@ struct PlayerDetailViewModelTests {
             linkTo: linkTo,
             loadRatingsCentralId: loadRatingsCentralId,
             loadRatingHistory: loadRatingHistory,
+            refreshClub: refreshClub,
+            refreshTeams: refreshTeams,
+            refreshRatingHistory: refreshRatingHistory,
             now: { now },
             ratingExplanationUrl: URL(string: "https://www.ratingscentral.com/HowItWorks.php")!,
             observeFavorites: AsyncStream { continuation in
@@ -537,6 +543,243 @@ struct PlayerDetailViewModelTests {
         guard case .content(let detail) = viewModel.uiState else { Issue.record("Expected content"); return }
         #expect(detail.club == .loaded(PlayerClubUi(clubName: "TTC Olympic", associationName: "WTTV")))
         #expect(teamReads == teamReadsBefore)
+    }
+
+    // MARK: Refresh
+
+    private func freshClub(_ name: String) -> DataResult {
+        DataResultSuccess(value: PlayerClub(clubName: name, associationCode: "WTTV"))
+    }
+
+    private func content(_ viewModel: PlayerDetailViewModel) -> PlayerDetailUi? {
+        if case .content(let detail) = viewModel.uiState { detail } else { nil }
+    }
+
+    private func pulls(_ analytics: RecordingAnalyticsTracker) -> [LoggedEvent] {
+        analytics.events.filter { $0.name == "pull_to_refresh" }
+    }
+
+    private func loaded(_ viewModel: PlayerDetailViewModel) async {
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+    }
+
+    @Test func aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() async {
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(refreshClub: { _ in
+            for await _ in gate { break }
+            return self.freshClub("TTC Neu")
+        }, analytics: analytics)
+        await loaded(viewModel)
+
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        var refreshing = anna
+        refreshing.isRefreshing = true
+        #expect(content(viewModel) == refreshing)
+        open.yield()
+        await pull.value
+
+        var expected = anna
+        expected.club = .loaded(PlayerClubUi(clubName: "TTC Neu", associationName: "WTTV"))
+        #expect(content(viewModel) == expected)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "player_detail", "result": "success"])])
+    }
+
+    @Test func aPullReplacesTheTeamsAndTheRatingHistoryWithFreshData() async {
+        let viewModel = makeViewModel(
+            refreshTeams: { _ in
+                DataResultSuccess(value: PlayerTeams(teams: [Team(id: "t2", name: "TTC Olympic 2", clubId: "1", leagueId: "l1")], rcPoints: 2000, ageGroup: "U171"))
+            },
+            refreshRatingHistory: { _ in historyOf(old, recent) }
+        )
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.teams == .loaded(PlayerTeamsUi(teams: [PlayerTeamUi(id: "t2", name: "TTC Olympic 2")], rcPoints: 2000, ageGroup: "U171")))
+        #expect(content(viewModel)?.ratingHistory?.history == .loaded(RatingHistoryUi(updates: [old.ui, recent.ui])))
+        #expect(content(viewModel)?.ratingHistory?.span == .lastYear)
+    }
+
+    @Test func aPullOnlyRefreshesTheSectionsThatHaveLoaded() async {
+        var clubRefreshes = 0
+        var teamRefreshes = 0
+        var historyRefreshes = 0
+        let viewModel = makeViewModel(
+            loadClub: { _ in unavailable },
+            loadTeams: { _ in try await never() },
+            refreshClub: { _ in
+                clubRefreshes += 1
+                return club
+            },
+            refreshTeams: { _ in
+                teamRefreshes += 1
+                return teams
+            },
+            refreshRatingHistory: { _ in
+                historyRefreshes += 1
+                return history
+            }
+        )
+        viewModel.loadIfNeeded()
+        await waitUntil { self.content(viewModel)?.club == .unavailable }
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.club == .unavailable)
+        #expect(content(viewModel)?.teams == .loading)
+        #expect(clubRefreshes == 0)
+        #expect(teamRefreshes == 0)
+        #expect(historyRefreshes == 0)
+    }
+
+    @Test func aPlayerWithoutARatingHistoryAsksRatingsCentralForNothing() async {
+        var historyRefreshes = 0
+        let viewModel = makeViewModel(loadRatingsCentralId: { _, _ in DataResultSuccess<NSString>(value: nil) }, refreshRatingHistory: { _ in
+            historyRefreshes += 1
+            return history
+        })
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(historyRefreshes == 0)
+        #expect(content(viewModel)?.ratingHistory == nil)
+    }
+
+    @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(refreshClub: { _ in self.offline }, refreshTeams: { _ in self.offline }, snackbar: snackbar, analytics: analytics)
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "player_detail", "result": "failure"])])
+    }
+
+    @Test func aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(refreshTeams: { _ in unavailable }, snackbar: snackbar, analytics: analytics)
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.refreshFailed()])
+        #expect(!analytics.events.contains { $0.name == "no_connection_shown" })
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "player_detail", "result": "failure"])])
+    }
+
+    @Test func aFailedRatingHistoryKeepsTheOldDataOfEverySection() async {
+        let viewModel = makeViewModel(refreshClub: { _ in self.freshClub("TTC Neu") }, refreshRatingHistory: { _ in self.offline })
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+    }
+
+    @Test func theOfflineSnackbarOfAPullPullsAgain() async {
+        let snackbar = SnackbarController()
+        var attempts = 0
+        let viewModel = makeViewModel(refreshClub: { _ in
+            attempts += 1
+            return attempts == 1 ? self.offline : self.freshClub("TTC Neu")
+        }, snackbar: snackbar)
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        snackbar.performAction()
+        for _ in 0..<100 where self.content(viewModel)?.club != .loaded(PlayerClubUi(clubName: "TTC Neu", associationName: "WTTV")) { await Task.yield() }
+
+        #expect(content(viewModel)?.club == .loaded(PlayerClubUi(clubName: "TTC Neu", associationName: "WTTV")))
+    }
+
+    @Test func aPullWhileLoadingDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, _) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(
+            loadPlayer: { _ in
+                for await _ in gate { break }
+                return DataResultSuccess(value: Player(id: "p1", name: "Anna Gruber", clubId: "1"))
+            },
+            refreshClub: { _ in
+                refreshes += 1
+                return club
+            },
+            analytics: analytics
+        )
+        viewModel.loadIfNeeded()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(viewModel.uiState == .loading)
+
+        await viewModel.refresh()
+
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+    }
+
+    @Test func aPullOnTheUnavailableScreenDoesNothing() async {
+        var refreshes = 0
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(loadPlayer: { _ in unavailable }, refreshClub: { _ in
+            refreshes += 1
+            return club
+        }, snackbar: snackbar)
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .unavailable)
+        #expect(refreshes == 0)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aSecondPullWhileOneRunsIsIgnored() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(refreshClub: { _ in
+            refreshes += 1
+            for await _ in gate { break }
+            return club
+        }, analytics: analytics)
+        await loaded(viewModel)
+
+        let first = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+        await viewModel.refresh()
+        open.yield()
+        await first.value
+
+        #expect(refreshes == 1)
+        #expect(pulls(analytics).count == 1)
+    }
+
+    @Test func aFailedPullCanBePulledAgainAtOnce() async {
+        var attempts = 0
+        let viewModel = makeViewModel(refreshClub: { _ in
+            attempts += 1
+            return attempts == 1 ? self.offline : self.freshClub("TTC Neu")
+        })
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.club == .loaded(PlayerClubUi(clubName: "TTC Neu", associationName: "WTTV")))
     }
 
     private var offline: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }

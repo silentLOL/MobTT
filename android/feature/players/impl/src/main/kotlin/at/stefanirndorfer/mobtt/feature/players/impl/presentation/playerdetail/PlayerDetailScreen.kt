@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +120,13 @@ fun PlayerDetailScreen(
     when (state) {
         PlayerDetailUiState.Loading -> PlayerDetailSkeletonView(stringResource(R.string.player_detail_loading_cd), modifier)
         PlayerDetailUiState.Unavailable -> UnavailableView(modifier)
-        is PlayerDetailUiState.Content -> ContentView(state, onAction, modifier)
+        is PlayerDetailUiState.Content -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(PlayerDetailAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            ContentView(state, onAction)
+        }
     }
 }
 
@@ -313,6 +320,14 @@ private fun PlayerDetailScreenUnavailablePreview() {
 private fun PlayerDetailScreenLoadedPreview() {
     BatPreviewSurface {
         PlayerDetailScreen(state = playerDetailPreview, onAction = {})
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun PlayerDetailScreenRefreshingPreview() {
+    BatPreviewSurface {
+        PlayerDetailScreen(state = playerDetailPreview.copy(isRefreshing = true), onAction = {})
     }
 }
 

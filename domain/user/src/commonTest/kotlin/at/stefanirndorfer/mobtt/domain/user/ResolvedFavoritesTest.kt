@@ -42,7 +42,7 @@ private class Directory :
 
     override suspend fun getTeam(id: String) = listOf(olympic1).firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String) = listOf(olympic1)
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(olympic1)
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 }

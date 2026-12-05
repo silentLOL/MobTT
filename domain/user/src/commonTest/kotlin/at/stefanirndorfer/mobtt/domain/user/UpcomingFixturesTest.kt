@@ -64,7 +64,7 @@ private class FakeData :
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 
-    override suspend fun getTeams(clubId: String) = teams.filter { it.clubId == clubId }
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = teams.filter { it.clubId == clubId }
 
     override suspend fun getLeague(id: String) = League(id, "Liga")
 

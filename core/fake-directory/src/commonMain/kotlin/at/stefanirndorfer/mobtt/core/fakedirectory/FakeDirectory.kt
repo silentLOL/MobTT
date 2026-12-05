@@ -149,7 +149,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = teams.filter { it.clubId == clubId }
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = lineups[teamId].orEmpty()
 
