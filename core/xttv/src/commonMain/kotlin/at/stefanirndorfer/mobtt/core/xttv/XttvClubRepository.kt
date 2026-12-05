@@ -14,11 +14,11 @@ class XttvClubRepository(
     private val api: XttvApi,
     private val host: String,
 ) : ClubRepository {
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (!XttvEndpoints.isXttvId(id)) {
             return null
         }
-        return api.get(XttvEndpoints.club(host, id), CLUB_TTL, ClubXml.serializer()).toDomain()
+        return api.get(XttvEndpoints.club(host, id), CLUB_TTL, ClubXml.serializer(), forceRefresh).toDomain()
     }
 
     override suspend fun searchClubs(query: String): List<Club> = allClubs()

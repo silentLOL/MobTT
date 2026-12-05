@@ -68,11 +68,14 @@ class FakeClubData :
     var standingsGate: CompletableDeferred<Unit>? = null
     var forcedStandingsGate: CompletableDeferred<Unit>? = null
 
+    /** While set, a forced read of the Club waits for it. */
+    var forcedClubGate: CompletableDeferred<Unit>? = null
+
     /** While set, the ranking waits for it, so a test can watch the League before the ranking arrives. */
     var rankingGate: CompletableDeferred<Unit>? = null
     val selection = MutableStateFlow<UserSelection>(UserSelection.None)
 
-    private val club = Club("c1", "TTC Olympic", "a1")
+    var club = Club("c1", "TTC Olympic", "a1")
 
     private fun <T> read(value: T): T {
         if (unavailable) {
@@ -81,7 +84,13 @@ class FakeClubData :
         return value
     }
 
-    override suspend fun getClub(id: String): Club? = read(club.takeIf { it.id == id })
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
+        if (forceRefresh) {
+            forcedReads++
+            forcedClubGate?.await()
+        }
+        return read(club.takeIf { it.id == id })
+    }
 
     override suspend fun searchClubs(query: String): List<Club> = read(listOf(club))
 
@@ -98,7 +107,12 @@ class FakeClubData :
         return read(teams)
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineups[teamId].orEmpty())
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        if (forceRefresh) {
+            forcedReads++
+        }
+        return read(lineups[teamId].orEmpty())
+    }
 
     override suspend fun getLeague(id: String): League? = read(League(id, "Liga"))
 

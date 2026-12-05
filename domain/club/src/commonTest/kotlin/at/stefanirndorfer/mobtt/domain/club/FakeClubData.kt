@@ -14,7 +14,15 @@ class FakeClubData :
     val lineups = mutableMapOf<String, List<LineupPlayer>>()
     val fixtures = mutableListOf<Fixture>()
 
-    override suspend fun getClub(id: String): Club? = clubs.firstOrNull { it.id == id }
+    /** The reads that asked XTTV again, as `kind:id`, in order. */
+    val forcedReads = mutableListOf<String>()
+
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
+        if (forceRefresh) {
+            forcedReads += "club:$id"
+        }
+        return clubs.firstOrNull { it.id == id }
+    }
 
     override suspend fun searchClubs(query: String): List<Club> = clubs.filter { it.name.contains(query, ignoreCase = true) }
 
@@ -24,7 +32,12 @@ class FakeClubData :
 
     override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        if (forceRefresh) {
+            forcedReads += "lineup:$teamId"
+        }
+        return lineups[teamId].orEmpty()
+    }
 
     override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
 
@@ -32,13 +45,21 @@ class FakeClubData :
 
     override suspend fun getLeagues(associationId: String): List<League> = leagues
 
-    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = standings[leagueId].orEmpty()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> {
+        if (forceRefresh) {
+            forcedReads += "standings:$leagueId"
+        }
+        return standings[leagueId].orEmpty()
+    }
 
     val fixtureDetails = mutableMapOf<String, FixtureDetail>()
 
     override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = fixtureDetails[fixtureId]
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
+        if (forceRefresh) {
+            forcedReads += "fixtures:$leagueId"
+        }
         val teamIds = teams.filter { it.leagueId == leagueId }.map { it.id }.toSet()
         return fixtures.filter { it.homeTeamId in teamIds }
     }

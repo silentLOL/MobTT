@@ -11,5 +11,6 @@ sealed interface ClubUiState {
 
     data object Error : ClubUiState
 
-    data class Content(val overview: ClubOverview, val isFavorite: Boolean = false) : ClubUiState
+    /** [isRefreshing] is the user's pull to refresh running: the content stays and only the native spinner shows. */
+    data class Content(val overview: ClubOverview, val isFavorite: Boolean = false, val isRefreshing: Boolean = false) : ClubUiState
 }

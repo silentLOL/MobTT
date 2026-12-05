@@ -1,7 +1,11 @@
 package at.stefanirndorfer.mobtt.domain.club
 
 interface ClubRepository {
-    suspend fun getClub(id: String): Club?
+    /**
+     * A [forceRefresh] asks XTTV again and throws when that fails. The Club's Teams come from the same answer, so
+     * [TeamRepository.getTeams] reads what a forced read just stored.
+     */
+    suspend fun getClub(id: String, forceRefresh: Boolean = false): Club?
 
     /** A blank [query] lists everything; otherwise matches on Club name. */
     suspend fun searchClubs(query: String): List<Club>

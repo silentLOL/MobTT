@@ -59,7 +59,7 @@ private class FakeData :
 
     var unavailable = false
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (unavailable) {
             throw DataUnavailable("XTTV is unavailable")
         }

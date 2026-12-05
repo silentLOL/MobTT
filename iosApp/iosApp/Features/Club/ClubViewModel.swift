@@ -15,6 +15,8 @@ final class ClubViewModel {
     private(set) var retryCount = 0
 
     private let loadOverview: (String) async throws -> DataResult
+    private let refreshOverview: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
 
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
@@ -32,6 +34,7 @@ final class ClubViewModel {
         source: ClubSource,
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         loadOverview: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadClubOverview(clubId: $0) },
+        refreshOverview: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshClubOverview(clubId: $0) },
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
@@ -42,6 +45,8 @@ final class ClubViewModel {
         self.source = source
         self.observeUserContext = observeUserContext
         self.loadOverview = loadOverview
+        self.refreshOverview = refreshOverview
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.club, analytics: analytics, snackbar: snackbar)
         self.observeFavorites = observeFavorites
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
@@ -108,6 +113,46 @@ final class ClubViewModel {
         case .favoriteClicked:
             toggleFavorite()
         }
+    }
+
+    /// A Refresh of the Club and its Teams, bypassing the cache. A failed read keeps the content as it was. Loading, the
+    /// error state and the picker ignore a pull, and so does a Refresh that is already running. Returns when the
+    /// Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard case .content = uiState, let clubId else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.setRefreshing(refreshing) },
+            work: { [weak self] in await self?.readFreshData(clubId: clubId) ?? .failed }
+        )
+    }
+
+    private func setRefreshing(_ refreshing: Bool) {
+        guard case .content(var overview) = uiState else { return }
+        overview.isRefreshing = refreshing
+        uiState = .content(overview)
+    }
+
+    private func readFreshData(clubId: String) async -> RefreshOutcome {
+        let result: DataResult
+        do {
+            result = try await refreshOverview(clubId)
+        } catch {
+            // Only a cancellation throws, and the Refresh did not finish.
+            return .failed
+        }
+        if let failure = result.refreshFailure { return failure }
+        guard case .success(let success) = onEnum(of: result), let fresh = success.value as? ClubOverview else { return .failed }
+        apply(fresh, clubId: clubId)
+        return .refreshed
+    }
+
+    /// Replaces the content, unless the screen has moved on to loading or to another Club meanwhile.
+    private func apply(_ fresh: ClubOverview, clubId: String) {
+        guard case .content(let current) = uiState, self.clubId == clubId else { return }
+        var next = fresh.toUi(isFavorite: isFavoriteClub(clubId))
+        next.isRefreshing = current.isRefreshing
+        uiState = .content(next)
     }
 
     private func openPlayer(playerId: String, name: String) {

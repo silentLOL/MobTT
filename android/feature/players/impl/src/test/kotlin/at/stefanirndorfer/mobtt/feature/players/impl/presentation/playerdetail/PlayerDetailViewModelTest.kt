@@ -123,7 +123,7 @@ private class FakePlayerData :
         return read(players.map { RankedPlayer(it, 1, "t1", 4, 3, 1, ratingsCentralId) })
     }
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         sectionsGate?.await()
         if (clubUnavailable) {
             throw when {
@@ -154,7 +154,7 @@ private class FakePlayerData :
         return read(teams.filter { it.clubId == clubId })
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineup)
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = read(lineup)
 
     override fun observeFavorites(): Flow<Set<Favorite>> = favorites
 

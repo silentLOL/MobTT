@@ -33,7 +33,7 @@ private class PlayerDirectory(
 
     override suspend fun getLeaguePlayers(leagueId: String) = players
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (clubsFail) {
             throw DataUnavailable("XTTV unreachable")
         }
@@ -55,7 +55,7 @@ private class PlayerDirectory(
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> {
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (teamId in failingLineups) {
             throw DataUnavailable("XTTV unreachable")
         }

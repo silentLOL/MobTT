@@ -170,6 +170,29 @@ class ClubOverviewTest {
         assertEquals(listOf("b", "a", "c", "t", "u"), getClubOverview("olympic")!!.players.map { it.playerId })
     }
 
+    @Test
+    fun aPassiveReadAsksXttvForNothingAgain() = runTest {
+        givenOlympic()
+
+        getClubOverview("olympic")
+
+        assertEquals(emptyList(), directory.forcedReads)
+    }
+
+    @Test
+    fun aForcedReadAsksXttvAgainForTheClubEachLineupAndEachLeagueOnce() = runTest {
+        givenOlympic()
+        directory.teams += Team("o2", "TTC Olympic 2", "olympic", "l1")
+        directory.teams += Team("o3", "TTC Olympic 3", "olympic", "l2")
+
+        getClubOverview("olympic", forceRefresh = true)
+
+        assertEquals(
+            listOf("club:olympic", "lineup:o1", "lineup:o2", "lineup:o3", "standings:l1", "fixtures:l1", "standings:l2", "fixtures:l2"),
+            directory.forcedReads,
+        )
+    }
+
     private fun givenOlympic() {
         directory.clubs += Club("olympic", "TTC Olympic", "wttv")
         directory.associations += Association("wttv", "WTTV", "WTTV")

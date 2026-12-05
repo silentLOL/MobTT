@@ -3,11 +3,13 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.club
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -87,7 +89,13 @@ fun ClubScreen(
             announce = true,
             modifier = modifier,
         )
-        is ClubUiState.Content -> ContentView(state.overview, state.isFavorite, onAction, modifier)
+        is ClubUiState.Content -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(ClubAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            ContentView(state.overview, state.isFavorite, onAction)
+        }
     }
 }
 
@@ -156,7 +164,7 @@ private fun ContentView(
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(BatDesign.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
@@ -252,6 +260,14 @@ private fun ClubScreenErrorPreview() {
 private fun ClubScreenLoadedPreview() {
     BatPreviewSurface {
         ClubScreen(state = ClubUiState.Content(clubOverviewPreview), onAction = {})
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun ClubScreenRefreshingPreview() {
+    BatPreviewSurface {
+        ClubScreen(state = ClubUiState.Content(clubOverviewPreview, isRefreshing = true), onAction = {})
     }
 }
 
