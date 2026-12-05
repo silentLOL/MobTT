@@ -35,6 +35,7 @@ import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveResolvedFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
+import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
 import at.stefanirndorfer.mobtt.domain.user.UserSelection
@@ -42,6 +43,7 @@ import at.stefanirndorfer.mobtt.domain.user.UserSelectionRepository
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeAction
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeEvent
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeSelectionUi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +60,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,7 +78,29 @@ private class FakeData :
     var offline = false
     var teams = listOf(Team("t1", "Olympic 1", "c1", "l1"))
 
-    private val club = Club("c1", "TTC Olympic", "a1")
+    /** What XTTV answers now and what the cache holds: a forced read copies the first into the second, like XttvApi. */
+    var freshClubName = "TTC Olympic"
+    private var cachedClubName = "TTC Olympic"
+    var forcedReads = 0
+
+    /** A forced read waits for this before it answers. */
+    var forcedGate: CompletableDeferred<Unit>? = null
+
+    /** An unforced club read waits for this before it answers, which keeps Home loading. */
+    var passiveGate: CompletableDeferred<Unit>? = null
+
+    private suspend fun forced(forceRefresh: Boolean) {
+        if (!forceRefresh) {
+            passiveGate?.await()
+            return
+        }
+        forcedReads++
+        forcedGate?.await()
+        if (unavailable) {
+            read(Unit)
+        }
+        cachedClubName = freshClubName
+    }
 
     private fun <T> read(value: T): T {
         if (unavailable) {
@@ -87,15 +112,21 @@ private class FakeData :
         return value
     }
 
-    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = read(club.takeIf { it.id == id })
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
+        forced(forceRefresh)
+        return read(Club("c1", cachedClubName, "a1").takeIf { it.id == id })
+    }
 
-    override suspend fun searchClubs(query: String): List<Club> = read(listOf(club))
+    override suspend fun searchClubs(query: String): List<Club> = read(listOf(Club("c1", cachedClubName, "a1")))
 
     override suspend fun getAssociation(id: String): Association? = read(Association("a1", "WTTV", "WTTV"))
 
     override suspend fun getAssociations(): List<Association> = read(listOf(Association("a1", "WTTV", "WTTV")))
 
-    override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? {
+        forced(forceRefresh)
+        return read(teams.firstOrNull { it.id == id })
+    }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = read(teams)
 
@@ -157,9 +188,11 @@ class HomeViewModelTest {
 
     private fun TestScope.viewModel(): HomeViewModel {
         val userContext = ObserveUserContextUseCase(data, data, data, data)
+        val homeFavorites = ObserveHomeFavoritesUseCase(ObserveResolvedFavoritesUseCase(data, data, data, data, data), data)
         val viewModel = HomeViewModel(
             observeUserContext = userContext,
-            observeHomeFavorites = ObserveHomeFavoritesUseCase(ObserveResolvedFavoritesUseCase(data, data, data, data, data), data),
+            observeHomeFavorites = homeFavorites,
+            refreshHome = RefreshHomeUseCase(userContext, homeFavorites),
             observeFavorites = ObserveFavoritesUseCase(data),
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
@@ -483,5 +516,143 @@ class HomeViewModelTest {
             listOf(LoggedEvent("search_performed", mapOf("screen" to "home", "query_length" to 7L))),
             analytics.events.drop(1),
         )
+    }
+
+    private fun HomeViewModel.pull() = onAction(HomeAction.RefreshRequested)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    private fun pull(result: String) = LoggedEvent("pull_to_refresh", mapOf("screen" to "home", "result" to result))
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        data.add(Favorite.Team("t1"))
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedGate = gate
+
+        viewModel.pull()
+
+        val during = viewModel.uiState.value
+        assertTrue(during.isRefreshing)
+        assertEquals(HomeSelectionUi.Club("TTC Olympic", "WTTV", "c1"), during.selection)
+        assertEquals(1, during.favorites.size)
+        gate.complete(Unit)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertEquals(during.copy(isRefreshing = false), viewModel.uiState.value)
+        assertEquals(listOf(pull("success")), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheHeroAndTheFavoritesWithFreshReads() = runTest {
+        data.add(Favorite.Team("t1"))
+        val viewModel = viewModel()
+
+        data.freshClubName = "TTC Olympic Wien"
+        viewModel.pull()
+
+        val state = viewModel.uiState.value
+        assertEquals(HomeSelectionUi.Club("TTC Olympic Wien", "WTTV", "c1"), state.selection)
+        assertEquals(listOf("TTC Olympic Wien"), state.favorites.map { it.detail })
+        assertTrue(data.forcedReads > 0)
+    }
+
+    @Test
+    fun favoritesChangedAfterAPullStillShow() = runTest {
+        data.saveSelection(UserSelection.None)
+        val viewModel = viewModel()
+        viewModel.pull()
+
+        data.add(Favorite.Club("c1"))
+
+        assertEquals(listOf(Favorite.Club("c1")), viewModel.uiState.value.favorites.map { it.favorite })
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        data.add(Favorite.Team("t1"))
+        val viewModel = viewModel()
+        val before = viewModel.uiState.value
+        data.freshClubName = "Changed"
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(pull("failure")), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        data.add(Favorite.Team("t1"))
+        val viewModel = viewModel()
+        val before = viewModel.uiState.value
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(pull("failure")), pulls())
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.freshClubName = "TTC Olympic Wien"
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(HomeSelectionUi.Club("TTC Olympic Wien", "WTTV", "c1"), viewModel.uiState.value.selection)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        data.passiveGate = gate
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun aPullWithAnOpenPickerLeavesThePickerAlone() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(HomeAction.AddFavoriteClicked)
+        val picker = viewModel.uiState.value.picker
+
+        viewModel.pull()
+
+        assertEquals(picker, viewModel.uiState.value.picker)
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedGate = gate
+
+        viewModel.pull()
+        val reads = data.forcedReads
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(reads, data.forcedReads)
+        assertEquals(1, pulls().size)
     }
 }

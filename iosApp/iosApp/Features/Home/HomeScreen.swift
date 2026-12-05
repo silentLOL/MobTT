@@ -10,7 +10,7 @@ struct HomeRoute: View {
     @State private var viewModel = HomeViewModel()
 
     var body: some View {
-        HomeScreen(state: viewModel.uiState, onAction: viewModel.onAction)
+        HomeScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .task { await viewModel.observe() }
             .task {
@@ -30,6 +30,8 @@ struct HomeRoute: View {
 struct HomeScreen: View {
     let state: HomeUiState
     let onAction: (HomeAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     private func openAction(for favorite: HomeFavoriteUi) -> (() -> Void)? {
         switch favorite.kind {
@@ -79,6 +81,8 @@ struct HomeScreen: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
         .confirmationDialog(
             String(localized: "home_choose_dialog_title"),
             isPresented: Binding(get: { state.isChoosingHero }, set: { if !$0 { onAction(.chooseDismissed) } }),
@@ -132,6 +136,15 @@ private let loadedState = HomeUiState(
 #Preview("Loaded") {
     BatPreviewMatrix {
         HomeScreen(state: loadedState, onAction: { _ in })
+    }
+}
+
+#Preview("Refreshing") {
+    BatPreviewMatrix {
+        HomeScreen(
+            state: HomeUiState(selection: loadedState.selection, favorites: loadedState.favorites, isRefreshing: true),
+            onAction: { _ in }
+        )
     }
 }
 

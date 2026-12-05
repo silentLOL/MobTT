@@ -60,7 +60,7 @@ private class FakeData :
 
     override suspend fun getAssociations() = listOf(Association("a1", "WTTV", "WTTV"))
 
-    override suspend fun getTeam(id: String) = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = teams.firstOrNull { it.id == id }
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 

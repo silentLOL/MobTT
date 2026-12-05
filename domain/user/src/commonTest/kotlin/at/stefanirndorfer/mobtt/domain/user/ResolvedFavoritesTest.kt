@@ -40,7 +40,7 @@ private class Directory :
 
     override suspend fun getAssociations() = listOf(wttv)
 
-    override suspend fun getTeam(id: String) = listOf(olympic1).firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = listOf(olympic1).firstOrNull { it.id == id }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(olympic1)
 

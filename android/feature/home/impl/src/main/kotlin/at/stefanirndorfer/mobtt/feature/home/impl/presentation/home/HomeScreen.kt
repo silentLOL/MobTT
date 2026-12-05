@@ -2,11 +2,12 @@ package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -62,49 +63,55 @@ fun HomeScreen(
     if (state.isLoading) {
         HomeSkeletonView(stringResource(R.string.home_loading_cd), modifier)
     } else {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(BatDesign.spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(HomeAction.RefreshRequested) },
+            modifier = modifier,
         ) {
-            MySelectionView(
-                selection = state.selection,
-                onChoosePlayerClick = { onAction(HomeAction.ChoosePlayerClicked) },
-                onChooseClubClick = { onAction(HomeAction.ChooseClubClicked) },
-                onPlayerClick = { onAction(HomeAction.HeroPlayerClicked(it)) },
-                onClubClick = { onAction(HomeAction.HeroClubClicked(it)) },
-            )
-            Column {
-                BatSectionHeader(
-                    title = stringResource(R.string.home_favorites_title),
-                    actionLabel = stringResource(R.string.home_favorites_add_button),
-                    onAction = { onAction(HomeAction.AddFavoriteClicked) },
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(BatDesign.spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
+            ) {
+                MySelectionView(
+                    selection = state.selection,
+                    onChoosePlayerClick = { onAction(HomeAction.ChoosePlayerClicked) },
+                    onChooseClubClick = { onAction(HomeAction.ChooseClubClicked) },
+                    onPlayerClick = { onAction(HomeAction.HeroPlayerClicked(it)) },
+                    onClubClick = { onAction(HomeAction.HeroClubClicked(it)) },
                 )
-                if (state.favorites.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.home_favorites_empty_body),
-                        color = BatDesign.colors.textSecondary,
-                        style = BatDesign.typography.body,
+                Column {
+                    BatSectionHeader(
+                        title = stringResource(R.string.home_favorites_title),
+                        actionLabel = stringResource(R.string.home_favorites_add_button),
+                        onAction = { onAction(HomeAction.AddFavoriteClicked) },
                     )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
-                    state.favorites.forEach { favorite ->
-                        FavoriteRowView(
-                            favorite = favorite,
-                            onClick = when (val item = favorite.favorite) {
-                                is Favorite.Club -> {
-                                    { onAction(HomeAction.FavoriteClubClicked(item.id)) }
-                                }
-                                is Favorite.Team -> {
-                                    { onAction(HomeAction.FavoriteTeamClicked(item.id)) }
-                                }
-                                is Favorite.Player -> {
-                                    { onAction(HomeAction.FavoritePlayerClicked(item.id)) }
-                                }
-                            },
+                    if (state.favorites.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.home_favorites_empty_body),
+                            color = BatDesign.colors.textSecondary,
+                            style = BatDesign.typography.body,
                         )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
+                        state.favorites.forEach { favorite ->
+                            FavoriteRowView(
+                                favorite = favorite,
+                                onClick = when (val item = favorite.favorite) {
+                                    is Favorite.Club -> {
+                                        { onAction(HomeAction.FavoriteClubClicked(item.id)) }
+                                    }
+                                    is Favorite.Team -> {
+                                        { onAction(HomeAction.FavoriteTeamClicked(item.id)) }
+                                    }
+                                    is Favorite.Player -> {
+                                        { onAction(HomeAction.FavoritePlayerClicked(item.id)) }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -152,6 +159,14 @@ private fun HomeScreenEmptyPreview() {
 private fun HomeScreenLoadedPreview() {
     BatPreviewSurface {
         HomeScreen(state = loadedState, onAction = {})
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun HomeScreenRefreshingPreview() {
+    BatPreviewSurface {
+        HomeScreen(state = loadedState.copy(isRefreshing = true), onAction = {})
     }
 }
 

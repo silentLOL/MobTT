@@ -102,7 +102,7 @@ class FakeClubData :
 
     override suspend fun getAssociations(): List<Association> = read(listOf(Association("a1", "WTTV", "WTTV")))
 
-    override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = read(teams.firstOrNull { it.id == id })
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsUnavailable) {
