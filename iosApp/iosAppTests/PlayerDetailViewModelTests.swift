@@ -175,7 +175,7 @@ struct PlayerDetailViewModelTests {
         viewModel.screenShown()
         viewModel.screenShown()
 
-        #expect(analytics.events == [LoggedEvent("screen_view", ["screen": "player_detail"])])
+        #expect(analytics.events == [LoggedEvent("screen_view", ["firebase_screen": "player_detail", "firebase_screen_class": "player_detail"])])
     }
 
     @Test func togglingTheStarReportsTheFavoriteWithoutAName() async {

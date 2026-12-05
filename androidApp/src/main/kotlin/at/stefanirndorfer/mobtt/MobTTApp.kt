@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
+import at.stefanirndorfer.mobtt.core.analytics.mainTabSelected
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
@@ -118,7 +119,13 @@ fun MobTTApp(
                         icon = tab.icon,
                         label = stringResource(tab.label),
                         selected = navigator.topLevelDestination == tab.destination,
-                        onClick = { navigator.navigateTopLevel(tab.destination) },
+                        onClick = {
+                            // Tapping the tab already showing only resets it; it is not a switch.
+                            if (navigator.topLevelDestination != tab.destination) {
+                                analytics.mainTabSelected(tab.analyticsScreen)
+                            }
+                            navigator.navigateTopLevel(tab.destination)
+                        },
                     )
                 }
             }

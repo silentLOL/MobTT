@@ -201,7 +201,7 @@ struct ClubViewModelTests {
         await waitUntil { analytics.events.count == 3 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "club"]),
+            LoggedEvent("screen_view", ["firebase_screen": "club", "firebase_screen_class": "club"]),
             LoggedEvent("detail_opened", ["kind": "team", "id": "t1", "from": "club"]),
             LoggedEvent("favorite_toggled", ["kind": "club", "id": "1", "enabled": "true"]),
         ])

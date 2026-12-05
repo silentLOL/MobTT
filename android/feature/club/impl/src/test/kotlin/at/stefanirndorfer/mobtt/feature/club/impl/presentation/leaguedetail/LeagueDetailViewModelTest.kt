@@ -427,7 +427,7 @@ class LeagueDetailViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "league_detail")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "league_detail", "firebase_screen_class" to "league_detail")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "league_detail")),
             ),
             analytics.events,

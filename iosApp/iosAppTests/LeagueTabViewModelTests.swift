@@ -171,7 +171,7 @@ struct LeagueTabViewModelTests {
 
         viewModel.screenShown()
 
-        #expect(analytics.events == [LoggedEvent("screen_view", ["screen": "league"])])
+        #expect(analytics.events == [LoggedEvent("screen_view", ["firebase_screen": "league", "firebase_screen_class": "league"])])
     }
 
     // MARK: Refresh

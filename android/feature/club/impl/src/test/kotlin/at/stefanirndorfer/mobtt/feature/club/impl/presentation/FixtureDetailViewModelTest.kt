@@ -158,7 +158,7 @@ class FixtureDetailViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "fixture_detail")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "fixture_detail", "firebase_screen_class" to "fixture_detail")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "fixture_detail")),
             ),
             analytics.events,

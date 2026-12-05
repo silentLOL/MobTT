@@ -361,7 +361,7 @@ class PlayersViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "players")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "players", "firebase_screen_class" to "players")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "players")),
             ),
             analytics.events,
@@ -377,7 +377,7 @@ class PlayersViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "choose_player")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "choose_player", "firebase_screen_class" to "choose_player")),
                 LoggedEvent("my_player_selected", mapOf("source" to "home")),
             ),
             analytics.events,

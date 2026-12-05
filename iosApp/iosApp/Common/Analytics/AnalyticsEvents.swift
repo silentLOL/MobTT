@@ -1,6 +1,7 @@
 /// Event names, parameter keys and values of `docs/ANALYTICS.md`. Keep this file and that catalog in step.
 enum AnalyticsEvent {
     static let screenView = "screen_view"
+    static let mainTabSelected = "main_tab_selected"
     static let myPlayerSelected = "my_player_selected"
     static let myClubSelected = "my_club_selected"
     static let favoriteToggled = "favorite_toggled"
@@ -28,6 +29,8 @@ enum AnalyticsEvent {
 
 enum AnalyticsParam {
     static let screen = "screen"
+    static let firebaseScreen = "firebase_screen"
+    static let firebaseScreenClass = "firebase_screen_class"
     static let source = "source"
     static let kind = "kind"
     static let id = "id"
@@ -104,7 +107,14 @@ extension AnalyticsTracker {
     }
 
     func screenView(_ screen: String) {
-        logEvent(AnalyticsEvent.screenView, parameters: [AnalyticsParam.screen: screen])
+        logEvent(
+            AnalyticsEvent.screenView,
+            parameters: [AnalyticsParam.firebaseScreen: screen, AnalyticsParam.firebaseScreenClass: screen]
+        )
+    }
+
+    func mainTabSelected(_ screen: String) {
+        logEvent(AnalyticsEvent.mainTabSelected, parameters: [AnalyticsParam.screen: screen])
     }
 
     func myPlayerSelected(source: String) {

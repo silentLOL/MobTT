@@ -279,7 +279,7 @@ class SettingsViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "settings")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "settings", "firebase_screen_class" to "settings")),
                 LoggedEvent("setting_changed", mapOf("setting" to "appearance", "value" to "dark")),
                 LoggedEvent("consent_changed", mapOf("enabled" to "true", "source" to "settings")),
             ),

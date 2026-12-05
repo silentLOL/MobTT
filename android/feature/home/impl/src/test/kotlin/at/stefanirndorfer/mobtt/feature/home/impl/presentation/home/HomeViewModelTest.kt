@@ -502,7 +502,7 @@ class HomeViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "home")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "home", "firebase_screen_class" to "home")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "home")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "home")),
             ),

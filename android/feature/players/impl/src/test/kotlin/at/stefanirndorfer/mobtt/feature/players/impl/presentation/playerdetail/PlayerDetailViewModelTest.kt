@@ -460,7 +460,7 @@ class PlayerDetailViewModelTest {
     fun opensTheScreenAndReportsTheScreenView() = runTest {
         viewModel()
 
-        assertEquals(listOf(LoggedEvent("screen_view", mapOf("screen" to "player_detail"))), analytics.events)
+        assertEquals(listOf(LoggedEvent("screen_view", mapOf("firebase_screen" to "player_detail", "firebase_screen_class" to "player_detail"))), analytics.events)
     }
 
     @Test

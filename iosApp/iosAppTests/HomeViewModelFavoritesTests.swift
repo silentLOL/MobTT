@@ -229,7 +229,7 @@ struct HomeViewModelFavoritesTests {
         viewModel.onAction(.favoriteTeamClicked(id: "t1"))
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "home"]),
+            LoggedEvent("screen_view", ["firebase_screen": "home", "firebase_screen_class": "home"]),
             LoggedEvent("detail_opened", ["kind": "player", "id": "p1", "from": "home"]),
             LoggedEvent("detail_opened", ["kind": "team", "id": "t1", "from": "home"]),
         ])

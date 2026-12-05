@@ -161,7 +161,7 @@ struct SettingsViewModelTests {
         await waitUntil { analytics.events.count == 3 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "settings"]),
+            LoggedEvent("screen_view", ["firebase_screen": "settings", "firebase_screen_class": "settings"]),
             LoggedEvent("setting_changed", ["setting": "appearance", "value": "dark"]),
             LoggedEvent("consent_changed", ["enabled": "true", "source": "settings"]),
         ])

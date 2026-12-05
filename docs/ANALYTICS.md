@@ -6,9 +6,9 @@ The single source of truth for the events both apps send to Firebase Analytics (
 
 - Names and parameter keys are `snake_case`.
 - Parameters carry enum values only. Never an ID of a Player, Club, Team, League or Fixture (it could reveal a Favorite), a user ID, a name, or free text. `search_performed` sends the query *length*, never the text.
-- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The one exception is `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
+- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The exceptions are `main_tab_selected` and `no_connection_shown` with `stale_data`, which the app shell fires because no ViewModel owns the tab bar, and `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
 - Nothing is sent before Usage Consent is allowed, and nothing is sent from `deb` (its tracker is a no-op).
-- Automatic Firebase screen reporting is off, so `screen_view` is sent by hand.
+- Automatic Firebase screen reporting is off, so `screen_view` is sent by hand, with Firebase's own `firebase_screen` and `firebase_screen_class` parameters (both set to the `screen` value). Register `screen`, `kind`, `from`, `tab`, `source` and `result` as event-scoped custom dimensions in GA4 to break other events down by them.
 - Booleans are sent as the strings `true` and `false`, because Firebase accepts only strings and numbers.
 
 ## Values
@@ -28,7 +28,8 @@ The single source of truth for the events both apps send to Firebase Analytics (
 
 | Event | Parameters | Sent when |
 |---|---|---|
-| `screen_view` | `screen` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. |
+| `screen_view` | `firebase_screen`, `firebase_screen_class` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. | Both carry the `screen` value, so Firebase's "Pages and screens" report lists it; a custom `screen` parameter would not appear there. |
+| `main_tab_selected` | `screen` (`home`, `league`, `club`, `players`) | The user switches to another bottom tab. Tapping the tab already showing, and a link that switches tabs, are not reported. Fired from the app shell (Android `MobTTApp`, iOS `ShellScreen`), which has no ViewModel. |
 | `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. `settings` when the choose screen was opened from Settings. |
 | `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. `settings` when the choose screen was opened from Settings. |
 | `favorite_toggled` | `kind` (`player`, `club`, `team`), `enabled` | A Favorite is added (`true`) or removed (`false`). |

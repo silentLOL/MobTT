@@ -163,7 +163,7 @@ struct FixtureDetailViewModelTests {
         viewModel.onAction(.teamClicked(teamId: "t1"))
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "fixture_detail"]),
+            LoggedEvent("screen_view", ["firebase_screen": "fixture_detail", "firebase_screen_class": "fixture_detail"]),
             LoggedEvent("detail_opened", ["kind": "team", "id": "t1", "from": "fixture_detail"]),
         ])
     }

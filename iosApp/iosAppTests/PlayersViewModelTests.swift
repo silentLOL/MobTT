@@ -314,7 +314,7 @@ struct PlayersViewModelTests {
         await waitUntil { analytics.events.count == 2 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "players"]),
+            LoggedEvent("screen_view", ["firebase_screen": "players", "firebase_screen_class": "players"]),
             LoggedEvent("detail_opened", ["kind": "player", "id": "p1", "from": "players"]),
         ])
     }
@@ -329,7 +329,7 @@ struct PlayersViewModelTests {
         await waitUntil { analytics.events.count == 2 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "choose_player"]),
+            LoggedEvent("screen_view", ["firebase_screen": "choose_player", "firebase_screen_class": "choose_player"]),
             LoggedEvent("my_player_selected", ["source": "home"]),
         ])
     }

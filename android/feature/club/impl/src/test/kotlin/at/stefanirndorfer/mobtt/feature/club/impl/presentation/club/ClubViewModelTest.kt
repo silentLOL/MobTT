@@ -214,7 +214,7 @@ class ClubViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "club")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "club", "firebase_screen_class" to "club")),
                 LoggedEvent("favorite_toggled", mapOf("kind" to "club", "enabled" to "true")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "club")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "club")),

@@ -196,7 +196,7 @@ class LeagueTabViewModelTest {
     fun reportsTheScreenView() = runTest {
         viewModel()
 
-        assertEquals(listOf(LoggedEvent("screen_view", mapOf("screen" to "league"))), analytics.events)
+        assertEquals(listOf(LoggedEvent("screen_view", mapOf("firebase_screen" to "league", "firebase_screen_class" to "league"))), analytics.events)
     }
 
     @Test
