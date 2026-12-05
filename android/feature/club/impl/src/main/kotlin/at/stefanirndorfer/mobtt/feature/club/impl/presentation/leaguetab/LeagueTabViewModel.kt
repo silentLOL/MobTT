@@ -10,6 +10,7 @@ import at.stefanirndorfer.mobtt.core.analytics.detailOpened
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.catchUnavailable
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.user.MyTeams
@@ -19,8 +20,10 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabUiState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -29,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /** The League tab: the League of My Player's Team, or why there is none. */
 class LeagueTabViewModel(
-    observeMyTeams: ObserveMyTeamsUseCase,
+    private val observeMyTeams: ObserveMyTeamsUseCase,
     private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
@@ -39,16 +42,41 @@ class LeagueTabViewModel(
 
     private val retry = RetryTrigger()
 
-    val uiState: StateFlow<LeagueTabUiState> = retry.restarting {
-        observeMyTeams()
-            .map {
-                if (it is MyTeams.NoConnection) {
-                    reportNoConnection()
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.LEAGUE,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(LeagueTabAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the lookup showed until My Teams change or the tab loads again. */
+    private val refreshed = MutableStateFlow<LeagueTabUiState?>(null)
+
+    val uiState: StateFlow<LeagueTabUiState> = combine(
+        retry.restarting {
+            observeMyTeams()
+                .map {
+                    refreshed.value = null
+                    if (it is MyTeams.NoConnection) {
+                        reportNoConnection()
+                    }
+                    it.toUiState()
                 }
-                it.toUiState()
+                .onStart { emit(LeagueTabUiState.Loading) }
+                .catchUnavailable(LeagueTabUiState.Unavailable, onNoConnection = ::reportNoConnection)
+        },
+        refreshed,
+        refresher.isRefreshing,
+    ) { state, refreshed, isRefreshing ->
+        if (state is LeagueTabUiState.Teams) {
+            when (val shown = refreshed ?: state) {
+                is LeagueTabUiState.Teams -> shown.copy(isRefreshing = isRefreshing)
+                else -> shown
             }
-            .onStart { emit(LeagueTabUiState.Loading) }
-            .catchUnavailable(LeagueTabUiState.Unavailable, onNoConnection = ::reportNoConnection)
+        } else {
+            state
+        }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LeagueTabUiState.Loading)
 
@@ -58,12 +86,27 @@ class LeagueTabViewModel(
     fun onAction(action: LeagueTabAction) {
         when (action) {
             LeagueTabAction.RetryClicked -> retry.retry()
+            LeagueTabAction.RefreshRequested -> refresh()
             LeagueTabAction.ChoosePlayerClicked -> send(LeagueTabEvent.OpenChoosePlayer)
             is LeagueTabAction.MyPlayerClicked -> send(LeagueTabEvent.OpenPlayer(action.playerId))
             is LeagueTabAction.TeamCardClicked -> {
                 analytics.detailOpened(AnalyticsKind.LEAGUE, from = AnalyticsScreen.LEAGUE)
                 send(LeagueTabEvent.OpenLeague(action.leagueId, action.teamId))
             }
+        }
+    }
+
+    /**
+     * Reads My Player's Teams again, bypassing the cache, and keeps the cards as they were when a read fails. Only the
+     * cards respond to a pull; loading, the error and the empty states ignore it, and the League of a single Team is
+     * its own screen with its own pull.
+     */
+    private fun refresh() {
+        if (uiState.value !is LeagueTabUiState.Teams) {
+            return
+        }
+        refresher.launch {
+            refreshed.value = observeMyTeams.refresh().toUiState()
         }
     }
 

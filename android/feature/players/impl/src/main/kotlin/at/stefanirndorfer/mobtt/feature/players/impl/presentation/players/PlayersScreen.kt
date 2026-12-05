@@ -1,11 +1,15 @@
 package at.stefanirndorfer.mobtt.feature.players.impl.presentation.players
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -75,19 +79,35 @@ fun PlayersScreen(
     onAction: (PlayersAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(BatDesign.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
+    val pullState = rememberPullToRefreshState()
+    // Only a loaded list can be pulled: the pull is switched off, not the box swapped, so the typed name and scroll position stay.
+    Box(
+        modifier = modifier.pullToRefresh(
+            isRefreshing = state.isRefreshing,
+            state = pullState,
+            enabled = state.list is PlayersListUi.Loaded,
+            onRefresh = { onAction(PlayersAction.RefreshRequested) },
+        ),
     ) {
-        AssociationClubRows(
-            state = AssociationClubUi(state.association, state.club),
-            onAssociationClick = { onAction(PlayersAction.AssociationRowClicked) },
-            onClubClick = { onAction(PlayersAction.ClubRowClicked) },
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(BatDesign.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
+        ) {
+            AssociationClubRows(
+                state = AssociationClubUi(state.association, state.club),
+                onAssociationClick = { onAction(PlayersAction.AssociationRowClicked) },
+                onClubClick = { onAction(PlayersAction.ClubRowClicked) },
+            )
+            PlayersList(state, onAction)
+        }
+        PullToRefreshDefaults.Indicator(
+            state = pullState,
+            isRefreshing = state.isRefreshing,
+            modifier = Modifier.align(Alignment.TopCenter),
         )
-        PlayersList(state, onAction)
     }
     state.picker?.let {
         AssociationClubSheet(
@@ -164,6 +184,12 @@ private fun PlayersScreenNoClubPreview() {
 @Composable
 private fun PlayersScreenLoadedPreview() {
     BatPreviewSurface { PlayersScreen(playersLoadedPreview, {}) }
+}
+
+@BatScreenPreview
+@Composable
+private fun PlayersScreenRefreshingPreview() {
+    BatPreviewSurface { PlayersScreen(playersLoadedPreview.copy(isRefreshing = true), {}) }
 }
 
 @BatScreenPreview

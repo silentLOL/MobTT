@@ -13,6 +13,7 @@ import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
@@ -83,13 +84,22 @@ class PlayersViewModel(
     )
     private val listState = MutableStateFlow(PlayersListState())
 
-    val uiState: StateFlow<PlayersUiState> = combine(picker.state, listState) { chosen, list ->
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = screen,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(PlayersAction.RefreshRequested) },
+    )
+
+    val uiState: StateFlow<PlayersUiState> = combine(picker.state, listState, refresher.isRefreshing) { chosen, list, isRefreshing ->
         PlayersUiState(
             association = chosen.association,
             club = chosen.club,
             query = list.query,
             list = list.list,
             picker = chosen.sheet,
+            isRefreshing = isRefreshing,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PlayersUiState())
 
@@ -115,6 +125,7 @@ class PlayersViewModel(
             }
             is PlayersAction.PlayerClicked -> onPlayerClicked(action.playerId)
             PlayersAction.RetryClicked -> picker.state.value.club?.let(::loadPlayers)
+            PlayersAction.RefreshRequested -> refresh()
         }
     }
 
@@ -134,16 +145,7 @@ class PlayersViewModel(
         playersJob?.cancel()
         playersJob = viewModelScope.launch {
             try {
-                when (val result = listClubPlayers(club.id)) {
-                    ClubPlayers.NoTeams -> {
-                        players = emptyList()
-                        listState.update { it.copy(list = PlayersListUi.NoTeams) }
-                    }
-                    is ClubPlayers.Listed -> {
-                        players = result.players.map { PlayerEntryUi(it.playerId, it.name, it.rcPoints) }
-                        listState.update { it.copy(list = PlayersListUi.Loaded(players.matching(it.query))) }
-                    }
-                }
+                show(listClubPlayers(club.id))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DataUnavailable) {
@@ -151,6 +153,37 @@ class PlayersViewModel(
                 if (e is NoConnection) {
                     reportNoConnection()
                 }
+            }
+        }
+    }
+
+    /**
+     * Reads the Club's Teams and lineups again, bypassing the cache. A failed read keeps the list as it was. Only a
+     * loaded list responds to a pull; loading, the other states and a running Refresh ignore it.
+     */
+    private fun refresh() {
+        val club = picker.state.value.club ?: return
+        if (listState.value.list !is PlayersListUi.Loaded) {
+            return
+        }
+        refresher.launch {
+            val result = listClubPlayers(club.id, forceRefresh = true)
+            // Another Club may have been chosen while the Refresh ran; its list is not this one.
+            if (picker.state.value.club?.id == club.id) {
+                show(result)
+            }
+        }
+    }
+
+    private fun show(result: ClubPlayers) {
+        when (result) {
+            ClubPlayers.NoTeams -> {
+                players = emptyList()
+                listState.update { it.copy(list = PlayersListUi.NoTeams) }
+            }
+            is ClubPlayers.Listed -> {
+                players = result.players.map { PlayerEntryUi(it.playerId, it.name, it.rcPoints) }
+                listState.update { it.copy(list = PlayersListUi.Loaded(players.matching(it.query))) }
             }
         }
     }

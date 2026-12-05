@@ -15,6 +15,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.FakeClubData
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab.models.LeagueTabUiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -27,7 +28,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LeagueTabViewModelTest {
@@ -229,5 +232,214 @@ class LeagueTabViewModelTest {
             LoggedEvent("detail_opened", mapOf("kind" to "league", "from" to "league")),
             analytics.events.last(),
         )
+    }
+
+    private fun LeagueTabViewModel.pull() = onAction(LeagueTabAction.RefreshRequested)
+
+    private fun LeagueTabViewModel.teams() = assertIs<LeagueTabUiState.Teams>(uiState.value)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    private fun givenTwoTeams() {
+        data.selection.value = UserSelection.MyPlayer("p1")
+        data.lineups = mapOf("t1" to lineup(anna), "t2" to lineup(anna))
+    }
+
+    @Test
+    fun aPullKeepsTheCardsRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        val before = viewModel.teams()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.teams().isRefreshing)
+        assertEquals(before.teams, viewModel.teams().teams)
+        gate.complete(Unit)
+        assertFalse(viewModel.teams().isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheOldCardsWithTheFreshOnes() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+
+        data.teams = data.teams + Team("t3", "Olympic 3", "c1", "l1")
+        data.lineups = data.lineups + ("t3" to lineup(anna))
+        viewModel.pull()
+
+        assertEquals(listOf("t1", "t2", "t3"), viewModel.teams().teams.map { it.team.id })
+    }
+
+    @Test
+    fun aPullThatLeavesOneTeamShowsItsLeague() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+
+        data.lineups = mapOf("t1" to lineup(anna))
+        viewModel.pull()
+
+        assertEquals(LeagueTabUiState.League(leagueId = "l1", teamId = "t1"), viewModel.uiState.value)
+    }
+
+    @Test
+    fun aPullReadsTheTeamsLineupsStandingsAndFixturesFromXttvAgain() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        // The Club's Teams and both lineups, then each of My Teams' lineup, standings and Fixtures.
+        assertEquals(1 + 2 + 2 * 3, data.forcedReads)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheCards() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        val before = viewModel.teams()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.teams())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheCards() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        val before = viewModel.teams()
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.teams())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aFailedPullCanBePulledAgainAtOnce() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        data.unavailable = true
+        viewModel.pull()
+        assertFalse(viewModel.teams().isRefreshing)
+
+        data.unavailable = false
+        data.teams = data.teams + Team("t3", "Olympic 3", "c1", "l1")
+        data.lineups = data.lineups + ("t3" to lineup(anna))
+        viewModel.pull()
+
+        assertEquals(3, viewModel.teams().teams.size)
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.teams = data.teams + Team("t3", "Olympic 3", "c1", "l1")
+        data.lineups = data.lineups + ("t3" to lineup(anna))
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(3, viewModel.teams().teams.size)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        givenTwoTeams()
+        data.standingsGate = CompletableDeferred()
+        val viewModel = viewModel()
+        assertEquals(LeagueTabUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheErrorStateDoesNothing() = runTest {
+        givenTwoTeams()
+        data.teamsUnavailable = true
+        val viewModel = viewModel()
+        assertEquals(LeagueTabUiState.Unavailable, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(LeagueTabUiState.Unavailable, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheEmptyStatesDoesNothing() = runTest {
+        val viewModel = viewModel()
+        viewModel.pull()
+        assertEquals(LeagueTabUiState.NoMyPlayer, viewModel.uiState.value)
+
+        data.selection.value = UserSelection.MyPlayer("p1")
+        viewModel.pull()
+        assertEquals(LeagueTabUiState.NoTeam(playerId = "p1", playerName = "Anna"), viewModel.uiState.value)
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheSingleLeagueDoesNothingBecauseItsOwnScreenPulls() = runTest {
+        data.selection.value = UserSelection.MyPlayer("p1")
+        data.lineups = mapOf("t1" to lineup(anna))
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(LeagueTabUiState.League(leagueId = "l1", teamId = "t1"), viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        givenTwoTeams()
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(1 + 2 + 2 * 3, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun aChangeOfMyPlayerAfterAPullShowsTheNewPlayersTeams() = runTest {
+        givenTwoTeams()
+        data.lineups = data.lineups + ("t3" to lineup(bea)) + ("t4" to lineup(bea))
+        data.teams = data.teams + listOf(Team("t3", "Olympic 3", "c1", "l1"), Team("t4", "Olympic 4", "c1", "l2"))
+        val viewModel = viewModel()
+        viewModel.pull()
+
+        data.selection.value = UserSelection.MyPlayer("p2")
+
+        assertEquals(listOf("t3", "t4"), viewModel.teams().teams.map { it.team.id })
     }
 }

@@ -22,7 +22,7 @@ struct PlayersRoute: View {
     }
 
     var body: some View {
-        PlayersScreen(state: viewModel.uiState, onAction: viewModel.onAction)
+        PlayersScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .task {
                 for await event in viewModel.events {
@@ -39,6 +39,8 @@ struct PlayersRoute: View {
 struct PlayersScreen: View {
     let state: PlayersUiState
     let onAction: (PlayersAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -63,6 +65,8 @@ struct PlayersScreen: View {
             .frame(maxWidth: BatSizing.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable(if: state.showsPlayers && state.list.isPlayers) { await onRefresh() }
         .sheet(isPresented: Binding(get: { state.sheet != nil }, set: { if !$0 { onAction(.sheetDismissed) } })) {
             if let sheet = state.sheet {
                 PlayersSheetView(
@@ -147,5 +151,17 @@ struct PlayersScreen: View {
 #Preview("Pick a Club") {
     BatPreviewMatrix {
         PlayersScreen(state: PlayersUiState(associationName: "OÖTTV", showsPlayers: false), onAction: { _ in })
+    }
+}
+
+private extension View {
+    /// Only a loaded list can be pulled; the pull is not offered in the other states, rather than started and ignored.
+    @ViewBuilder
+    func refreshable(if enabled: Bool, action: @escaping @Sendable () async -> Void) -> some View {
+        if enabled {
+            refreshable(action: action)
+        } else {
+            self
+        }
     }
 }

@@ -33,4 +33,24 @@ class PlayerSearchScopeTest {
         assertEquals(ClubPlayers.NoTeams, ListClubPlayersUseCase(directory)("c1"))
         assertEquals(ClubPlayers.Listed(emptyList()), ListClubPlayersUseCase(directory)("c2"))
     }
+
+    @Test
+    fun aForcedReadAsksXttvAgainForTheTeamsAndEveryLineup() = runTest {
+        directory.teams += listOf(Team("t1", "TTC 1", "c1", "l1"), Team("t2", "TTC 2", "c1", "l1"))
+        directory.lineups["t1"] = listOf(LineupPlayer("p1", "Anna Gruber"))
+
+        val result = ListClubPlayersUseCase(directory)("c1", forceRefresh = true) as ClubPlayers.Listed
+
+        assertEquals(listOf("p1"), result.players.map { it.playerId })
+        assertEquals(listOf("teams:c1", "lineup:t1", "lineup:t2"), directory.forcedReads)
+    }
+
+    @Test
+    fun aPassiveReadNeverAsksXttvAgain() = runTest {
+        directory.teams += Team("t1", "TTC 1", "c1", "l1")
+
+        ListClubPlayersUseCase(directory)("c1")
+
+        assertEquals(emptyList(), directory.forcedReads)
+    }
 }

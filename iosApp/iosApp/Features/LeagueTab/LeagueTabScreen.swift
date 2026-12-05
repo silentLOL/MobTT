@@ -25,7 +25,7 @@ struct LeagueTabRoute: View {
     }
 
     private var content: some View {
-        LeagueTabScreen(state: viewModel.uiState, onAction: viewModel.onAction) { leagueId, teamId in
+        LeagueTabScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh) { leagueId, teamId in
             // My Player's Team came from the tab, not from its Team screen, so its table row still opens it. The tab
             // already counts this screen view, so the League screen does not count another.
             LeagueDetailRoute(
@@ -46,6 +46,8 @@ struct LeagueTabRoute: View {
 struct LeagueTabScreen<LeagueContent: View>: View {
     let state: LeagueTabUiState
     let onAction: (LeagueTabAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
     @ViewBuilder let league: (_ leagueId: String, _ teamId: String) -> LeagueContent
 
     var body: some View {
@@ -62,7 +64,7 @@ struct LeagueTabScreen<LeagueContent: View>: View {
             message(title: String(localized: "league_tab_no_team_title"), body: String(localized: "league_tab_no_team_body \(playerName)")) {
                 BatSecondaryButtonView(title: String(localized: "league_tab_open_player_button")) { onAction(.myPlayerClicked(playerId: playerId)) }
             }
-        case .teams(let cards):
+        case .teams(let cards, _):
             ScrollView {
                 VStack(alignment: .leading, spacing: BatSpacing.md) {
                     BatSectionHeaderView(title: String(localized: "league_tab_teams_title"))
@@ -74,6 +76,8 @@ struct LeagueTabScreen<LeagueContent: View>: View {
                 }
                 .padding(BatSpacing.lg)
             }
+            .scrollBounceBehavior(.always, axes: .vertical)
+            .refreshable { await onRefresh() }
         case .unavailable:
             message(title: String(localized: "league_tab_error_title"), body: String(localized: "league_tab_error_body")) {
                 BatPrimaryButtonView(title: String(localized: "league_tab_error_retry_button")) { onAction(.retryClicked) }
@@ -96,7 +100,7 @@ struct LeagueTabScreen<LeagueContent: View>: View {
 extension LeagueTabScreen where LeagueContent == EmptyView {
     /// For previews of the states that draw no League.
     init(state: LeagueTabUiState, onAction: @escaping (LeagueTabAction) -> Void) {
-        self.init(state: state, onAction: onAction) { _, _ in EmptyView() }
+        self.init(state: state, onAction: onAction, onRefresh: {}) { _, _ in EmptyView() }
     }
 }
 
@@ -124,7 +128,7 @@ extension LeagueTabScreen where LeagueContent == EmptyView {
             state: .teams([
                 LeagueTeamCardUi(teamId: "olympic-1", teamName: "TTC Olympic 1", league: TeamDetailPreviewData.loaded.league!),
                 LeagueTeamCardUi(teamId: "s1", teamName: "Union Tischtennisclub St. Pölten Nord-West 1", league: TeamDetailPreviewData.longNames.league!),
-            ]),
+            ], isRefreshing: false),
             onAction: { _ in }
         )
     }
