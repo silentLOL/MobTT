@@ -27,6 +27,10 @@ final class LeagueDetailViewModel {
     private let loadDetail: (String) async throws -> DataResult
     private let loadFixtures: (String) async throws -> DataResult
     private let loadRanking: (String) async throws -> DataResult
+    private let refreshDetail: (String) async throws -> DataResult
+    private let refreshFixtures: (String) async throws -> DataResult
+    private let refreshRanking: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     /// The Players of the loaded ranking, by ID, so a tapped one can be saved before their screen opens.
@@ -46,6 +50,9 @@ final class LeagueDetailViewModel {
         loadDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadLeagueDetail(leagueId: $0) },
         loadFixtures: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadLeagueFixtures(leagueId: $0) },
         loadRanking: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadPlayerRanking(leagueId: $0) },
+        refreshDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshLeagueDetail(leagueId: $0) },
+        refreshFixtures: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshLeagueFixtures(leagueId: $0) },
+        refreshRanking: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshPlayerRanking(leagueId: $0) },
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         snackbar: SnackbarController = .shared,
@@ -62,6 +69,10 @@ final class LeagueDetailViewModel {
         self.loadDetail = loadDetail
         self.loadFixtures = loadFixtures
         self.loadRanking = loadRanking
+        self.refreshDetail = refreshDetail
+        self.refreshFixtures = refreshFixtures
+        self.refreshRanking = refreshRanking
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.leagueDetail, analytics: analytics, snackbar: snackbar)
         self.observeUserContext = observeUserContext
         self.rememberPlayer = rememberPlayer
         self.snackbar = snackbar
@@ -119,6 +130,61 @@ final class LeagueDetailViewModel {
             detail.onlyTeamFixtures = enabled
             uiState = .content(detail)
         }
+    }
+
+    /// A Refresh of the standings and of the pages already opened, bypassing the cache. Pages never opened stay unloaded,
+    /// and a failed read keeps everything as it was. Loading and the error state ignore a pull, and so does a Refresh
+    /// that is already running. Returns when the Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard case .content = uiState else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.setRefreshing(refreshing) },
+            work: { [weak self] in await self?.readFreshData() ?? .failed }
+        )
+    }
+
+    private func setRefreshing(_ refreshing: Bool) {
+        guard case .content(var detail) = uiState else { return }
+        detail.isRefreshing = refreshing
+        uiState = .content(detail)
+    }
+
+    private func readFreshData() async -> RefreshOutcome {
+        let leagueId = leagueId
+        let refreshFixtures: ((String) async throws -> DataResult)?
+        if case .loaded = fixtures { refreshFixtures = self.refreshFixtures } else { refreshFixtures = nil }
+        let refreshRanking: ((String) async throws -> DataResult)?
+        if case .loaded = ranking { refreshRanking = self.refreshRanking } else { refreshRanking = nil }
+        let refreshDetail = refreshDetail
+        async let detailRead = FreshRead(refreshDetail, leagueId)
+        async let fixturesRead = FreshRead(refreshFixtures, leagueId)
+        async let rankingRead = FreshRead(refreshRanking, leagueId)
+        let (detail, fixtures, ranking) = await (detailRead, fixturesRead, rankingRead)
+        let outcome = [detail, fixtures, ranking].compactMap(\.failure).combined
+        guard outcome == .refreshed, let freshDetail = detail.result else { return outcome == .refreshed ? .failed : outcome }
+        apply(detail: freshDetail, fixtures: fixtures.result, ranking: ranking.result)
+        return .refreshed
+    }
+
+    private func apply(detail: DataResult, fixtures freshFixtures: DataResult?, ranking freshRanking: DataResult?) {
+        if let loaded = freshFixtures, case .success(let success) = onEnum(of: loaded), let value = success.value as? [Fixture] {
+            let highlightTeamId = highlightTeamId
+            fixtures = .loaded(value.map { $0.toUi(highlightTeamId: highlightTeamId) })
+        }
+        if let loaded = freshRanking, case .success(let success) = onEnum(of: loaded), let value = success.value as? [PlayerRankingRow] {
+            rankedPlayers = Dictionary(value.map { ($0.ranked.player.id, $0.ranked.player) }, uniquingKeysWith: { first, _ in first })
+            ranking = .loaded(value.map { $0.toUi() })
+        }
+        guard case .content(let current) = uiState else { return }
+        var next = current
+        if case .success(let success) = onEnum(of: detail), let value = success.value as? LeagueDetail {
+            next = withSections(value.toUi(highlightTeamId: highlightTeamId, openedFromTeamId: openedFromTeamId, onlyTeamFixtures: onlyTeamFixtures))
+        } else {
+            next = withSections(current)
+        }
+        next.isRefreshing = current.isRefreshing
+        uiState = .content(next)
     }
 
     private func shareTable() {
@@ -251,6 +317,37 @@ final class LeagueDetailViewModel {
     private func applySections() {
         guard case .content(let detail) = uiState else { return }
         uiState = .content(withSections(detail))
+    }
+}
+
+/// One read of a Refresh: skipped for a page never opened, and lost when it threw, which only a cancellation does.
+private enum FreshRead {
+    case skipped
+    case read(DataResult)
+    case lost
+
+    init(_ load: ((String) async throws -> DataResult)?, _ leagueId: String) async {
+        guard let load else {
+            self = .skipped
+            return
+        }
+        do {
+            self = .read(try await load(leagueId))
+        } catch {
+            self = .lost
+        }
+    }
+
+    var result: DataResult? {
+        if case .read(let result) = self { result } else { nil }
+    }
+
+    var failure: RefreshOutcome? {
+        switch self {
+        case .skipped: nil
+        case .read(let result): result.refreshFailure
+        case .lost: .failed
+        }
     }
 }
 

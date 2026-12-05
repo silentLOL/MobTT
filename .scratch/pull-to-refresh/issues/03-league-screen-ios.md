@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: [1, 2]
 ---
 
@@ -13,12 +13,12 @@ This slice proves the iOS pattern the remaining screens follow.
 
 ## Acceptance criteria
 
-- [ ] Pulling the League screen refreshes the header, the table and the already-loaded Fixtures and Ranking pages; unopened pages stay unloaded
-- [ ] The content stays on screen during a Refresh and the spinner ends on success and on failure
-- [ ] A short League screen is still pullable
-- [ ] A pull while loading, in the error state or mid-Refresh does nothing
-- [ ] A no-connection failure shows "No internet connection" exactly once; another failure shows "Couldn't refresh"; the content is unchanged after either
-- [ ] "Couldn't refresh" exists in the iOS string catalog in all seven languages
-- [ ] The event is tracked with the right screen and result
-- [ ] The League-detail ViewModel tests cover each behaviour above
-- [ ] The iOS build and its tests pass
+- [x] Pulling the League screen refreshes the header, the table and the already-loaded Fixtures and Ranking pages; unopened pages stay unloaded
+- [x] The content stays on screen during a Refresh and the spinner ends on success and on failure
+- [x] A short League screen is still pullable
+- [x] A pull while loading, in the error state or mid-Refresh does nothing
+- [x] A no-connection failure shows "No internet connection" exactly once; another failure shows "Couldn't refresh"; the content is unchanged after either
+- [x] "Couldn't refresh" exists in the iOS string catalog in all seven languages
+- [x] The event is tracked with the right screen and result
+- [x] The League-detail ViewModel tests cover each behaviour above
+- [x] The iOS build and its tests pass

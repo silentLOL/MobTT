@@ -30,7 +30,7 @@ struct LeagueDetailRoute: View {
     }
 
     var body: some View {
-        LeagueDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction)
+        LeagueDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .onAppear { viewModel.loadIfNeeded() }
             .task {
@@ -59,6 +59,8 @@ struct LeagueDetailRoute: View {
 struct LeagueDetailScreen: View {
     let state: LeagueDetailUiState
     let onAction: (LeagueDetailAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     var body: some View {
         switch state {
@@ -80,7 +82,7 @@ struct LeagueDetailScreen: View {
             }
             .onAppear { AccessibilityNotification.Announcement(String(localized: "league_detail_error_body")).post() }
         case .content(let detail):
-            ContentView(detail: detail, onAction: onAction)
+            ContentView(detail: detail, onAction: onAction, onRefresh: onRefresh)
         }
     }
 }
@@ -88,6 +90,7 @@ struct LeagueDetailScreen: View {
 private struct ContentView: View {
     let detail: LeagueDetailUi
     let onAction: (LeagueDetailAction) -> Void
+    let onRefresh: () async -> Void
 
     /// Each page reports how far it is scrolled (clamped to the hero's height), so the hero scrolls away with the
     /// page that is shown while the tab strip stays pinned below it. A page keeps its own offset.
@@ -165,6 +168,8 @@ private struct ContentView: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
         .contentMargins(.top, heroHeight + tabRowHeight, for: .scrollContent)
         .contentMargins(.top, heroHeight + tabRowHeight, for: .scrollIndicators)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in

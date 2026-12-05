@@ -23,6 +23,7 @@ enum AnalyticsEvent {
     static let privacyPolicyOpened = "privacy_policy_opened"
     static let leagueDetailTabSelected = "league_detail_tab_selected"
     static let noConnectionShown = "no_connection_shown"
+    static let pullToRefresh = "pull_to_refresh"
 }
 
 enum AnalyticsParam {
@@ -38,6 +39,7 @@ enum AnalyticsParam {
     static let status = "status"
     static let start = "start"
     static let tab = "tab"
+    static let result = "result"
 }
 
 enum AnalyticsScreen {
@@ -72,6 +74,11 @@ enum AnalyticsKind {
 enum AnalyticsFixtureStatus {
     static let scheduled = "scheduled"
     static let finished = "finished"
+}
+
+enum AnalyticsResult {
+    static let success = "success"
+    static let failure = "failure"
 }
 
 enum AnalyticsStart {
@@ -134,6 +141,13 @@ extension AnalyticsTracker {
 
     func noConnectionShown(screen: String) {
         logEvent(AnalyticsEvent.noConnectionShown, parameters: [AnalyticsParam.screen: screen])
+    }
+
+    func pullToRefresh(screen: String, success: Bool) {
+        logEvent(AnalyticsEvent.pullToRefresh, parameters: [
+            AnalyticsParam.screen: screen,
+            AnalyticsParam.result: success ? AnalyticsResult.success : AnalyticsResult.failure,
+        ])
     }
 
     func ratingInfoOpened() {

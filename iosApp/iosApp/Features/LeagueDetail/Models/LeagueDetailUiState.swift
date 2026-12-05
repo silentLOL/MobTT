@@ -65,6 +65,8 @@ struct LeagueDetailUi: Equatable {
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
     /// Marks My Player in the ranking.
     var myPlayerId: String?
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 
     /// Sharing is on and at least one Team is in the table, so never while loading, failed or empty.
     var canShare: Bool { shareEnabled && !standings.isEmpty }
