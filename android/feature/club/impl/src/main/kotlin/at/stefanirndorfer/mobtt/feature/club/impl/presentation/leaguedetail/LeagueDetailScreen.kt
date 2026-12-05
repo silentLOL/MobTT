@@ -12,6 +12,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,7 +136,13 @@ fun LeagueDetailScreen(
     when (state) {
         LeagueDetailUiState.Loading -> LeagueDetailSkeletonView(stringResource(R.string.league_detail_loading_cd), modifier)
         LeagueDetailUiState.Error -> ErrorView(onRetry = { onAction(LeagueDetailAction.RetryClicked) }, modifier = modifier)
-        is LeagueDetailUiState.Content -> ContentView(state, onAction, modifier)
+        is LeagueDetailUiState.Content -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(LeagueDetailAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            ContentView(state, onAction)
+        }
     }
 }
 
@@ -413,6 +420,14 @@ private fun LeagueDetailScreenLoadedPreview() {
             ),
             onAction = {},
         )
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun LeagueDetailScreenRefreshingPreview() {
+    BatPreviewSurface {
+        LeagueDetailScreen(state = LeagueDetailUiState.Content(leagueDetailPreview, isRefreshing = true), onAction = {})
     }
 }
 

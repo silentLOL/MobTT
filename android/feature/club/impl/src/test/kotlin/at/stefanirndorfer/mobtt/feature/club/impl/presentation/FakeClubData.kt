@@ -61,6 +61,13 @@ class FakeClubData :
     var leagueFixtureReads = 0
     var rankingReads = 0
 
+    /** How many reads asked for fresh data, standings included. */
+    var forcedReads = 0
+
+    /** While set, a read of the standings waits for it: [standingsGate] for every read, [forcedStandingsGate] for forced ones. */
+    var standingsGate: CompletableDeferred<Unit>? = null
+    var forcedStandingsGate: CompletableDeferred<Unit>? = null
+
     /** While set, the ranking waits for it, so a test can watch the League before the ranking arrives. */
     var rankingGate: CompletableDeferred<Unit>? = null
     val selection = MutableStateFlow<UserSelection>(UserSelection.None)
@@ -97,12 +104,22 @@ class FakeClubData :
 
     override suspend fun getLeagues(associationId: String): List<League> = read(listOf(League("l1", "Liga")))
 
-    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = read(standings)
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> {
+        standingsGate?.await()
+        if (forceRefresh) {
+            forcedReads++
+            forcedStandingsGate?.await()
+        }
+        return read(standings)
+    }
 
     override suspend fun getFixtures(teamId: String): List<Fixture> = read(emptyList())
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         leagueFixtureReads++
+        if (forceRefresh) {
+            forcedReads++
+        }
         if (fixturesUnavailable) {
             throw unreachable()
         }
@@ -124,6 +141,9 @@ class FakeClubData :
 
     override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         rankingReads++
+        if (forceRefresh) {
+            forcedReads++
+        }
         rankingGate?.await()
         if (rankingUnavailable) {
             throw unreachable()

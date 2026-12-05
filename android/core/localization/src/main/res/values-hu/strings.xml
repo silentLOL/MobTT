@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Összecsukva</string>
     <string name="core_section_retry_button">Próbáld újra</string>
     <string name="core_snackbar_no_connection">Nincs internetkapcsolat</string>
+    <string name="core_snackbar_refresh_failed">A frissítés nem sikerült</string>
     <string name="core_directory_associations_loading_cd">Szövetségek betöltése</string>
     <string name="core_directory_clubs_loading_cd">Klubok betöltése</string>
     <string name="players_list_loading_cd">Játékosok betöltése</string>

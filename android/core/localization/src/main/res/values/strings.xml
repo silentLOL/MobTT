@@ -19,6 +19,7 @@
     <string name="core_section_collapsed_cd">Collapsed</string>
     <string name="core_section_retry_button">Try again</string>
     <string name="core_snackbar_no_connection">No internet connection</string>
+    <string name="core_snackbar_refresh_failed">Couldn\'t refresh</string>
     <string name="core_directory_associations_loading_cd">Loading Associations</string>
     <string name="core_directory_clubs_loading_cd">Loading Clubs</string>
     <string name="players_list_loading_cd">Loading Players</string>

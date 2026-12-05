@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Daraltıldı</string>
     <string name="core_section_retry_button">Tekrar dene</string>
     <string name="core_snackbar_no_connection">İnternet bağlantısı yok</string>
+    <string name="core_snackbar_refresh_failed">Yenilenemedi</string>
     <string name="core_directory_associations_loading_cd">Federasyonlar yükleniyor</string>
     <string name="core_directory_clubs_loading_cd">Kulüpler yükleniyor</string>
     <string name="players_list_loading_cd">Oyuncular yükleniyor</string>

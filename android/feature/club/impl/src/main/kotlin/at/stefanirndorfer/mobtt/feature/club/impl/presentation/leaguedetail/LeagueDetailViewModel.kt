@@ -12,6 +12,7 @@ import at.stefanirndorfer.mobtt.core.analytics.leagueDetailTabSelected
 import at.stefanirndorfer.mobtt.core.analytics.leagueTableShareTapped
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.lazySection
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
@@ -20,10 +21,12 @@ import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.GetLeagueFixturesUseCase
+import at.stefanirndorfer.mobtt.domain.club.LeagueDetail
 import at.stefanirndorfer.mobtt.domain.club.LeagueTableSharing
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
+import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.UserContext
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueDetailAction
@@ -33,7 +36,9 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mode
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueFixtureList
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.models.LeagueTableShare
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +51,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -90,6 +96,19 @@ class LeagueDetailViewModel(
 
     private val ranking = retry.lazySection(selectedTab.map { it == LeagueDetailTab.Ranking }, onNoConnection = ::reportNoConnection) { getPlayerRanking(leagueId) }
 
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.LEAGUE_DETAIL,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(LeagueDetailAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the load and the lazy sections showed. A Retry drops it. */
+    private val refreshed = MutableStateFlow(RefreshedData())
+
+    private val refresh = combine(refreshed, refresher.isRefreshing, ::RefreshView)
+
     val uiState: StateFlow<LeagueDetailUiState> = combine(
         retry.restarting {
             flow {
@@ -100,15 +119,18 @@ class LeagueDetailViewModel(
         combine(fixtures, selectedTab, onlyTeamFixtures, chosenFixtureList, ::FixturesPageState),
         ranking,
         myPlayerId,
-    ) { state, page, ranking, myPlayer ->
+        refresh,
+    ) { state, page, ranking, myPlayer, refresh ->
         if (state is LeagueDetailUiState.Content) {
             state.copy(
-                fixtures = page.fixtures,
+                detail = refresh.data.detail ?: state.detail,
+                fixtures = refresh.data.fixtures?.let { SectionUi.Loaded(it) } ?: page.fixtures,
                 onlyTeamFixtures = page.onlyTeam,
                 chosenFixtureList = page.chosenList,
-                ranking = ranking,
+                ranking = refresh.data.ranking?.let { SectionUi.Loaded(it) } ?: ranking,
                 selectedTab = page.tab,
                 myPlayerId = myPlayer,
+                isRefreshing = refresh.isRefreshing,
             )
         } else {
             state
@@ -121,7 +143,8 @@ class LeagueDetailViewModel(
 
     fun onAction(action: LeagueDetailAction) {
         when (action) {
-            LeagueDetailAction.RetryClicked -> retry.retry()
+            LeagueDetailAction.RetryClicked -> retryFromScratch()
+            LeagueDetailAction.RefreshRequested -> refresh()
             LeagueDetailAction.ShareClicked -> shareTable()
             is LeagueDetailAction.OnlyTeamFixturesToggled -> onlyTeamFixtures.value = action.enabled
             is LeagueDetailAction.TeamClicked -> openTeam(action.teamId)
@@ -129,6 +152,36 @@ class LeagueDetailViewModel(
             is LeagueDetailAction.PlayerClicked -> openPlayer(action.playerId)
             is LeagueDetailAction.TabSelected -> selectTab(action.tab)
             is LeagueDetailAction.FixtureListSelected -> chosenFixtureList.value = action.list
+        }
+    }
+
+    private fun retryFromScratch() {
+        refreshed.value = RefreshedData()
+        retry.retry()
+    }
+
+    /**
+     * Reads the standings and the pages already opened again, bypassing the cache. Pages never opened stay unloaded, and
+     * a failed read keeps everything as it was. Loading and the error state ignore a pull.
+     */
+    private fun refresh() {
+        val content = uiState.value as? LeagueDetailUiState.Content ?: return
+        refresher.launch {
+            val data = coroutineScope {
+                val detail = async { getLeagueDetail(leagueId, forceRefresh = true) }
+                val fixtures = if (content.fixtures is SectionUi.Loaded) {
+                    async { getLeagueFixtures(leagueId, forceRefresh = true) }
+                } else {
+                    null
+                }
+                val ranking = if (content.ranking is SectionUi.Loaded) {
+                    async { getPlayerRanking(leagueId, forceRefresh = true) }
+                } else {
+                    null
+                }
+                RefreshedData(detail.await(), fixtures?.await(), ranking?.await())
+            }
+            refreshed.update { RefreshedData(data.detail ?: it.detail, data.fixtures ?: it.fixtures, data.ranking ?: it.ranking) }
         }
     }
 
@@ -203,6 +256,14 @@ class LeagueDetailViewModel(
             LeagueDetailTab.Fixtures -> AnalyticsTab.FIXTURES
             LeagueDetailTab.Ranking -> AnalyticsTab.RANKING
         }
+
+    private data class RefreshedData(
+        val detail: LeagueDetail? = null,
+        val fixtures: List<Fixture>? = null,
+        val ranking: List<PlayerRankingRow>? = null,
+    )
+
+    private data class RefreshView(val data: RefreshedData, val isRefreshing: Boolean)
 
     private data class FixturesPageState(
         val fixtures: SectionUi<List<Fixture>>,

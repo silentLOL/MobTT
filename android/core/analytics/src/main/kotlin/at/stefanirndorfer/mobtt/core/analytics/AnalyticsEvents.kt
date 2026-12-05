@@ -25,6 +25,7 @@ object AnalyticsEvent {
     const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
     const val NO_CONNECTION_SHOWN = "no_connection_shown"
+    const val PULL_TO_REFRESH = "pull_to_refresh"
 }
 
 object AnalyticsParam {
@@ -39,6 +40,7 @@ object AnalyticsParam {
     const val STATUS = "status"
     const val START = "start"
     const val TAB = "tab"
+    const val RESULT = "result"
 }
 
 object AnalyticsScreen {
@@ -82,6 +84,11 @@ object AnalyticsTab {
     const val RANKING = "ranking"
 }
 
+object AnalyticsResult {
+    const val SUCCESS = "success"
+    const val FAILURE = "failure"
+}
+
 object AnalyticsStart {
     const val COLD = "cold"
     const val RUNNING = "running"
@@ -112,6 +119,11 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
 fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
 
 fun AnalyticsTracker.noConnectionShown(screen: String) = logEvent(AnalyticsEvent.NO_CONNECTION_SHOWN, mapOf(AnalyticsParam.SCREEN to screen))
+
+fun AnalyticsTracker.pullToRefresh(screen: String, success: Boolean) = logEvent(
+    AnalyticsEvent.PULL_TO_REFRESH,
+    mapOf(AnalyticsParam.SCREEN to screen, AnalyticsParam.RESULT to if (success) AnalyticsResult.SUCCESS else AnalyticsResult.FAILURE),
+)
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
 

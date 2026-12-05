@@ -22,6 +22,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `status` | `scheduled`, `finished` |
 | `start` | `cold`, `running` |
 | `tab` | `standings`, `fixtures`, `ranking` |
+| `result` | `success`, `failure` |
 
 ## Events
 
@@ -49,6 +50,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `team_link_opened` | `start` | The app opens a Team from a Team link, started by it (`cold`) or already running (`running`). |
 | `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
 | `no_connection_shown` | `screen` | A load failed because the device has no internet connection and the screen showed the "No internet connection" snackbar. Sent once per snackbar, not per failed section. With `screen` `stale_data` it is the app-wide snackbar for a refresh that failed behind cached data (the screen showed data, so no screen raised it); that one has no Retry. |
+| `pull_to_refresh` | `screen`, `result` (`success`, `failure`) | The user pulls a screen down and the Refresh ends: `success` when fresh data replaced the content, `failure` when the read failed and the old content stayed (ADR-0016). A pull ignored because the screen was loading, failed or already refreshing is not reported. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
 
 ## Where each platform fires them

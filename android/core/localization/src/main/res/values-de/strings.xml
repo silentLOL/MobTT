@@ -19,6 +19,7 @@
     <string name="core_section_collapsed_cd">Zugeklappt</string>
     <string name="core_section_retry_button">Erneut versuchen</string>
     <string name="core_snackbar_no_connection">Keine Internetverbindung</string>
+    <string name="core_snackbar_refresh_failed">Aktualisieren fehlgeschlagen</string>
     <string name="core_directory_associations_loading_cd">Verbände werden geladen</string>
     <string name="core_directory_clubs_loading_cd">Vereine werden geladen</string>
     <string name="players_list_loading_cd">Spieler werden geladen</string>
