@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -18,9 +17,6 @@ class ClubOverviewTest {
         teamRepository = directory,
         leagueRepository = directory,
         fixtureRepository = directory,
-        clock = object : Clock {
-            override fun now(): Instant = now
-        },
     )
 
     private val olympic1 = Team("o1", "TTC Olympic 1", "olympic", "l1")
@@ -88,11 +84,14 @@ class ClubOverviewTest {
     }
 
     @Test
-    fun scheduledFixtureInThePastIsSkipped() = runTest {
+    fun aFixtureWhoseStartHasPassedWithoutAResultIsStillTheNextOne() = runTest {
         givenOlympic()
-        directory.fixtures += fixture("stale", home = olympic1, away = rival, startsIn = (-1).days)
+        directory.fixtures += fixture("awaitingResult", home = olympic1, away = rival, startsIn = (-1).days)
+        directory.fixtures += fixture("later", home = olympic1, away = rival, startsIn = 5.days)
 
-        assertEquals(NextFixture.FreeWeek, getClubOverview("olympic")!!.teams.single().nextFixture)
+        val next = getClubOverview("olympic")!!.teams.single().nextFixture
+
+        assertEquals("awaitingResult", assertIs<NextFixture.Scheduled>(next).fixture.id)
     }
 
     @Test

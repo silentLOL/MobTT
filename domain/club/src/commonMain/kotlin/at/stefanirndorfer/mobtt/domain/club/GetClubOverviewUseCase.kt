@@ -1,14 +1,11 @@
 package at.stefanirndorfer.mobtt.domain.club
 
-import kotlin.time.Clock
-
 class GetClubOverviewUseCase(
     private val clubRepository: ClubRepository,
     private val associationRepository: AssociationRepository,
     private val teamRepository: TeamRepository,
     private val leagueRepository: LeagueRepository,
     private val fixtureRepository: FixtureRepository,
-    private val clock: Clock = Clock.System,
 ) {
     /**
      * Null when the Club or its Association cannot be resolved. A [forceRefresh] asks XTTV again for everything the
@@ -44,5 +41,5 @@ class GetClubOverviewUseCase(
         nextFixture = nextFixture(team),
     )
 
-    private suspend fun nextFixture(team: Team): NextFixture = nextFixtureOf(team, fixtureRepository.getFixtures(team.id), clock.now())
+    private suspend fun nextFixture(team: Team): NextFixture = nextFixtureOf(team, fixtureRepository.getFixtures(team.id))
 }

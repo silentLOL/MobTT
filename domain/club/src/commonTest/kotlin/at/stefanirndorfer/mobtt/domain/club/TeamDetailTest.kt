@@ -6,7 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -14,13 +13,9 @@ class TeamDetailTest {
     private val directory = FakeClubData()
 
     private val now = Instant.fromEpochSeconds(1_800_000_000)
-    private val clock = object : Clock {
-        override fun now(): Instant = this@TeamDetailTest.now
-    }
+    private val getTeamDetail = GetTeamDetailUseCase(directory, directory, directory, directory)
 
-    private val getTeamDetail = GetTeamDetailUseCase(directory, directory, directory, directory, clock)
-
-    private fun fixture(id: String, startsAt: Instant) = Fixture(
+    private fun fixture(id: String, startsAt: Instant, status: FixtureStatus = FixtureStatus.Scheduled) = Fixture(
         id = id,
         homeTeamId = "o1",
         homeTeamName = "TTC Olympic 1",
@@ -28,7 +23,7 @@ class TeamDetailTest {
         awayTeamName = "Rival 1",
         startsAt = startsAt,
         venue = null,
-        status = FixtureStatus.Scheduled,
+        status = status,
     )
 
     private val olympic1 = Team("o1", "TTC Olympic 1", "olympic", "l1")
@@ -68,12 +63,12 @@ class TeamDetailTest {
     }
 
     @Test
-    fun nextFixtureIsTheEarliestUpcomingOneTheTeamPlays() = runTest {
+    fun nextFixtureIsTheEarliestOneWithoutAResultTheTeamPlays() = runTest {
         givenOlympic()
         directory.fixtures += listOf(
             fixture("later", startsAt = now + 10.days),
             fixture("sooner", startsAt = now + 3.days),
-            fixture("past", startsAt = now - 3.days),
+            fixture("done", startsAt = now - 9.days, status = FixtureStatus.Finished(FixtureScore(6, 4))),
         )
 
         val next = assertIs<NextFixture.Scheduled>(getTeamDetail("o1")!!.nextFixture)
@@ -81,6 +76,19 @@ class TeamDetailTest {
         assertEquals("sooner", next.fixture.id)
         assertEquals("Rival 1", next.opponentName)
         assertTrue(next.isHome)
+    }
+
+    @Test
+    fun aFixtureWhoseStartHasPassedWithoutAResultIsStillTheNextOne() = runTest {
+        givenOlympic()
+        directory.fixtures += listOf(
+            fixture("later", startsAt = now + 3.days),
+            fixture("awaitingResult", startsAt = now - 3.days),
+        )
+
+        val next = assertIs<NextFixture.Scheduled>(getTeamDetail("o1")!!.nextFixture)
+
+        assertEquals("awaitingResult", next.fixture.id)
     }
 
     @Test

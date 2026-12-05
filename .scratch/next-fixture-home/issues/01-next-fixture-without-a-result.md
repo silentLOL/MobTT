@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: []
 ---
 
@@ -11,8 +11,8 @@ The Team screen and the Club screen compute their Next Fixture in one shared pla
 
 ## Acceptance criteria
 
-- [ ] The shared function returns the earliest Fixture of the Team without a result, whatever its start time; a Finished Fixture never counts; a Team with none is a free week
-- [ ] The Team detail and Club overview use cases no longer take or use a clock for this, and their Koin registrations still resolve
-- [ ] Team detail and Club overview tests cover a past-start Fixture without a result being the next one, and a Finished one being ignored
-- [ ] The function is public so the user domain can reuse it
-- [ ] `./gradlew ktlintFormat check` and the shared tests for `:domain:club` pass on Android host and iOS simulator targets
+- [x] The shared function returns the earliest Fixture of the Team without a result, whatever its start time; a Finished Fixture never counts; a Team with none is a free week
+- [x] The Team detail and Club overview use cases no longer take or use a clock for this, and their Koin registrations still resolve
+- [x] Team detail and Club overview tests cover a past-start Fixture without a result being the next one, and a Finished one being ignored
+- [x] The function is public so the user domain can reuse it
+- [x] `./gradlew ktlintFormat check` and the shared tests for `:domain:club` pass on Android host and iOS simulator targets
