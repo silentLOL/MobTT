@@ -76,7 +76,7 @@ private class FakeData :
 
     override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = null
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
         check(!failing) { "XTTV unreachable" }
         return fixtures.filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
     }

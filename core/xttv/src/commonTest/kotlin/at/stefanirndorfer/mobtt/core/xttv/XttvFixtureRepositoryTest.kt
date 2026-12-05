@@ -118,4 +118,16 @@ class XttvFixtureRepositoryTest {
 
         assertFailsWith<DataUnavailable> { repository.getLeagueFixtures("70", forceRefresh = true) }
     }
+
+    @Test
+    fun aForcedTeamReadAsksXttvForTheLeagueGamesAgainAndAFailedOneThrows() = runTest {
+        repository.getFixtures("501")
+        repository.getFixtures("501", forceRefresh = true)
+
+        assertEquals(listOf(XttvSamples.TEAM_501_URL, XttvSamples.GAMES_70_URL, XttvSamples.GAMES_70_URL), xttv.requests)
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getFixtures("501", forceRefresh = true) }
+    }
 }

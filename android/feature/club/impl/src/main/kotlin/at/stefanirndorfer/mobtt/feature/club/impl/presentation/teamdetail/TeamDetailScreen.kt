@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +107,13 @@ fun TeamDetailScreen(
     when (state) {
         TeamDetailUiState.Loading -> TeamDetailSkeletonView(stringResource(R.string.team_detail_loading_cd), modifier)
         TeamDetailUiState.Error -> ErrorView(onRetry = { onAction(TeamDetailAction.RetryClicked) }, modifier = modifier)
-        is TeamDetailUiState.Content -> ContentView(state.detail, state.isFavorite, state.canShare, onAction, modifier)
+        is TeamDetailUiState.Content -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(TeamDetailAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            ContentView(state.detail, state.isFavorite, state.canShare, onAction)
+        }
     }
 }
 
@@ -245,6 +252,14 @@ private fun TeamDetailScreenErrorPreview() {
 private fun TeamDetailScreenLoadedPreview() {
     BatPreviewSurface {
         TeamDetailScreen(state = TeamDetailUiState.Content(teamDetailPreview), onAction = {})
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun TeamDetailScreenRefreshingPreview() {
+    BatPreviewSurface {
+        TeamDetailScreen(state = TeamDetailUiState.Content(teamDetailPreview, isRefreshing = true), onAction = {})
     }
 }
 

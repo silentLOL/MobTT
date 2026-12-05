@@ -162,7 +162,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = standings[leagueId].orEmpty()
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures().filter {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = fixtures().filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 

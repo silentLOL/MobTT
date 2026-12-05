@@ -107,7 +107,7 @@ private class FakeData :
 
     override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = read(emptyList())
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = read(emptyList())
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = read(emptyList())
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> = read(emptyList())
 

@@ -64,7 +64,7 @@ class FakeClubData :
         return fixtures.filter { it.homeTeamId in teamIds }
     }
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures.filter {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = fixtures.filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 }

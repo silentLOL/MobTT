@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: [3]
 ---
 
@@ -11,10 +11,10 @@ The Team screen gets pull to refresh on Android and iOS, following the pattern t
 
 ## Acceptance criteria
 
-- [ ] A pull on Android and on iOS refreshes: the Team's standing and lineup
-- [ ] The content stays on screen during a Refresh and the spinner ends on success and on failure
-- [ ] A short screen is still pullable; a pull while loading, in the error state or mid-Refresh does nothing
-- [ ] A failed pull keeps the content and shows exactly one correct snackbar
-- [ ] The screen's name is added to the analytics screen list and the event is tracked on both platforms
-- [ ] ViewModel tests on both platforms cover the behaviour above
-- [ ] `scripts/check-conventions.sh`, `./gradlew check` and the iOS build pass
+- [x] A pull on Android and on iOS refreshes: the Team's standing and lineup
+- [x] The content stays on screen during a Refresh and the spinner ends on success and on failure
+- [x] A short screen is still pullable; a pull while loading, in the error state or mid-Refresh does nothing
+- [x] A failed pull keeps the content and shows exactly one correct snackbar
+- [x] The screen's name is added to the analytics screen list and the event is tracked on both platforms
+- [x] ViewModel tests on both platforms cover the behaviour above
+- [x] `scripts/check-conventions.sh`, `./gradlew check` and the iOS build pass

@@ -17,9 +17,9 @@ class XttvFixtureRepository(
     private val host: String,
     private val teams: TeamRepository,
 ) : FixtureRepository {
-    override suspend fun getFixtures(teamId: String): List<Fixture> {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
         val team = teams.getTeam(teamId) ?: return emptyList()
-        return getLeagueFixtures(team.leagueId).filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
+        return getLeagueFixtures(team.leagueId, forceRefresh).filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
     }
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
