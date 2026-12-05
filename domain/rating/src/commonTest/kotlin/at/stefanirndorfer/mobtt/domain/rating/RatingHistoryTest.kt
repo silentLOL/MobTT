@@ -33,7 +33,7 @@ private class Rankings(
 }
 
 private class Histories(val byId: Map<String, RatingHistory>) : RatingHistoryRepository {
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory = byId[ratingsCentralId] ?: throw DataUnavailable("Ratings Central unreachable")
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory = byId[ratingsCentralId] ?: throw DataUnavailable("Ratings Central unreachable")
 }
 
 class RatingHistoryTest {

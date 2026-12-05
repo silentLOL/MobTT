@@ -52,7 +52,7 @@ private class MyTeamsDirectory(
 
     override suspend fun getLeaguePlayers(leagueId: String) = players
 
-    override suspend fun getClub(id: String) = club.takeIf { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean) = club.takeIf { it.id == id }
 
     override suspend fun searchClubs(query: String) = listOf(club)
 
@@ -67,7 +67,7 @@ private class MyTeamsDirectory(
         return teams.firstOrNull { it.id == id }
     }
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsUnavailable) {
             throw when {
                 offline -> NoConnection("No connection")
@@ -77,7 +77,7 @@ private class MyTeamsDirectory(
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String) = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = lineups[teamId].orEmpty()
 
     override suspend fun getLeague(id: String) = leagues.firstOrNull { it.id == id }
 

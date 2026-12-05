@@ -12,10 +12,11 @@ class GetPlayerClubUseCase(
 ) {
     /**
      * Null when XTTV no longer resolves the Club. Throws [DataUnavailable] when XTTV cannot be reached; the Association
-     * failing only leaves its code out.
+     * failing only leaves its code out. A [forceRefresh] asks XTTV for the Club again; the Association comes from the
+     * cached directory, which rarely changes.
      */
-    suspend operator fun invoke(player: Player): PlayerClub? {
-        val club = clubRepository.getClub(player.clubId) ?: return null
+    suspend operator fun invoke(player: Player, forceRefresh: Boolean = false): PlayerClub? {
+        val club = clubRepository.getClub(player.clubId, forceRefresh) ?: return null
         val associationCode = try {
             associationRepository.getAssociation(club.associationId)?.code
         } catch (e: DataUnavailable) {

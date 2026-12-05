@@ -58,7 +58,7 @@ private val fallbackModule = module {
 }
 
 private object NoRatingHistories : RatingHistoryRepository {
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory = throw DataUnavailable("No source of Rating histories is bound")
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory = throw DataUnavailable("No source of Rating histories is bound")
 }
 
 /**

@@ -24,7 +24,7 @@ private class FakeDirectory :
 
     override suspend fun getLeaguePlayers(leagueId: String) = listOf(anna, orphan)
 
-    override suspend fun getClub(id: String) = listOf(olympic).firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean) = listOf(olympic).firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String) = listOf(olympic)
 

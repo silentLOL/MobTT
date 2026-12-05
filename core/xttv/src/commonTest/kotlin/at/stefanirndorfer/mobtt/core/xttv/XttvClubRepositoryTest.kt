@@ -100,4 +100,16 @@ class XttvClubRepositoryTest {
         assertEquals(clubs, repository.searchClubs(""))
         assertEquals(club, repository.getClub("140"))
     }
+
+    @Test
+    fun aForcedClubAsksXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+        repository.getClub("140")
+        repository.getClub("140", forceRefresh = true)
+
+        assertEquals(listOf(XttvSamples.CLUB_140_URL, XttvSamples.CLUB_140_URL), xttv.requests)
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getClub("140", forceRefresh = true) }
+    }
 }

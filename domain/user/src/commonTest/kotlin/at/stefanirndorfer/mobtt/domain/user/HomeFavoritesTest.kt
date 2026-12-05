@@ -30,7 +30,7 @@ private class HomeDirectory :
 
     override suspend fun getLeaguePlayers(leagueId: String) = players
 
-    override suspend fun getClub(id: String) = clubs.firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean) = clubs.firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String) = clubs
 
@@ -40,9 +40,9 @@ private class HomeDirectory :
 
     override suspend fun getTeam(id: String) = team.takeIf { it.id == id }
 
-    override suspend fun getTeams(clubId: String) = listOf(team)
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(team)
 
-    override suspend fun getLineup(teamId: String) = emptyList<LineupPlayer>()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 }
 
 private class StoredFavorites(initial: Set<Favorite>) : FavoritesRepository {

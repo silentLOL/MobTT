@@ -14,6 +14,7 @@ import at.stefanirndorfer.mobtt.core.analytics.ratingInfoOpened
 import at.stefanirndorfer.mobtt.core.analytics.reviewPromptRequested
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.section.SectionUi
 import at.stefanirndorfer.mobtt.core.ui.section.section
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
@@ -22,6 +23,7 @@ import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingHistoryUseCase
 import at.stefanirndorfer.mobtt.domain.rating.GetRatingsCentralIdUseCase
+import at.stefanirndorfer.mobtt.domain.rating.RatingHistory
 import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
@@ -29,6 +31,7 @@ import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
+import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.playerdetail.models.PlayerDetailAction
@@ -42,7 +45,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,6 +64,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -104,6 +110,23 @@ class PlayerDetailViewModel(
 
     private val ratingInfoShown = MutableStateFlow(false)
 
+    /** The Ratings Central entry the shown Rating history was read for, so a Refresh can ask for it again. */
+    @Volatile
+    private var ratingsCentralId: String? = null
+
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.PLAYER_DETAIL,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(PlayerDetailAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the sections loaded. */
+    private val refreshed = MutableStateFlow(RefreshedData())
+
+    private val refresh = combine(refreshed, refresher.isRefreshing, ::RefreshView)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<PlayerDetailUiState> = flow { emit(loadPlayer()) }
         .flatMapLatest { player ->
@@ -123,6 +146,18 @@ class PlayerDetailViewModel(
                 }
             }
         }
+        .combine(refresh) { state, refresh ->
+            if (state is PlayerDetailUiState.Content) {
+                state.copy(
+                    club = refresh.data.club ?: state.club,
+                    teams = refresh.data.teams ?: state.teams,
+                    ratingHistory = state.ratingHistory?.let { section -> section.copy(history = refresh.data.ratingHistory ?: section.history) },
+                    isRefreshing = refresh.isRefreshing,
+                )
+            } else {
+                state
+            }
+        }
         .onEach(::trackVisit)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PlayerDetailUiState.Loading)
 
@@ -131,6 +166,7 @@ class PlayerDetailViewModel(
 
     fun onAction(action: PlayerDetailAction) {
         when (action) {
+            PlayerDetailAction.RefreshRequested -> refresh()
             PlayerDetailAction.FavoriteClicked -> toggleFavorite()
             PlayerDetailAction.ClubClicked -> openClub()
             is PlayerDetailAction.TeamClicked -> openTeam(action.teamId)
@@ -145,6 +181,31 @@ class PlayerDetailViewModel(
             }
             PlayerDetailAction.RatingInfoDismissed -> ratingInfoShown.value = false
             PlayerDetailAction.RatingInfoLinkClicked -> viewModelScope.launch { eventChannel.send(PlayerDetailEvent.OpenWebPage(getRatingHistory.explanationUrl)) }
+        }
+    }
+
+    /**
+     * Reads the Club, the Teams and the Rating history again, bypassing the cache, for the sections that have loaded.
+     * Sections still loading or unavailable are left alone, and a failed read keeps everything as it was. The Player
+     * comes from the picked Players on this device, so it is not read again. Loading and the unavailable state ignore a
+     * pull.
+     */
+    private fun refresh() {
+        val content = uiState.value as? PlayerDetailUiState.Content ?: return
+        val player = content.player
+        refresher.launch {
+            val data = coroutineScope {
+                val club = content.club.takeIf { it is SectionUi.Loaded }?.let { async { getPlayerClub(player, forceRefresh = true) } }
+                val teams = content.teams.takeIf { it is SectionUi.Loaded }?.let { async { getPlayerTeams(player, forceRefresh = true) } }
+                val history = ratingsCentralId?.takeIf { content.ratingHistory?.history is SectionUi.Loaded }
+                    ?.let { id -> async { getRatingHistory(id, forceRefresh = true) } }
+                RefreshedData(
+                    club = club?.let { SectionUi.Loaded(it.await()) },
+                    teams = teams?.let { SectionUi.Loaded(it.await()) },
+                    ratingHistory = history?.let { SectionUi.Loaded(it.await()) },
+                )
+            }
+            refreshed.update { RefreshedData(data.club ?: it.club, data.teams ?: it.teams, data.ratingHistory ?: it.ratingHistory) }
         }
     }
 
@@ -243,6 +304,7 @@ class PlayerDetailViewModel(
             .mapLatest { loaded -> ratingsCentralIdOf(player, loaded) }
             .onStart { emit(null) }
             .distinctUntilChanged()
+            .onEach { ratingsCentralId = it }
             .flatMapLatest { ratingsCentralId ->
                 if (ratingsCentralId == null) {
                     flowOf(null)
@@ -277,6 +339,14 @@ class PlayerDetailViewModel(
     } catch (e: Exception) {
         null
     }
+
+    private data class RefreshedData(
+        val club: SectionUi.Loaded<PlayerClub?>? = null,
+        val teams: SectionUi.Loaded<PlayerTeams>? = null,
+        val ratingHistory: SectionUi.Loaded<RatingHistory>? = null,
+    )
+
+    private data class RefreshView(val data: RefreshedData, val isRefreshing: Boolean)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

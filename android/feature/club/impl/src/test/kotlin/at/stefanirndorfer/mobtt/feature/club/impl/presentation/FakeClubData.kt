@@ -81,7 +81,7 @@ class FakeClubData :
         return value
     }
 
-    override suspend fun getClub(id: String): Club? = read(club.takeIf { it.id == id })
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = read(club.takeIf { it.id == id })
 
     override suspend fun searchClubs(query: String): List<Club> = read(listOf(club))
 
@@ -91,14 +91,14 @@ class FakeClubData :
 
     override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsUnavailable) {
             throw unreachable()
         }
         return read(teams)
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineups[teamId].orEmpty())
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = read(lineups[teamId].orEmpty())
 
     override suspend fun getLeague(id: String): League? = read(League(id, "Liga"))
 

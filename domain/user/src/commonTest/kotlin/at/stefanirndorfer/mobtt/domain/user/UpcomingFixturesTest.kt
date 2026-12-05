@@ -52,7 +52,7 @@ private class FakeData :
 
     override suspend fun getLeaguePlayers(leagueId: String) = emptyList<Player>()
 
-    override suspend fun getClub(id: String): Club? = club.takeIf { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = club.takeIf { it.id == id }
 
     override suspend fun searchClubs(query: String) = listOf(club)
 
@@ -62,9 +62,9 @@ private class FakeData :
 
     override suspend fun getTeam(id: String) = teams.firstOrNull { it.id == id }
 
-    override suspend fun getLineup(teamId: String) = emptyList<LineupPlayer>()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 
-    override suspend fun getTeams(clubId: String) = teams.filter { it.clubId == clubId }
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = teams.filter { it.clubId == clubId }
 
     override suspend fun getLeague(id: String) = League(id, "Liga")
 

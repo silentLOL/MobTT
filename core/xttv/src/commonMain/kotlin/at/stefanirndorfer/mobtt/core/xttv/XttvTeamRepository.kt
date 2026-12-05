@@ -18,19 +18,19 @@ class XttvTeamRepository(
         return api.get(XttvEndpoints.team(host, id), TEAM_TTL, TeamXml.serializer()).toDomain()
     }
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (!XttvEndpoints.isXttvId(clubId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.club(host, clubId), TEAM_TTL, ClubXml.serializer()).teamList.team
+        return api.get(XttvEndpoints.club(host, clubId), TEAM_TTL, ClubXml.serializer(), forceRefresh).teamList.team
             .distinctBy { it.id }
             .map { Team(id = it.id, name = it.name, clubId = clubId, leagueId = it.leagueId) }
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> {
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (!XttvEndpoints.isXttvId(teamId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.team(host, teamId), TEAM_TTL, TeamXml.serializer()).lineup()
+        return api.get(XttvEndpoints.team(host, teamId), TEAM_TTL, TeamXml.serializer(), forceRefresh).lineup()
     }
 }

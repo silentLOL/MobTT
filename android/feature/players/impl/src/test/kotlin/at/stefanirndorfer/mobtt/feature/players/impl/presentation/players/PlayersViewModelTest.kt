@@ -68,7 +68,7 @@ private class FakeDirectory :
         return value
     }
 
-    override suspend fun getClub(id: String): Club? = clubs.firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = clubs.firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String): List<Club> = clubs
 
@@ -78,11 +78,11 @@ private class FakeDirectory :
 
     override suspend fun getTeam(id: String): Team? = null
 
-    override suspend fun getTeams(clubId: String): List<Team> = read(teamsOf(clubId))
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = read(teamsOf(clubId))
 
     private fun teamsOf(clubId: String) = listOf(Team("t-$clubId", "Team", clubId, "l1")).filter { clubId !in clubsWithoutTeams }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = read(
         if (teamId == "t-c1") listOf(LineupPlayer("p2", "Zoe Zeller"), LineupPlayer("p1", "Anna Gruber", 1992)) else listOf(LineupPlayer("p3", "Max Mustermann")),
     )
 

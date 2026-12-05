@@ -193,4 +193,35 @@ class RatingsCentralHistoriesTest {
 
         assertEquals(listOf(RatingsCentralSamples.HISTORY_URL_163468), ratingsCentral.requests)
     }
+
+    @Test
+    fun aForcedReadAsksAgainWithinTheFreshWindow() = runTest {
+        histories.getRatingHistory("163468")
+
+        histories.getRatingHistory("163468", forceRefresh = true)
+
+        assertEquals(2, ratingsCentral.requests.size)
+    }
+
+    @Test
+    fun aFailedForcedReadThrowsInsteadOfServingTheHeldHistoryAndLeavesItBe() = runTest {
+        val seen = reported()
+        histories.getRatingHistory("163468")
+        ratingsCentral.failing = true
+
+        assertFailsWith<DataUnavailable> { histories.getRatingHistory("163468", forceRefresh = true) }
+
+        ratingsCentral.failing = false
+        assertEquals(recorded, histories.getRatingHistory("163468"))
+        assertEquals(1, ratingsCentral.requests.size - 1)
+        assertEquals(0, seen.size)
+    }
+
+    @Test
+    fun anOfflineForcedReadThrowsNoConnection() = runTest {
+        histories.getRatingHistory("163468")
+        ratingsCentral.offline = true
+
+        assertFailsWith<NoConnection> { histories.getRatingHistory("163468", forceRefresh = true) }
+    }
 }

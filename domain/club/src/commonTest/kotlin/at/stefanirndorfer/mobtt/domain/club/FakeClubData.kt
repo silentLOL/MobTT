@@ -14,7 +14,7 @@ class FakeClubData :
     val lineups = mutableMapOf<String, List<LineupPlayer>>()
     val fixtures = mutableListOf<Fixture>()
 
-    override suspend fun getClub(id: String): Club? = clubs.firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = clubs.firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String): List<Club> = clubs.filter { it.name.contains(query, ignoreCase = true) }
 
@@ -24,9 +24,9 @@ class FakeClubData :
 
     override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = lineups[teamId].orEmpty()
 
-    override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = teams.filter { it.clubId == clubId }
 
     override suspend fun getLeague(id: String): League? = leagues.firstOrNull { it.id == id }
 

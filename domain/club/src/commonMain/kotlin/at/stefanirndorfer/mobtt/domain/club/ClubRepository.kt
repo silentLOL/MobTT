@@ -1,7 +1,7 @@
 package at.stefanirndorfer.mobtt.domain.club
 
 interface ClubRepository {
-    suspend fun getClub(id: String): Club?
+    suspend fun getClub(id: String, forceRefresh: Boolean = false): Club?
 
     /** A blank [query] lists everything; otherwise matches on Club name. */
     suspend fun searchClubs(query: String): List<Club>
