@@ -30,11 +30,11 @@ class XttvLeagueRepository(
         return api.get(XttvEndpoints.leagues(host, associationId), LEAGUE_TTL, LeaguesXml.serializer()).league.map { it.toDomain() }
     }
 
-    override suspend fun getStandings(leagueId: String): List<Standing> {
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> {
         if (!XttvEndpoints.isXttvId(leagueId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.leagueStandings(host, leagueId), STANDINGS_TTL, StandingsXml.serializer()).standing
+        return api.get(XttvEndpoints.leagueStandings(host, leagueId), STANDINGS_TTL, StandingsXml.serializer(), forceRefresh).standing
             .map { it.toDomain() }
             .sortedBy { it.position }
     }

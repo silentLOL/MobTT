@@ -109,6 +109,12 @@ _Avoid_: Bookmark, pin, Quick Link
 The user's answer to whether anonymous usage statistics and crash reports may be collected. It is unanswered until the user chooses, then allowed or declined; nothing is collected unless it is allowed. Independent of My Player and My Club.
 _Avoid_: Tracking permission, analytics opt-in, privacy setting
 
+### Data
+
+**Refresh**:
+The user asking a screen for newer data, by pulling it down. It reads the data the screen shows from XTTV again, skipping the cache, keeps the old content on screen meanwhile, and says so when it fails. A Refresh is the user's own request. A Retry is the button after a first load failed, and a load that runs by itself is neither.
+_Avoid_: Reload, sync, update, Retry
+
 ### Feedback
 
 **Review prompt**:

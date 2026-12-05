@@ -70,9 +70,9 @@ private class FakeData :
 
     override suspend fun getLeagues(associationId: String) = listOf(League("l1", "Liga"))
 
-    override suspend fun getStandings(leagueId: String) = emptyList<Standing>()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean) = emptyList<Standing>()
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> = emptyList()
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> = emptyList()
 
     override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = null
 

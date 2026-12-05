@@ -26,3 +26,4 @@ should link here instead of duplicating the rationale.
 | [0013](0013-review-prompt-after-rating-history-views.md) | Ask for an app review after a Player has viewed the Rating history often enough | Accepted |
 | [0014](0014-settings-reuses-the-choose-flows.md) | Settings reuses the choose flows for My Player and My Club | Accepted |
 | [0015](0015-app-scoped-snackbar-controller.md) | One app-scoped controller shows every snackbar | Accepted |
+| [0016](0016-forced-refresh-bypasses-the-xttv-cache-and-fails-loudly.md) | A forced refresh bypasses the XTTV cache and fails loudly | Accepted |

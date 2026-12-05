@@ -97,11 +97,11 @@ class FakeClubData :
 
     override suspend fun getLeagues(associationId: String): List<League> = read(listOf(League("l1", "Liga")))
 
-    override suspend fun getStandings(leagueId: String): List<Standing> = read(standings)
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = read(standings)
 
     override suspend fun getFixtures(teamId: String): List<Fixture> = read(emptyList())
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         leagueFixtureReads++
         if (fixturesUnavailable) {
             throw unreachable()
@@ -122,7 +122,7 @@ class FakeClubData :
 
     override suspend fun getLeaguePlayers(leagueId: String): List<Player> = emptyList()
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         rankingReads++
         rankingGate?.await()
         if (rankingUnavailable) {

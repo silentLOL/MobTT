@@ -109,7 +109,13 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadLeagueDetail(leagueId: String): DataResult<LeagueDetail?> = dataResult { getGetLeagueDetailUseCase().invoke(leagueId) }
 
+    /** A Refresh of [loadLeagueDetail]: asks XTTV again, and answers a failure instead of the stale standings. */
+    suspend fun refreshLeagueDetail(leagueId: String): DataResult<LeagueDetail?> = dataResult { getGetLeagueDetailUseCase().invoke(leagueId, forceRefresh = true) }
+
     suspend fun loadLeagueFixtures(leagueId: String): DataResult<List<Fixture>> = dataResult { getGetLeagueFixturesUseCase().invoke(leagueId) }
+
+    /** A Refresh of [loadLeagueFixtures]. */
+    suspend fun refreshLeagueFixtures(leagueId: String): DataResult<List<Fixture>> = dataResult { getGetLeagueFixturesUseCase().invoke(leagueId, forceRefresh = true) }
 
     suspend fun loadFixtureDetail(fixtureId: String): DataResult<FixtureDetail?> = dataResult { getGetFixtureDetailUseCase().invoke(fixtureId) }
 
@@ -179,6 +185,9 @@ object KoinHelper : KoinComponent {
     suspend fun recordLaunch() = get<RecordLaunchUseCase>().invoke()
 
     suspend fun loadPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId) }
+
+    /** A Refresh of [loadPlayerRanking]. */
+    suspend fun refreshPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId, forceRefresh = true) }
 
     suspend fun listAssociations(): DataResult<List<Association>> = dataResult { getListAssociationsUseCase().invoke() }
 

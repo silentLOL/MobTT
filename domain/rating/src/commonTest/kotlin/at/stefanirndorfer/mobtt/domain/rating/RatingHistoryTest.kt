@@ -23,7 +23,7 @@ private class Rankings(
 
     override suspend fun getLeaguePlayers(leagueId: String): List<Player> = emptyList()
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         asked += leagueId
         if (leagueId in failing) {
             throw DataUnavailable("XTTV unreachable")

@@ -15,9 +15,9 @@ class GetPlayerRankingUseCase(
      * The League's Players by rank, unranked Players last by name. Team names come from the League's standings, which
      * are cached with the ranking, so no Club or Team is asked for.
      */
-    suspend operator fun invoke(leagueId: String): List<PlayerRankingRow> {
-        val teamNames = leagueRepository.getStandings(leagueId).associate { it.teamId to it.teamName }
-        return playerRepository.getPlayerRanking(leagueId)
+    suspend operator fun invoke(leagueId: String, forceRefresh: Boolean = false): List<PlayerRankingRow> {
+        val teamNames = leagueRepository.getStandings(leagueId, forceRefresh).associate { it.teamId to it.teamName }
+        return playerRepository.getPlayerRanking(leagueId, forceRefresh)
             .sortedWith(compareBy<RankedPlayer>({ it.rank == null }, { it.rank }, { it.player.name.lowercase() }))
             .map { PlayerRankingRow(it, teamNames[it.teamId]) }
     }

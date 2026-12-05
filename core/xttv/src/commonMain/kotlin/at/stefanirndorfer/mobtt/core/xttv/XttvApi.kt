@@ -34,6 +34,10 @@ private val REJECTED_API_KEY = Regex("""^\s*(<\?xml[^>]*\?>\s*)?<!--\s*Invalid A
  * A zero `ttl` is not cached at all. A failed refresh serves the stale entry and leaves XTTV alone for a minute at most; with nothing cached
  * it throws [DataUnavailable], or [NoConnection] when the device is offline ([isOffline] decides). A stale entry served
  * because the device is offline is reported to [noConnectionReports].
+ *
+ * A `forceRefresh` read is the user's own request for newer data: it skips the freshness check and the pause after a
+ * failure, and when it fails it throws as above even with a stale entry cached. It never serves the stale entry and
+ * leaves it, and its freshness, untouched, so the caller can tell the user the refresh failed.
  */
 class XttvApi(
     private val client: HttpClient,
@@ -53,21 +57,25 @@ class XttvApi(
     private val inFlight = mutableMapOf<String, CompletableDeferred<Any>>()
 
     @Suppress("UNCHECKED_CAST")
-    suspend fun <T : Any> get(url: String, ttl: Duration, serializer: KSerializer<T>): T {
+    suspend fun <T : Any> get(url: String, ttl: Duration, serializer: KSerializer<T>, forceRefresh: Boolean = false): T {
         val cached = cachedEntry(url)
-        if (cached != null && cached.isFresh()) {
+        if (!forceRefresh && cached != null && cached.isFresh()) {
             return cached.value as T
         }
 
         return try {
-            fetchShared(url, ttl, serializer)
+            fetchShared(url, ttl, serializer, forceRefresh)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // The query string is left out of the log: it may carry credentials.
-            val fallback = cached?.let { "serving stale entry" } ?: "nothing cached"
+            val fallback = when {
+                forceRefresh -> "forced, not serving stale entry"
+                cached != null -> "serving stale entry"
+                else -> "nothing cached"
+            }
             log.w(e) { "Refresh failed for ${url.substringBefore('?')}; $fallback" }
-            if (cached == null) {
+            if (forceRefresh || cached == null) {
                 val message = "XTTV is unavailable for $url"
                 throw when {
                     isOffline(e) -> NoConnection(message, e)
@@ -94,7 +102,7 @@ class XttvApi(
      * caches the result before it lets go of the in-flight slot, so a reader arriving later sees one or the other.
      */
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T : Any> fetchShared(url: String, ttl: Duration, serializer: KSerializer<T>): T {
+    private suspend fun <T : Any> fetchShared(url: String, ttl: Duration, serializer: KSerializer<T>, forceRefresh: Boolean): T {
         while (true) {
             var isOwner = false
             val sharedResult = inFlightLock.withLock {
@@ -111,7 +119,11 @@ class XttvApi(
             }
             try {
                 // Another owner may have finished between this caller's cache check and taking the slot.
-                val fresh = cachedEntry(url)?.takeIf { it.isFresh() }?.value as T?
+                val fresh = if (forceRefresh) {
+                    null
+                } else {
+                    cachedEntry(url)?.takeIf { it.isFresh() }?.value as T?
+                }
                 val value = fresh ?: download(url, serializer)
                 if (fresh == null && ttl.isPositive()) {
                     store(url, value, ttl)

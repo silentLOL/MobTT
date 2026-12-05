@@ -22,11 +22,11 @@ class XttvFixtureRepository(
         return getLeagueFixtures(team.leagueId).filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
     }
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         if (!XttvEndpoints.isXttvId(leagueId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.leagueGames(host, leagueId), FIXTURE_TTL, GamesXml.serializer()).game
+        return api.get(XttvEndpoints.leagueGames(host, leagueId), FIXTURE_TTL, GamesXml.serializer(), forceRefresh).game
             .mapNotNull { it.toDomain() }
             .sortedBy { it.startsAt }
     }

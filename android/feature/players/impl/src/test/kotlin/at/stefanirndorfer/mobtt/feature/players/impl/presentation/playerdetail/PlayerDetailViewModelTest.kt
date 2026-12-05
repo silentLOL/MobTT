@@ -118,7 +118,7 @@ private class FakePlayerData :
 
     override suspend fun getLeaguePlayers(leagueId: String): List<Player> = read(players)
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         rankingReads += leagueId
         return read(players.map { RankedPlayer(it, 1, "t1", 4, 3, 1, ratingsCentralId) })
     }

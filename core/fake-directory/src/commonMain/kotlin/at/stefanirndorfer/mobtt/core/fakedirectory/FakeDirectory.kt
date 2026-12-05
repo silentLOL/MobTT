@@ -121,7 +121,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
      * Every League Player once, under the first of their Club's Teams in that League, ranked in name order. The
      * last Player stays unranked, so the bottom of the list is shown too, and has no Ratings Central entry.
      */
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         val leagueTeams = teams.filter { it.leagueId == leagueId }
         val ranked = getLeaguePlayers(leagueId).mapNotNull { player ->
             leagueTeams.firstOrNull { it.clubId == player.clubId }?.let { player to it.id }
@@ -160,13 +160,13 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
         return leagues.filter { it.id in leagueIds }
     }
 
-    override suspend fun getStandings(leagueId: String): List<Standing> = standings[leagueId].orEmpty()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = standings[leagueId].orEmpty()
 
     override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures().filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         val teamIds = teams.filter { it.leagueId == leagueId }.map { it.id }.toSet()
         return fixtures().filter { it.homeTeamId in teamIds }.sortedBy { it.startsAt }
     }

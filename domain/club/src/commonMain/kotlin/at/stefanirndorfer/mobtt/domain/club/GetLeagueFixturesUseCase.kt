@@ -4,5 +4,5 @@ package at.stefanirndorfer.mobtt.domain.club
 class GetLeagueFixturesUseCase(
     private val fixtureRepository: FixtureRepository,
 ) {
-    suspend operator fun invoke(leagueId: String): List<Fixture> = fixtureRepository.getLeagueFixtures(leagueId).sortedBy { it.startsAt }
+    suspend operator fun invoke(leagueId: String, forceRefresh: Boolean = false): List<Fixture> = fixtureRepository.getLeagueFixtures(leagueId, forceRefresh).sortedBy { it.startsAt }
 }

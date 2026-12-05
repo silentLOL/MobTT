@@ -83,11 +83,11 @@ private class MyTeamsDirectory(
 
     override suspend fun getLeagues(associationId: String) = leagues
 
-    override suspend fun getStandings(leagueId: String) = emptyList<Standing>()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean) = emptyList<Standing>()
 
     override suspend fun getFixtures(teamId: String) = emptyList<Fixture>()
 
-    override suspend fun getLeagueFixtures(leagueId: String) = emptyList<Fixture>()
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean) = emptyList<Fixture>()
 
     override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = null
 
