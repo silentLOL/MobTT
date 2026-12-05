@@ -7,6 +7,7 @@ import at.stefanirndorfer.mobtt.domain.user.DataStorePickedPlayerStore
 import at.stefanirndorfer.mobtt.domain.user.DataStoreUsageConsentRepository
 import at.stefanirndorfer.mobtt.domain.user.DataStoreUserSelectionRepository
 import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
+import at.stefanirndorfer.mobtt.domain.user.GetHomeNextFixtureUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerTeamsUseCase
@@ -16,7 +17,6 @@ import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveMyTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveResolvedFavoritesUseCase
-import at.stefanirndorfer.mobtt.domain.user.ObserveUpcomingFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentPromptUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
@@ -48,7 +48,7 @@ val userDomainModule = module {
     factoryOf(::ObserveResolvedFavoritesUseCase)
     factoryOf(::ObserveHomeFavoritesUseCase)
     factoryOf(::RefreshHomeUseCase)
-    factoryOf(::ObserveUpcomingFixturesUseCase)
+    factoryOf(::GetHomeNextFixtureUseCase)
     factoryOf(::ListLeaguePlayersUseCase)
     factoryOf(::GetPlayerRankingUseCase)
     factoryOf(::GetPlayerUseCase)

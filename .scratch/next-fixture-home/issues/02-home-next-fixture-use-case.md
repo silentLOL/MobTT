@@ -1,5 +1,5 @@
 ---
-status: ready-for-agent
+status: resolved
 blocked_by: [1]
 ---
 
@@ -11,9 +11,9 @@ A shared use case in the user domain resolves the Next Fixture for one Home card
 
 ## Acceptance criteria
 
-- [ ] Team, Club (earliest across Teams, labelled with the Team name, free week when none), Player (Club's result with the Club name) and an unresolvable card are covered by use case tests with fake repositories
-- [ ] `forceRefresh` reaches every read; one failing read fails the whole call; the Home Refresh test covers the Next Fixtures being returned and a failure keeping the call all-or-nothing
-- [ ] The old upcoming-Fixtures use case, result type, test and Koin registration are deleted after a repo-wide grep shows no other user; the new use case is registered in the user domain module
-- [ ] The Koin helper exposes the single-card lookup as a `DataResult` and the Home Refresh result includes the Next Fixtures; `docs/SKIE_BRIDGE.md` needs no change
-- [ ] `docs/ANALYTICS.md` `detail_opened` row says it also covers a Fixture opened from Home
-- [ ] `./gradlew ktlintFormat check`, the `:domain:user` tests on both targets and the shared-umbrella iOS framework link pass
+- [x] Team, Club (earliest across Teams, labelled with the Team name, free week when none), Player (Club's result with the Club name) and an unresolvable card are covered by use case tests with fake repositories
+- [x] `forceRefresh` reaches every read; one failing read fails the whole call; the Home Refresh test covers the Next Fixtures being returned and a failure keeping the call all-or-nothing
+- [x] The old upcoming-Fixtures use case, result type, test and Koin registration are deleted after a repo-wide grep shows no other user; the new use case is registered in the user domain module
+- [x] The Koin helper exposes the single-card lookup as a `DataResult` and the Home Refresh result includes the Next Fixtures; `docs/SKIE_BRIDGE.md` needs no change
+- [x] `docs/ANALYTICS.md` `detail_opened` row says it also covers a Fixture opened from Home
+- [x] `./gradlew ktlintFormat check`, the `:domain:user` tests on both targets and the shared-umbrella iOS framework link pass
