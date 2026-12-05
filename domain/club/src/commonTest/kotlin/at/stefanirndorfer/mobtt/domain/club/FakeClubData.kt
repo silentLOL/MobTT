@@ -30,7 +30,7 @@ class FakeClubData :
 
     override suspend fun getAssociations(): List<Association> = associations
 
-    override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = teams.firstOrNull { it.id == id }
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (forceRefresh) {

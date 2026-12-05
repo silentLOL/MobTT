@@ -38,7 +38,7 @@ private class HomeDirectory :
 
     override suspend fun getAssociations() = listOf(wttv)
 
-    override suspend fun getTeam(id: String) = team.takeIf { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = team.takeIf { it.id == id }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(team)
 

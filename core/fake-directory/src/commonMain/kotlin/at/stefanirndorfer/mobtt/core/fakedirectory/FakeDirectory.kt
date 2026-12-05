@@ -147,7 +147,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getAssociations(): List<Association> = associations
 
-    override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = teams.firstOrNull { it.id == id }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = teams.filter { it.clubId == clubId }
 

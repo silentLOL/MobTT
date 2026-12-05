@@ -46,4 +46,6 @@ data class HomeUiState(
     val selection: HomeSelectionUi = HomeSelectionUi.None,
     val favorites: List<ResolvedFavorite> = emptyList(),
     val picker: FavoritePickerUi? = null,
+    /** Whether the user's pull to refresh is running: the content stays and only the native spinner shows. */
+    val isRefreshing: Boolean = false,
 )

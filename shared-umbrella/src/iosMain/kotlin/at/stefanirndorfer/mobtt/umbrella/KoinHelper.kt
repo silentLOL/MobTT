@@ -42,6 +42,7 @@ import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerUseCase
+import at.stefanirndorfer.mobtt.domain.user.HomeContent
 import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import at.stefanirndorfer.mobtt.domain.user.MyTeams
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
@@ -56,6 +57,7 @@ import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
 import at.stefanirndorfer.mobtt.domain.user.PlayerSearchResult
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
+import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
@@ -97,6 +99,9 @@ object KoinHelper : KoinComponent {
     fun observeResolvedFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveResolvedFavoritesUseCase().invoke().asDataResult()
 
     fun observeHomeFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveHomeFavoritesUseCase().invoke().asDataResult()
+
+    /** A Refresh of Home: asks XTTV again for the hero and the Favorites, and answers a failure instead of what is cached. */
+    suspend fun refreshHome(): DataResult<HomeContent> = dataResult { get<RefreshHomeUseCase>().invoke() }
 
     /** Told when a refresh failed for lack of an internet connection behind cached data, so no screen saw it. */
     fun observeNoConnectionReports(): Flow<Unit> = get<NoConnectionReports>().events

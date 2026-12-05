@@ -76,7 +76,7 @@ private class FakeDirectory :
 
     override suspend fun getAssociations(): List<Association> = listOf(Association("a1", "Wiener Verband", "WTTV"), Association("a2", "OÖ Verband", "OÖTTV"))
 
-    override suspend fun getTeam(id: String): Team? = null
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = null
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = read(teamsOf(clubId))
 

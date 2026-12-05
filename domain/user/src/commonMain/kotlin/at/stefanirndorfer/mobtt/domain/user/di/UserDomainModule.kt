@@ -20,6 +20,7 @@ import at.stefanirndorfer.mobtt.domain.user.ObserveUpcomingFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentPromptUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
+import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyClubUseCase
@@ -46,6 +47,7 @@ val userDomainModule = module {
     factoryOf(::ObserveFavoritesUseCase)
     factoryOf(::ObserveResolvedFavoritesUseCase)
     factoryOf(::ObserveHomeFavoritesUseCase)
+    factoryOf(::RefreshHomeUseCase)
     factoryOf(::ObserveUpcomingFixturesUseCase)
     factoryOf(::ListLeaguePlayersUseCase)
     factoryOf(::GetPlayerRankingUseCase)

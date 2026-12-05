@@ -1,7 +1,11 @@
 package at.stefanirndorfer.mobtt.domain.club
 
 interface TeamRepository {
-    suspend fun getTeam(id: String): Team?
+    /**
+     * A [forceRefresh] asks XTTV again and throws when that fails. The lineup comes from the same answer, so
+     * [getLineup] reads what a forced read just stored.
+     */
+    suspend fun getTeam(id: String, forceRefresh: Boolean = false): Team?
 
     suspend fun getTeams(clubId: String, forceRefresh: Boolean = false): List<Team>
 

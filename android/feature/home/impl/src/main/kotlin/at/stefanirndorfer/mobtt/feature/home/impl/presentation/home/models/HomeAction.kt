@@ -1,6 +1,9 @@
 package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models
 
 sealed interface HomeAction {
+    /** The user pulled the content down to refresh it. */
+    data object RefreshRequested : HomeAction
+
     data object ChoosePlayerClicked : HomeAction
 
     data object ChooseClubClicked : HomeAction

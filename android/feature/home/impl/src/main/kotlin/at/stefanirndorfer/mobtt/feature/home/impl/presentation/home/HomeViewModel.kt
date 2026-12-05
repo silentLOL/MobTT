@@ -18,6 +18,7 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerPath
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.core.ui.directory.models.toLoadFailure
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
@@ -30,6 +31,7 @@ import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
+import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.UserContext
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.FavoritePickerUi
@@ -72,6 +74,7 @@ private fun PickerInput.source(): PickerSource = path?.let { PickerSource.Player
 class HomeViewModel(
     private val observeUserContext: ObserveUserContextUseCase,
     private val observeHomeFavorites: ObserveHomeFavoritesUseCase,
+    private val refreshHome: RefreshHomeUseCase,
     private val observeFavorites: ObserveFavoritesUseCase,
     private val addFavorite: AddFavoriteUseCase,
     private val removeFavorite: RemoveFavoriteUseCase,
@@ -106,17 +109,33 @@ class HomeViewModel(
     /** What the picker is showing: what is open, what was fetched for it, and why that is empty when it could not load. */
     private val pickerState = combine(pickerInput, pickerResult, pickerFailure, ::Triple)
 
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.HOME,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(HomeAction.RefreshRequested) },
+    )
+
+    /** Counts the successful Refreshes: each one reads the hero and the Favorites again, now from the cache the Refresh filled. */
+    private val refreshes = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val baseState: Flow<HomeUiState> = combine(
-        observeUserContext().map { it.toSelectionUi() }.catchUnavailable(HomeSelectionUi.Unavailable, onNoConnection = ::reportNoConnection),
-        observeHomeFavorites().catchUnavailable(emptyList(), onNoConnection = ::reportNoConnection),
+        refreshes.flatMapLatest {
+            observeUserContext().map { it.toSelectionUi() }.catchUnavailable(HomeSelectionUi.Unavailable, onNoConnection = ::reportNoConnection)
+        },
+        refreshes.flatMapLatest { observeHomeFavorites().catchUnavailable(emptyList(), onNoConnection = ::reportNoConnection) },
         observeFavorites(),
         pickerState,
-    ) { selection, resolved, favorites, (input, result, failure) ->
+        refresher.isRefreshing,
+    ) { selection, resolved, favorites, (input, result, failure), isRefreshing ->
         HomeUiState(
             isLoading = false,
             selection = selection,
             favorites = resolved,
             picker = input?.let { toPickerUi(it, result, favorites, failure) },
+            isRefreshing = isRefreshing,
         )
     }
 
@@ -128,6 +147,7 @@ class HomeViewModel(
 
     fun onAction(action: HomeAction) {
         when (action) {
+            HomeAction.RefreshRequested -> refresh()
             HomeAction.ChoosePlayerClicked -> viewModelScope.launch { eventChannel.send(HomeEvent.OpenChoosePlayer) }
             HomeAction.ChooseClubClicked -> viewModelScope.launch { eventChannel.send(HomeEvent.OpenChooseClub) }
             HomeAction.AddFavoriteClicked -> pickerInput.value = PickerInput()
@@ -145,6 +165,20 @@ class HomeViewModel(
             is HomeAction.PickerClubClicked -> toggle(Favorite.Club(action.id))
             HomeAction.PickerBackClicked -> pickerInput.update { goBack(it) }
             HomeAction.PickerDismissed -> pickerInput.value = null
+        }
+    }
+
+    /**
+     * Reads the hero and the Favorites again from XTTV, bypassing the cache. A failed read keeps everything as it was.
+     * Loading ignores a pull; Home has no full-screen error, so a hero that could not load can be pulled again.
+     */
+    private fun refresh() {
+        if (uiState.value.isLoading) {
+            return
+        }
+        refresher.launch {
+            refreshHome()
+            refreshes.update { it + 1 }
         }
     }
 

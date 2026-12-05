@@ -50,4 +50,6 @@ struct HomeUiState: Equatable {
     var picker: FavoritePickerUi?
     /// True while the hero prompt asks whether to choose a Player or a Club.
     var isChoosingHero = false
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 }

@@ -60,7 +60,7 @@ private class MyTeamsDirectory(
 
     override suspend fun getAssociations() = listOf(Association("a1", "WTTV", "WTTV"))
 
-    override suspend fun getTeam(id: String): Team? {
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? {
         if (id in failingTeams) {
             throw DataUnavailable("XTTV unreachable")
         }

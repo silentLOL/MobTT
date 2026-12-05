@@ -46,7 +46,7 @@ private class PlayerDirectory(
 
     override suspend fun getAssociations() = associations
 
-    override suspend fun getTeam(id: String) = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = teams.firstOrNull { it.id == id }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsFail) {

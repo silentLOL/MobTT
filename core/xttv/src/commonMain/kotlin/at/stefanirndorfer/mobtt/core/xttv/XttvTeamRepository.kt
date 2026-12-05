@@ -11,11 +11,11 @@ class XttvTeamRepository(
     private val api: XttvApi,
     private val host: String,
 ) : TeamRepository {
-    override suspend fun getTeam(id: String): Team? {
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? {
         if (!XttvEndpoints.isXttvId(id)) {
             return null
         }
-        return api.get(XttvEndpoints.team(host, id), TEAM_TTL, TeamXml.serializer()).toDomain()
+        return api.get(XttvEndpoints.team(host, id), TEAM_TTL, TeamXml.serializer(), forceRefresh).toDomain()
     }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
