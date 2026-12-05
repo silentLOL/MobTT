@@ -42,7 +42,7 @@ import kotlin.time.Instant
 @Composable
 fun HeroNextFixturePanelView(
     line: NextFixtureLineUi,
-    onFixtureClick: (String) -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (line == NextFixtureLineUi.Hidden) {
@@ -59,40 +59,35 @@ fun HeroNextFixturePanelView(
         when (line) {
             NextFixtureLineUi.Hidden -> Unit
             NextFixtureLineUi.Loading -> NextFixtureLineSkeletonView(modifier = Modifier.padding(BatDesign.spacing.lg))
-            is NextFixtureLineUi.Loaded -> LoadedPanel(line.value, onFixtureClick)
+            is NextFixtureLineUi.Loaded -> LoadedPanel(line.value, onClick)
         }
     }
 }
 
 @Composable
-private fun LoadedPanel(value: HomeNextFixture, onFixtureClick: (String) -> Unit) {
+private fun LoadedPanel(value: HomeNextFixture, onClick: () -> Unit) {
     val next = value.next
     val context = listOfNotNull(
         value.clubName?.let { stringResource(R.string.home_next_fixture_context_club, it) },
         value.teamName?.let { stringResource(R.string.home_next_fixture_context_team, it) },
     ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
-    val tap = when (next) {
+    val tap = Modifier
+        .heightIn(min = BatDesign.sizing.minTouchTarget)
+        .clickable(role = Role.Button, onClick = onClick)
+    // The panel reads as one element; a scheduled Fixture is described as a whole, a free week by its own text.
+    val inner = when (next) {
         NextFixture.FreeWeek -> Modifier
-        is NextFixture.Scheduled -> {
-            val description = stringResource(
-                R.string.home_next_fixture_cd,
-                listOfNotNull(value.teamName, value.clubName, pairingOf(next)).joinToString(", "),
-                formatKickoff(next.fixture.startsAt),
-            )
-            Modifier
-                .heightIn(min = BatDesign.sizing.minTouchTarget)
-                .clickable(role = Role.Button, onClick = { onFixtureClick(next.fixture.id) })
-                .semantics { contentDescription = description }
-        }
+        is NextFixture.Scheduled -> Modifier.clearAndSetSemantics {}
     }
-    val isControl = next is NextFixture.Scheduled
-    // As a control the panel reads as one element; the children must not add their own.
-    val inner = when {
-        isControl -> Modifier.clearAndSetSemantics {}
-        else -> Modifier
+    val description = (next as? NextFixture.Scheduled)?.let {
+        stringResource(
+            R.string.home_next_fixture_cd,
+            listOfNotNull(value.teamName, value.clubName, pairingOf(it)).joinToString(", "),
+            formatKickoff(it.fixture.startsAt),
+        )
     }
     Column(
-        modifier = Modifier.fillMaxWidth().then(tap).padding(BatDesign.spacing.lg),
+        modifier = Modifier.fillMaxWidth().then(tap).semantics(mergeDescendants = true) { description?.let { contentDescription = it } }.padding(BatDesign.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.xs),
     ) {
         context?.let { Text(text = it, modifier = inner, color = BatDesign.colors.textSecondary, style = BatDesign.typography.caption) }
@@ -119,7 +114,7 @@ private fun HeroWithPanel(line: NextFixtureLineUi) {
         BatHeroCard(modifier = Modifier.fillMaxWidth(), attachedBelow = line != NextFixtureLineUi.Hidden) {
             Text(text = "Nussdorf TTC", color = BatDesign.colors.onHero, style = BatDesign.typography.display)
         }
-        HeroNextFixturePanelView(line, onFixtureClick = {})
+        HeroNextFixturePanelView(line, onClick = {})
     }
 }
 

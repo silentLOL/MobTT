@@ -6,7 +6,6 @@ struct MySelectionView: View {
     let onPlayerClick: (String) -> Void
     let onClubClick: (String) -> Void
     var line: HomeLineState = .hidden
-    var onFixtureClick: (String) -> Void = { _ in }
 
     var body: some View {
         switch selection {
@@ -21,8 +20,7 @@ struct MySelectionView: View {
                 detail: "\(clubName) • \(associationName)",
                 kind: String(localized: "home_favorite_kind_player"),
                 line: line,
-                onClick: { onPlayerClick(playerId) },
-                onFixtureClick: onFixtureClick
+                onClick: { onPlayerClick(playerId) }
             )
         case .club(let name, let associationName, let clubId):
             HeroView(
@@ -31,8 +29,7 @@ struct MySelectionView: View {
                 detail: associationName,
                 kind: String(localized: "home_favorite_kind_club"),
                 line: line,
-                onClick: { onClubClick(clubId) },
-                onFixtureClick: onFixtureClick
+                onClick: { onClubClick(clubId) }
             )
         }
     }
@@ -45,7 +42,6 @@ private struct HeroView: View {
     let kind: String
     let line: HomeLineState
     let onClick: () -> Void
-    let onFixtureClick: (String) -> Void
 
     var body: some View {
         // The Next Fixture panel is attached to the card's bottom edge, so the two read as one card; with no panel the card is whole.
@@ -70,7 +66,7 @@ private struct HeroView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("\(kind), \(name), \(detail)"))
             .accessibilityAddTraits(.isButton)
-            HeroNextFixturePanelView(state: line, onFixtureClick: onFixtureClick)
+            HeroNextFixturePanelView(state: line, onClick: onClick)
         }
     }
 }

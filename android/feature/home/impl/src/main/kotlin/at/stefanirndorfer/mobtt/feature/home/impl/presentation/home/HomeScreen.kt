@@ -94,7 +94,6 @@ fun HomeScreen(
                         is HomeSelectionUi.Club -> state.lineOf(selection.card)
                         HomeSelectionUi.None, HomeSelectionUi.Unavailable -> NextFixtureLineUi.Hidden
                     },
-                    onNextFixtureClick = { onAction(HomeAction.NextFixtureClicked(it)) },
                 )
                 Column {
                     BatSectionHeader(

@@ -2,11 +2,11 @@ import SwiftUI
 
 /// The Next Fixture panel directly beneath the hero card: the Team detail's `NextFixtureView` on a surface card, with the bottom
 /// corners rounded so it and the hero (`BatHeroCardView(attachedBelow: true)`) read as one card. A Club or Player hero names the
-/// Team (and Club) the Fixture belongs to in a caption above it. A scheduled Fixture makes the whole panel one button that opens
-/// the Fixture; a free week is plain text. Nothing is drawn while the line is hidden.
+/// Team (and Club) the Fixture belongs to in a caption above it. The panel is part of the hero card, so a tap on it does what a
+/// tap on the hero does (`onClick`), also on a free week. Nothing is drawn while the line is hidden.
 struct HeroNextFixturePanelView: View {
     let state: HomeLineState
-    let onFixtureClick: (String) -> Void
+    let onClick: () -> Void
 
     private let shape = UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24, style: .continuous)
 
@@ -34,20 +34,12 @@ struct HeroNextFixturePanelView: View {
             NextFixtureView(nextFixture: line.next)
         }
         .frame(maxWidth: .infinity, minHeight: BatSizing.minTouchTarget, alignment: .leading)
-        if let fixtureId = line.fixtureId {
-            panel {
-                Button { onFixtureClick(fixtureId) } label: { content.contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("home_next_fixture_button_cd \(line.summary)"))
-                    .accessibilityAddTraits(.isButton)
-            }
-        } else {
-            panel {
-                content
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(line.summary))
-            }
+        panel {
+            Button(action: onClick) { content.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(line.fixtureId == nil ? Text(line.summary) : Text("home_next_fixture_button_cd \(line.summary)"))
+                .accessibilityAddTraits(.isButton)
         }
     }
 
@@ -77,7 +69,7 @@ struct HeroNextFixturePanelView: View {
                     .batTextStyle(BatTypography.display)
                     .foregroundStyle(BatColor.onHero)
             }
-            HeroNextFixturePanelView(state: state, onFixtureClick: { _ in })
+            HeroNextFixturePanelView(state: state, onClick: {})
         }
     }
     return BatPreviewMatrix {

@@ -34,7 +34,6 @@ fun MySelectionView(
     onClubClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     nextFixture: NextFixtureLineUi = NextFixtureLineUi.Hidden,
-    onNextFixtureClick: (String) -> Unit = {},
 ) {
     when (selection) {
         HomeSelectionUi.None -> ChoosePromptView(onChoosePlayerClick, onChooseClubClick, modifier)
@@ -46,7 +45,6 @@ fun MySelectionView(
             kind = stringResource(R.string.home_favorite_kind_player),
             onClick = { onPlayerClick(selection.playerId) },
             nextFixture = nextFixture,
-            onNextFixtureClick = onNextFixtureClick,
             modifier = modifier,
         )
         is HomeSelectionUi.Club -> HeroView(
@@ -56,7 +54,6 @@ fun MySelectionView(
             kind = stringResource(R.string.home_favorite_kind_club),
             onClick = { onClubClick(selection.clubId) },
             nextFixture = nextFixture,
-            onNextFixtureClick = onNextFixtureClick,
             modifier = modifier,
         )
     }
@@ -70,7 +67,6 @@ private fun HeroView(
     kind: String,
     onClick: () -> Unit,
     nextFixture: NextFixtureLineUi,
-    onNextFixtureClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = listOf(kind, name, detail).joinToString()
@@ -98,7 +94,7 @@ private fun HeroView(
                 )
             }
         }
-        HeroNextFixturePanelView(line = nextFixture, onFixtureClick = onNextFixtureClick)
+        HeroNextFixturePanelView(line = nextFixture, onClick = onClick)
     }
 }
 

@@ -59,8 +59,7 @@ struct HomeScreen: View {
                     onChooseClick: { onAction(.chooseClicked) },
                     onPlayerClick: { onAction(.heroPlayerClicked(id: $0)) },
                     onClubClick: { onAction(.heroClubClicked(id: $0)) },
-                    line: state.heroLine,
-                    onFixtureClick: { onAction(.nextFixtureClicked(fixtureId: $0)) }
+                    line: state.heroLine
                 )
                 VStack(alignment: .leading, spacing: 0) {
                     BatSectionHeaderView(
