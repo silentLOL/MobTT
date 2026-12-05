@@ -42,7 +42,7 @@ private class HomeDirectory :
 
     override suspend fun getTeams(clubId: String) = listOf(team)
 
-    override suspend fun getLineup(teamId: String) = emptyList<LineupPlayer>()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 }
 
 private class StoredFavorites(initial: Set<Favorite>) : FavoritesRepository {

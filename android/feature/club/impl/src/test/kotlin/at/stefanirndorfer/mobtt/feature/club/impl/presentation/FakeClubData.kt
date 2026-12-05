@@ -98,7 +98,12 @@ class FakeClubData :
         return read(teams)
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineups[teamId].orEmpty())
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        if (forceRefresh) {
+            forcedReads++
+        }
+        return read(lineups[teamId].orEmpty())
+    }
 
     override suspend fun getLeague(id: String): League? = read(League(id, "Liga"))
 
@@ -113,7 +118,12 @@ class FakeClubData :
         return read(standings)
     }
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = read(emptyList())
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
+        if (forceRefresh) {
+            forcedReads++
+        }
+        return read(emptyList())
+    }
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         leagueFixtureReads++

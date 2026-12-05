@@ -154,7 +154,7 @@ private class FakePlayerData :
         return read(teams.filter { it.clubId == clubId })
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineup)
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = read(lineup)
 
     override fun observeFavorites(): Flow<Set<Favorite>> = favorites
 

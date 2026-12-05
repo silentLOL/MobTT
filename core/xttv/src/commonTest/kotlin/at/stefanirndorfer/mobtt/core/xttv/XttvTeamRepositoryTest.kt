@@ -92,4 +92,16 @@ class XttvTeamRepositoryTest {
         assertEquals(team, repository.getTeam("501"))
         assertEquals(teams, repository.getTeams("140"))
     }
+
+    @Test
+    fun aForcedLineupAsksXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+        repository.getLineup("501")
+        repository.getLineup("501", forceRefresh = true)
+
+        assertEquals(listOf(XttvSamples.TEAM_501_URL, XttvSamples.TEAM_501_URL), xttv.requests)
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getLineup("501", forceRefresh = true) }
+    }
 }

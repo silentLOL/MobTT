@@ -40,6 +40,8 @@ struct TeamDetailUi: Equatable {
     let lineup: [LineupPlayerUi]
     var isFavorite = false
     var shareEnabled = false
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 
     var canShare: Bool { shareEnabled }
 

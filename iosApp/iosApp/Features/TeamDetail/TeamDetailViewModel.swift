@@ -15,6 +15,8 @@ final class TeamDetailViewModel {
     @ObservationIgnored private var favorites: Set<AnyHashable> = []
 
     private let loadDetail: (String) async throws -> DataResult
+    private let refreshDetail: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
@@ -29,6 +31,7 @@ final class TeamDetailViewModel {
     init(
         teamId: String,
         loadDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadTeamDetail(teamId: $0) },
+        refreshDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshTeamDetail(teamId: $0) },
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
@@ -40,6 +43,7 @@ final class TeamDetailViewModel {
     ) {
         self.teamId = teamId
         self.loadDetail = loadDetail
+        self.refreshDetail = refreshDetail
         self.observeFavorites = observeFavorites
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
@@ -49,6 +53,7 @@ final class TeamDetailViewModel {
         self.linkTo = linkTo
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.teamDetail)
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.teamDetail, analytics: analytics, snackbar: snackbar)
     }
 
     /// Reports the screen view, once per screen.
@@ -85,6 +90,41 @@ final class TeamDetailViewModel {
         case .playerClicked(let playerId, let name):
             openPlayer(playerId: playerId, name: name)
         }
+    }
+
+    /// A Refresh of the standing, the next Fixture and the lineup, bypassing the cache. A failed read keeps everything
+    /// as it was. Loading and the error state ignore a pull, and so does a Refresh that is already running. Returns
+    /// when the Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard case .content = uiState else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.setRefreshing(refreshing) },
+            work: { [weak self] in await self?.readFreshData() ?? .failed }
+        )
+    }
+
+    private func setRefreshing(_ refreshing: Bool) {
+        guard case .content(var detail) = uiState else { return }
+        detail.isRefreshing = refreshing
+        uiState = .content(detail)
+    }
+
+    private func readFreshData() async -> RefreshOutcome {
+        let result: DataResult
+        do {
+            result = try await refreshDetail(teamId)
+        } catch {
+            // Only cancellation can throw, and the Refresh is lost with it.
+            return .failed
+        }
+        if let failure = result.refreshFailure { return failure }
+        guard case .success(let success) = onEnum(of: result), let fresh = success.value as? TeamDetail else { return .failed }
+        guard case .content(let current) = uiState else { return .refreshed }
+        var next = fresh.toUi(isFavorite: isFavoriteTeam, shareEnabled: teamShareEnabled)
+        next.isRefreshing = current.isRefreshing
+        uiState = .content(next)
+        return .refreshed
     }
 
     private func openPlayer(playerId: String, name: String) {

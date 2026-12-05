@@ -27,10 +27,10 @@ class XttvTeamRepository(
             .map { Team(id = it.id, name = it.name, clubId = clubId, leagueId = it.leagueId) }
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> {
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (!XttvEndpoints.isXttvId(teamId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.team(host, teamId), TEAM_TTL, TeamXml.serializer()).lineup()
+        return api.get(XttvEndpoints.team(host, teamId), TEAM_TTL, TeamXml.serializer(), forceRefresh).lineup()
     }
 }

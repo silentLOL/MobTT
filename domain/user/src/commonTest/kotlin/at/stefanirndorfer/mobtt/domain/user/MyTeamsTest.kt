@@ -77,7 +77,7 @@ private class MyTeamsDirectory(
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String) = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = lineups[teamId].orEmpty()
 
     override suspend fun getLeague(id: String) = leagues.firstOrNull { it.id == id }
 
@@ -85,7 +85,7 @@ private class MyTeamsDirectory(
 
     override suspend fun getStandings(leagueId: String, forceRefresh: Boolean) = emptyList<Standing>()
 
-    override suspend fun getFixtures(teamId: String) = emptyList<Fixture>()
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean) = emptyList<Fixture>()
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean) = emptyList<Fixture>()
 

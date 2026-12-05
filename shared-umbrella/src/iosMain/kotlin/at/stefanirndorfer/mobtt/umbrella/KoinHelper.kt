@@ -107,6 +107,9 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadTeamDetail(teamId: String): DataResult<TeamDetail?> = dataResult { getGetTeamDetailUseCase().invoke(teamId) }
 
+    /** A Refresh of [loadTeamDetail]: asks XTTV again for the standing, Fixtures and lineup, and answers a failure instead of stale data. */
+    suspend fun refreshTeamDetail(teamId: String): DataResult<TeamDetail?> = dataResult { getGetTeamDetailUseCase().invoke(teamId, forceRefresh = true) }
+
     suspend fun loadLeagueDetail(leagueId: String): DataResult<LeagueDetail?> = dataResult { getGetLeagueDetailUseCase().invoke(leagueId) }
 
     /** A Refresh of [loadLeagueDetail]: asks XTTV again, and answers a failure instead of the stale standings. */

@@ -19,7 +19,7 @@ struct TeamDetailRoute: View {
     }
 
     var body: some View {
-        TeamDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction)
+        TeamDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .onAppear { viewModel.loadIfNeeded() }
             .task { await viewModel.observe() }
@@ -48,6 +48,8 @@ struct TeamDetailRoute: View {
 struct TeamDetailScreen: View {
     let state: TeamDetailUiState
     let onAction: (TeamDetailAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     var body: some View {
         switch state {
@@ -69,7 +71,7 @@ struct TeamDetailScreen: View {
             }
             .onAppear { AccessibilityNotification.Announcement(String(localized: "team_detail_error_body")).post() }
         case .content(let detail):
-            ContentView(detail: detail, onAction: onAction)
+            ContentView(detail: detail, onAction: onAction, onRefresh: onRefresh)
         }
     }
 }
@@ -77,6 +79,7 @@ struct TeamDetailScreen: View {
 private struct ContentView: View {
     let detail: TeamDetailUi
     let onAction: (TeamDetailAction) -> Void
+    let onRefresh: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -142,6 +145,8 @@ private struct ContentView: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
     }
 }
 

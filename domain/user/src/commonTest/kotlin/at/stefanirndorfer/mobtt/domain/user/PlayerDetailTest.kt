@@ -55,7 +55,7 @@ private class PlayerDirectory(
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> {
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (teamId in failingLineups) {
             throw DataUnavailable("XTTV unreachable")
         }

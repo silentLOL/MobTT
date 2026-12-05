@@ -12,13 +12,16 @@ import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.analytics.teamShareTapped
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.GetTeamDetailUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.NextFixture
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
+import at.stefanirndorfer.mobtt.domain.club.TeamDetail
 import at.stefanirndorfer.mobtt.domain.club.TeamSharing
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
@@ -33,8 +36,10 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -58,8 +63,19 @@ class TeamDetailViewModel(
 
     private val retry = RetryTrigger()
 
-    val uiState: StateFlow<TeamDetailUiState> = retry
-        .restarting {
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.TEAM_DETAIL,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(TeamDetailAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the load showed. A Retry drops it. */
+    private val refreshed = MutableStateFlow<TeamDetail?>(null)
+
+    val uiState: StateFlow<TeamDetailUiState> = combine(
+        retry.restarting {
             flow {
                 emit(TeamDetailUiState.Loading)
                 val state = load()
@@ -71,7 +87,16 @@ class TeamDetailViewModel(
                     emit(state)
                 }
             }
+        },
+        refreshed,
+        refresher.isRefreshing,
+    ) { state, fresh, isRefreshing ->
+        if (state is TeamDetailUiState.Content) {
+            state.copy(detail = fresh ?: state.detail, isRefreshing = isRefreshing)
+        } else {
+            state
         }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), TeamDetailUiState.Loading)
 
     private val eventChannel = Channel<TeamDetailEvent>()
@@ -79,11 +104,30 @@ class TeamDetailViewModel(
 
     fun onAction(action: TeamDetailAction) {
         when (action) {
-            TeamDetailAction.RetryClicked -> retry.retry()
+            TeamDetailAction.RetryClicked -> retryFromScratch()
+            TeamDetailAction.RefreshRequested -> refresh()
             TeamDetailAction.FavoriteClicked -> toggleFavorite()
             TeamDetailAction.ShareClicked -> shareTeam()
             is TeamDetailAction.LeagueClicked -> openLeague(action.leagueId)
             is TeamDetailAction.PlayerClicked -> openPlayer(action.player)
+        }
+    }
+
+    private fun retryFromScratch() {
+        refreshed.value = null
+        retry.retry()
+    }
+
+    /**
+     * Reads the Team again, bypassing the cache for the standing, the Fixtures and the lineup. A failed read keeps
+     * everything as it was. Loading and the error state ignore a pull.
+     */
+    private fun refresh() {
+        if (uiState.value !is TeamDetailUiState.Content) {
+            return
+        }
+        refresher.launch {
+            refreshed.value = getTeamDetail(teamId, forceRefresh = true) ?: throw DataUnavailable("Team $teamId is no longer available")
         }
     }
 

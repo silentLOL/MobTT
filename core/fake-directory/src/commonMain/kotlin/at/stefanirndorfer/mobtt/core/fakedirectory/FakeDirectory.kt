@@ -151,7 +151,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = lineups[teamId].orEmpty()
 
     override suspend fun getLeague(id: String): League? = leagues.firstOrNull { it.id == id }
 
@@ -162,7 +162,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = standings[leagueId].orEmpty()
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures().filter {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = fixtures().filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 

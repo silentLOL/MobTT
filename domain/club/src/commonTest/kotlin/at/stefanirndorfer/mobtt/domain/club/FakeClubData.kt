@@ -24,7 +24,7 @@ class FakeClubData :
 
     override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = lineups[teamId].orEmpty()
 
     override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
 
@@ -43,7 +43,7 @@ class FakeClubData :
         return fixtures.filter { it.homeTeamId in teamIds }
     }
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures.filter {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = fixtures.filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 }
