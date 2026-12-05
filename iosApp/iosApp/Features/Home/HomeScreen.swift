@@ -6,6 +6,7 @@ struct HomeRoute: View {
     let onOpenClub: (String) -> Void
     let onOpenTeam: (String) -> Void
     let onOpenPlayer: (String) -> Void
+    let onOpenFixture: (String) -> Void
 
     @State private var viewModel = HomeViewModel()
 
@@ -21,6 +22,7 @@ struct HomeRoute: View {
                     case .openClub(let clubId): onOpenClub(clubId)
                     case .openTeam(let teamId): onOpenTeam(teamId)
                     case .openPlayer(let playerId): onOpenPlayer(playerId)
+                    case .openFixture(let fixtureId): onOpenFixture(fixtureId)
                     }
                 }
             }
@@ -56,7 +58,9 @@ struct HomeScreen: View {
                     selection: state.selection,
                     onChooseClick: { onAction(.chooseClicked) },
                     onPlayerClick: { onAction(.heroPlayerClicked(id: $0)) },
-                    onClubClick: { onAction(.heroClubClicked(id: $0)) }
+                    onClubClick: { onAction(.heroClubClicked(id: $0)) },
+                    line: state.heroLine,
+                    onFixtureClick: { onAction(.nextFixtureClicked(fixtureId: $0)) }
                 )
                 VStack(alignment: .leading, spacing: 0) {
                     BatSectionHeaderView(
@@ -73,7 +77,9 @@ struct HomeScreen: View {
                         ForEach(state.favorites) { favorite in
                             FavoriteRowView(
                                 favorite: favorite,
-                                onClick: openAction(for: favorite)
+                                onClick: openAction(for: favorite),
+                                line: state.line(for: favorite.id),
+                                onFixtureClick: { onAction(.nextFixtureClicked(fixtureId: $0)) }
                             )
                         }
                     }
@@ -120,6 +126,36 @@ private let loadedState = HomeUiState(
         HomeFavoriteUi(kind: .team, entityId: "olympic-1", name: "TTC Olympic 1", detail: "TTC Olympic"),
     ]
 )
+
+private let previewTeamLine = HomeFixtureLineUi(
+    next: .scheduled(opponentName: "SK VÖEST Wien 1", startsAt: Date(timeIntervalSince1970: 1_800_000_000), venue: nil, isHome: true),
+    fixtureId: "f1",
+    teamName: nil,
+    clubName: nil
+)
+
+#Preview("Next Fixtures") {
+    BatPreviewMatrix {
+        HomeScreen(
+            state: HomeUiState(
+                selection: loadedState.selection,
+                favorites: loadedState.favorites,
+                lines: [
+                    "player-huber": .loaded(HomeFixtureLineUi(
+                        next: previewTeamLine.next,
+                        fixtureId: "f1",
+                        teamName: "Olympic 1",
+                        clubName: "TTC Olympic"
+                    )),
+                    "player-gruber": .loading,
+                    "club-nussdorf": .loaded(HomeFixtureLineUi(next: previewTeamLine.next, fixtureId: "f2", teamName: "Nussdorf 2", clubName: nil)),
+                    "team-olympic-1": .loaded(HomeFixtureLineUi(next: .freeWeek, fixtureId: nil, teamName: nil, clubName: nil)),
+                ]
+            ),
+            onAction: { _ in }
+        )
+    }
+}
 
 #Preview("Loading") {
     BatPreviewMatrix {
