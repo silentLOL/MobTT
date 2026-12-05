@@ -157,11 +157,11 @@ class LeagueDetailViewModelTest {
     }
 
     @Test
-    fun theScreenOpensOnTheStandingsAndFixturesAndRankingAreNotLoaded() = runTest {
+    fun theScreenOpensOnTheFixturesAndTheRankingIsNotLoaded() = runTest {
         val state = viewModel().content()
 
-        assertEquals(LeagueDetailTab.Standings, state.selectedTab)
-        assertEquals(0, data.leagueFixtureReads)
+        assertEquals(LeagueDetailTab.Fixtures, state.selectedTab)
+        assertEquals(1, data.leagueFixtureReads)
         assertEquals(0, data.rankingReads)
     }
 
@@ -170,6 +170,7 @@ class LeagueDetailViewModelTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"))
         val viewModel = viewModel()
 
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
         assertEquals(LeagueDetailTab.Fixtures, viewModel.content().selectedTab)
         assertEquals(listOf("mine"), viewModel.content().visibleFixtures.map { it.id })
@@ -199,7 +200,6 @@ class LeagueDetailViewModelTest {
 
         assertIs<SectionUi.Loaded<*>>(viewModel.content().ranking)
         assertEquals(1, data.rankingReads)
-        assertEquals(0, data.leagueFixtureReads)
     }
 
     @Test
@@ -230,7 +230,7 @@ class LeagueDetailViewModelTest {
     fun selectingTheTabAlreadyShownReportsNothing() = runTest {
         val viewModel = viewModel()
 
-        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
 
         assertTrue(analytics.events.none { it.name == "league_detail_tab_selected" })
     }

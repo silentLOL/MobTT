@@ -36,8 +36,8 @@ struct PlayerRankingRowUi: Identifiable, Equatable {
 
 /// The pages of the League screen, in the order of the tab strip.
 enum LeagueDetailTab: CaseIterable, Equatable {
-    case standings
     case fixtures
+    case standings
     case ranking
 }
 
@@ -51,7 +51,7 @@ struct LeagueDetailUi: Equatable {
     let leagueName: String
     let standings: [StandingRowUi]
     /// The League opens on the standings; Fixtures and ranking load the first time their tab is selected.
-    var selectedTab = LeagueDetailTab.standings
+    var selectedTab = LeagueDetailTab.fixtures
     var fixtures = SectionUiState<[FixtureRowUi]>.loading
     /// The Fixtures can only be narrowed to a Team when one is highlighted.
     var canFilterToTeam = false

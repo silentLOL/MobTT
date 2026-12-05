@@ -82,7 +82,7 @@ class LeagueDetailViewModel(
         .onStart { emit(null) }
         .catch { emit(null) }
 
-    private val selectedTab = MutableStateFlow(LeagueDetailTab.Standings)
+    private val selectedTab = MutableStateFlow(LeagueDetailTab.Fixtures)
 
     private val chosenFixtureList = MutableStateFlow<LeagueFixtureList?>(null)
 

@@ -25,7 +25,7 @@ sealed interface LeagueDetailUiState {
         val openedFromTeamId: String? = highlightTeamId,
         val fixtures: SectionUi<List<Fixture>> = SectionUi.Loading,
         val ranking: SectionUi<List<PlayerRankingRow>> = SectionUi.Loading,
-        val selectedTab: LeagueDetailTab = LeagueDetailTab.Standings,
+        val selectedTab: LeagueDetailTab = LeagueDetailTab.Fixtures,
         val myPlayerId: String? = null,
         val chosenFixtureList: LeagueFixtureList? = null,
         val shareEnabled: Boolean = false,
