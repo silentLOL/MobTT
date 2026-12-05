@@ -48,8 +48,9 @@ private struct HeroView: View {
     let onFixtureClick: (String) -> Void
 
     var body: some View {
-        BatHeroCardView {
-            VStack(alignment: .leading, spacing: BatSpacing.sm) {
+        // The Next Fixture panel is attached to the card's bottom edge, so the two read as one card; with no panel the card is whole.
+        VStack(spacing: 0) {
+            BatHeroCardView(attachedBelow: line != .hidden) {
                 Button(action: onClick) {
                     VStack(alignment: .leading, spacing: BatSpacing.sm) {
                         BatHeroPillView(text: overline)
@@ -67,8 +68,8 @@ private struct HeroView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(kind), \(name), \(detail)"))
                 .accessibilityAddTraits(.isButton)
-                HomeNextFixtureLineView(state: line, onHero: true, onFixtureClick: onFixtureClick)
             }
+            HeroNextFixturePanelView(state: line, onFixtureClick: onFixtureClick)
         }
     }
 }

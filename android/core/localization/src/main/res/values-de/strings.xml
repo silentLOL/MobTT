@@ -101,6 +101,8 @@
     <string name="home_next_fixture_overline_team">Nächste Begegnung · %1$s</string>
     <string name="home_next_fixture_overline_club">Nächste Begegnung · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Nächste Begegnung · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Verein %1$s</string>
+    <string name="home_next_fixture_context_team">Mannschaft %1$s</string>
     <string name="home_next_fixture_cd">Nächste Begegnung, %1$s, %2$s. Öffnet die Begegnung.</string>
     <string name="home_next_fixture_loading_cd">Nächste Begegnung wird geladen</string>
     <string name="team_detail_hero_overline">Mannschaft</string>

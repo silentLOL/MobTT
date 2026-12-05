@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +24,18 @@ import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
 import at.stefanirndorfer.mobtt.designsystem.theme.BatShadow
 import at.stefanirndorfer.mobtt.designsystem.theme.batShadow
 
+/** With [attachedBelow] the bottom corners are square, for a panel that continues the card directly beneath it. */
 @Composable
 fun BatHeroCard(
     modifier: Modifier = Modifier,
+    attachedBelow: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = BatDesign.colors
-    val shape = BatDesign.shapes.extraLarge
+    val shape = when {
+        attachedBelow -> BatDesign.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0))
+        else -> BatDesign.shapes.extraLarge
+    }
     Column(
         modifier = modifier
             .batShadow(BatShadow.XL, shape, tint = colors.heroStart)

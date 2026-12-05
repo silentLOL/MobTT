@@ -93,6 +93,8 @@
     <string name="home_next_fixture_overline_team">Наступна зустріч · %1$s</string>
     <string name="home_next_fixture_overline_club">Наступна зустріч · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Наступна зустріч · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Клуб %1$s</string>
+    <string name="home_next_fixture_context_team">Команда %1$s</string>
     <string name="home_next_fixture_cd">Наступна зустріч, %1$s, %2$s. Відкриває зустріч.</string>
     <string name="home_next_fixture_loading_cd">Завантаження наступної зустрічі</string>
     <string name="team_detail_hero_overline">Команда</string>

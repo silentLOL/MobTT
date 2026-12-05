@@ -101,6 +101,8 @@
     <string name="home_next_fixture_overline_team">Next Fixture · %1$s</string>
     <string name="home_next_fixture_overline_club">Next Fixture · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Next Fixture · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Club %1$s</string>
+    <string name="home_next_fixture_context_team">Team %1$s</string>
     <string name="home_next_fixture_cd">Next Fixture, %1$s, %2$s. Opens the Fixture.</string>
     <string name="home_next_fixture_loading_cd">Loading Next Fixture</string>
     <string name="team_detail_hero_overline">Team</string>

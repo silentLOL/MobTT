@@ -93,6 +93,8 @@
     <string name="home_next_fixture_overline_team">Sljedeći susret · %1$s</string>
     <string name="home_next_fixture_overline_club">Sljedeći susret · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Sljedeći susret · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Klub %1$s</string>
+    <string name="home_next_fixture_context_team">Ekipa %1$s</string>
     <string name="home_next_fixture_cd">Sljedeći susret, %1$s, %2$s. Otvara susret.</string>
     <string name="home_next_fixture_loading_cd">Učitavanje sljedećeg susreta</string>
     <string name="team_detail_hero_overline">Ekipa</string>

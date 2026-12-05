@@ -4,8 +4,7 @@ import SwiftUI
 enum NextFixtureStyle {
     case detail
     /// Opponent with home or away, then date and time. `context` names the Team (and Club) a Club or Player card's line belongs to.
-    /// `onHero` draws it light on the dark hero card.
-    case compact(context: String? = nil, onHero: Bool = false)
+    case compact(context: String? = nil)
 }
 
 struct NextFixtureView: View {
@@ -16,8 +15,8 @@ struct NextFixtureView: View {
         switch style {
         case .detail:
             DetailForm(nextFixture: nextFixture)
-        case .compact(let context, let onHero):
-            CompactForm(nextFixture: nextFixture, context: context, onHero: onHero)
+        case .compact(let context):
+            CompactForm(nextFixture: nextFixture, context: context)
         }
     }
 }
@@ -73,26 +72,25 @@ private struct DetailForm: View {
 private struct CompactForm: View {
     let nextFixture: NextFixtureUi
     let context: String?
-    let onHero: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: BatSpacing.xs) {
             Text("club_next_fixture_overline")
                 .textCase(.uppercase)
                 .batTextStyle(BatTypography.overline)
-                .foregroundStyle(onHero ? BatColor.onHeroMuted : BatColor.textTertiary)
+                .foregroundStyle(BatColor.textTertiary)
             if let context {
                 Text(context)
                     .batTextStyle(BatTypography.caption)
-                    .foregroundStyle(onHero ? BatColor.onHeroMuted : BatColor.textSecondary)
+                    .foregroundStyle(BatColor.textSecondary)
             }
             Text(nextFixture.pairing)
                 .batTextStyle(BatTypography.bodyStrong)
-                .foregroundStyle(onHero ? BatColor.onHero : BatColor.textPrimary)
+                .foregroundStyle(BatColor.textPrimary)
             if let whenText = nextFixture.whenText {
                 Text(whenText)
                     .batTextStyle(BatTypography.caption)
-                    .foregroundStyle(onHero ? BatColor.onHeroMuted : BatColor.textSecondary)
+                    .foregroundStyle(BatColor.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

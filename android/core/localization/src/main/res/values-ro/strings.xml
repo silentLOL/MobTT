@@ -93,6 +93,8 @@
     <string name="home_next_fixture_overline_team">Următorul meci · %1$s</string>
     <string name="home_next_fixture_overline_club">Următorul meci · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Următorul meci · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Clubul %1$s</string>
+    <string name="home_next_fixture_context_team">Echipa %1$s</string>
     <string name="home_next_fixture_cd">Următorul meci, %1$s, %2$s. Deschide meciul.</string>
     <string name="home_next_fixture_loading_cd">Se încarcă următorul meci</string>
     <string name="team_detail_hero_overline">Echipă</string>

@@ -1,6 +1,5 @@
 package at.stefanirndorfer.mobtt.core.ui.fixture
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,7 @@ private const val SKELETON_WHEN_WIDTH = 0.5f
  * The compact Next Fixture of a Home card: who plays whom, home or away, and when. A Club or Player card passes the
  * [teamName] that plays, and a Player card also the [clubName], so the line says whose Fixture it is. With an
  * [onFixtureClick] a scheduled line is its own control, at least a touch target tall, that reads as one element and
- * opens the Fixture; a free week is never a control. [onHero] draws it light on the hero card's dark background.
+ * opens the Fixture; a free week is never a control.
  */
 @Composable
 fun NextFixtureLineView(
@@ -46,18 +45,11 @@ fun NextFixtureLineView(
     modifier: Modifier = Modifier,
     teamName: String? = null,
     clubName: String? = null,
-    onHero: Boolean = false,
     onFixtureClick: ((fixtureId: String) -> Unit)? = null,
 ) {
     val colors = BatDesign.colors
-    val primary = when {
-        onHero -> colors.onHero
-        else -> colors.textPrimary
-    }
-    val secondary = when {
-        onHero -> colors.onHeroMuted
-        else -> colors.textSecondary
-    }
+    val primary = colors.textPrimary
+    val secondary = colors.textSecondary
     val overline = overlineOf(teamName, clubName)
     when (nextFixture) {
         NextFixture.FreeWeek -> LineContent(overline, modifier, secondary) {
@@ -123,8 +115,9 @@ private fun overlineOf(teamName: String?, clubName: String?): String = when {
     else -> stringResource(R.string.club_next_fixture_overline)
 }
 
+/** "Home vs. X" or "Away at X". */
 @Composable
-private fun pairingOf(nextFixture: NextFixture.Scheduled): String = if (nextFixture.isHome) {
+fun pairingOf(nextFixture: NextFixture.Scheduled): String = if (nextFixture.isHome) {
     stringResource(R.string.club_fixture_home_label, nextFixture.opponentName)
 } else {
     stringResource(R.string.club_fixture_away_label, nextFixture.opponentName)
@@ -151,20 +144,6 @@ private fun NextFixtureLineCompactPreview() {
             NextFixtureLineView(previewNext, onFixtureClick = {})
             NextFixtureLineView(previewNext.copy(isHome = false), teamName = "TTC Olympic 1", onFixtureClick = {})
             NextFixtureLineView(previewNext, teamName = "TTC Olympic 1", clubName = "TTC Olympic", onFixtureClick = {})
-        }
-    }
-}
-
-@BatScreenPreview
-@Composable
-private fun NextFixtureLineOnHeroPreview() {
-    BatPreviewSurface {
-        Column(
-            modifier = Modifier.background(BatDesign.colors.heroStart).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.lg),
-        ) {
-            NextFixtureLineView(previewNext, teamName = "TTC Olympic 1", onHero = true, onFixtureClick = {})
-            NextFixtureLineView(NextFixture.FreeWeek, onHero = true)
         }
     }
 }

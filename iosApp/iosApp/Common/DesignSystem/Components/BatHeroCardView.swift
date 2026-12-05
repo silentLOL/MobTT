@@ -1,13 +1,25 @@
 import SwiftUI
 
+/// With `attachedBelow` the bottom corners are square, for a panel that continues the card directly beneath it.
 struct BatHeroCardView<Content: View>: View {
+    var attachedBelow = false
     @ViewBuilder let content: () -> Content
+
+    private var shape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: 24,
+            bottomLeadingRadius: attachedBelow ? 0 : 24,
+            bottomTrailingRadius: attachedBelow ? 0 : 24,
+            topTrailingRadius: 24,
+            style: .continuous
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(BatSpacing.xxl)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(BatGradient.hero, in: BatShapes.extraLarge)
+            .background(BatGradient.hero, in: shape)
             .batShadow(.xl, tint: BatColor.heroStart)
     }
 }

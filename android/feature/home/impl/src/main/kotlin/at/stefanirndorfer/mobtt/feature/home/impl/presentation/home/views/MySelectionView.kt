@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -75,34 +74,31 @@ private fun HeroView(
     modifier: Modifier = Modifier,
 ) {
     val description = listOf(kind, name, detail).joinToString()
-    BatHeroCard(modifier = modifier.fillMaxWidth()) {
-        // The card's own tap area and the Next Fixture line are siblings, so neither swallows the other's tap.
-        Column(
-            verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = BatDesign.sizing.minTouchTarget)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = description },
-        ) {
-            BatHeroPill(text = overline)
-            Text(
-                text = name,
-                color = BatDesign.colors.onHero,
-                style = BatDesign.typography.display,
-            )
-            Text(
-                text = detail,
-                color = BatDesign.colors.onHero,
-                style = BatDesign.typography.body,
-            )
+    // The Next Fixture panel is attached to the card's bottom edge, so the two read as one card; with no panel the card is whole.
+    Column(modifier = modifier.fillMaxWidth()) {
+        BatHeroCard(modifier = Modifier.fillMaxWidth(), attachedBelow = nextFixture != NextFixtureLineUi.Hidden) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BatDesign.sizing.minTouchTarget)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = description },
+            ) {
+                BatHeroPill(text = overline)
+                Text(
+                    text = name,
+                    color = BatDesign.colors.onHero,
+                    style = BatDesign.typography.display,
+                )
+                Text(
+                    text = detail,
+                    color = BatDesign.colors.onHero,
+                    style = BatDesign.typography.body,
+                )
+            }
         }
-        HomeNextFixtureLineView(
-            line = nextFixture,
-            onFixtureClick = onNextFixtureClick,
-            modifier = Modifier.padding(top = BatDesign.spacing.md),
-            onHero = true,
-        )
+        HeroNextFixturePanelView(line = nextFixture, onFixtureClick = onNextFixtureClick)
     }
 }
 

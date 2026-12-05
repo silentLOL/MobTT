@@ -93,6 +93,8 @@
     <string name="home_next_fixture_overline_team">Következő találkozó · %1$s</string>
     <string name="home_next_fixture_overline_club">Következő találkozó · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Következő találkozó · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Klub: %1$s</string>
+    <string name="home_next_fixture_context_team">Csapat: %1$s</string>
     <string name="home_next_fixture_cd">Következő találkozó, %1$s, %2$s. Megnyitja a találkozót.</string>
     <string name="home_next_fixture_loading_cd">Következő találkozó betöltése</string>
     <string name="team_detail_hero_overline">Csapat</string>

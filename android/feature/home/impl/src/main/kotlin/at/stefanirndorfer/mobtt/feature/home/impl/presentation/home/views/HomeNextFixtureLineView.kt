@@ -19,7 +19,6 @@ fun HomeNextFixtureLineView(
     line: NextFixtureLineUi,
     onFixtureClick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onHero: Boolean = false,
 ) {
     when (line) {
         NextFixtureLineUi.Hidden -> Unit
@@ -29,7 +28,6 @@ fun HomeNextFixtureLineView(
             modifier = modifier,
             teamName = line.value.teamName,
             clubName = line.value.clubName,
-            onHero = onHero,
             onFixtureClick = onFixtureClick,
         )
     }

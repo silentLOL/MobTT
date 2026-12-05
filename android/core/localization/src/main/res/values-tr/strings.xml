@@ -93,6 +93,8 @@
     <string name="home_next_fixture_overline_team">Sonraki karşılaşma · %1$s</string>
     <string name="home_next_fixture_overline_club">Sonraki karşılaşma · %1$s</string>
     <string name="home_next_fixture_overline_club_team">Sonraki karşılaşma · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Kulüp %1$s</string>
+    <string name="home_next_fixture_context_team">Takım %1$s</string>
     <string name="home_next_fixture_cd">Sonraki karşılaşma, %1$s, %2$s. Karşılaşmayı açar.</string>
     <string name="home_next_fixture_loading_cd">Sonraki karşılaşma yükleniyor</string>
     <string name="team_detail_hero_overline">Takım</string>

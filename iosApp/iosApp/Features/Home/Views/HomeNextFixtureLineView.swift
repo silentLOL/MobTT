@@ -4,7 +4,6 @@ import SwiftUI
 /// button, separate from the card, that opens the Fixture; a free week is plain text.
 struct HomeNextFixtureLineView: View {
     let state: HomeLineState
-    var onHero = false
     let onFixtureClick: (String) -> Void
 
     var body: some View {
@@ -20,7 +19,7 @@ struct HomeNextFixtureLineView: View {
 
     @ViewBuilder
     private func loaded(_ line: HomeFixtureLineUi) -> some View {
-        let form = NextFixtureView(nextFixture: line.next, style: .compact(context: line.context, onHero: onHero))
+        let form = NextFixtureView(nextFixture: line.next, style: .compact(context: line.context))
             .frame(minHeight: BatSizing.minTouchTarget, alignment: .leading)
         if let fixtureId = line.fixtureId {
             Button { onFixtureClick(fixtureId) } label: { form.contentShape(Rectangle()) }
@@ -36,7 +35,7 @@ struct HomeNextFixtureLineView: View {
     }
 }
 
-private extension HomeFixtureLineUi {
+extension HomeFixtureLineUi {
     /// The Club and Team the line belongs to, on one line, or nil when the card is a Team.
     var context: String? {
         let parts = [
@@ -84,10 +83,6 @@ private extension HomeFixtureLineUi {
                 )),
                 onFixtureClick: { _ in }
             )
-            BatHeroCardView {
-                HomeNextFixtureLineView(state: .loaded(scheduled), onHero: true, onFixtureClick: { _ in })
-                HomeNextFixtureLineView(state: .loading, onHero: true, onFixtureClick: { _ in })
-            }
         }
     }
 }
