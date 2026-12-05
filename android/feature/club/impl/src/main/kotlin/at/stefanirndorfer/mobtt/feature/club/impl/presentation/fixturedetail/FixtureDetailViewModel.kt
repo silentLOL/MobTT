@@ -13,8 +13,11 @@ import at.stefanirndorfer.mobtt.core.analytics.fixtureVenueTapped
 import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureLinks
 import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.GetFixtureDetailUseCase
@@ -26,8 +29,10 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.mod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -46,10 +51,31 @@ class FixtureDetailViewModel(
 
     private val retry = RetryTrigger()
 
-    val uiState: StateFlow<FixtureDetailUiState> = retry.restarting {
-        flow {
-            emit(FixtureDetailUiState.Loading)
-            emit(load())
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.FIXTURE_DETAIL,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(FixtureDetailAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the load showed. A Retry drops it. */
+    private val refreshed = MutableStateFlow<FixtureDetail?>(null)
+
+    val uiState: StateFlow<FixtureDetailUiState> = combine(
+        retry.restarting {
+            flow {
+                emit(FixtureDetailUiState.Loading)
+                emit(load())
+            }
+        },
+        refreshed,
+        refresher.isRefreshing,
+    ) { state, fresh, isRefreshing ->
+        if (state is FixtureDetailUiState.Content) {
+            state.copy(detail = fresh ?: state.detail, isRefreshing = isRefreshing)
+        } else {
+            state
         }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FixtureDetailUiState.Loading)
@@ -59,10 +85,29 @@ class FixtureDetailViewModel(
 
     fun onAction(action: FixtureDetailAction) {
         when (action) {
-            FixtureDetailAction.RetryClicked -> retry.retry()
+            FixtureDetailAction.RetryClicked -> retryFromScratch()
+            FixtureDetailAction.RefreshRequested -> refresh()
             is FixtureDetailAction.TeamClicked -> openTeam(action.teamId)
             FixtureDetailAction.ShareClicked -> share()
             FixtureDetailAction.VenueClicked -> openVenue()
+        }
+    }
+
+    private fun retryFromScratch() {
+        refreshed.value = null
+        retry.retry()
+    }
+
+    /**
+     * Reads the Fixture and its Matches again, bypassing the cache. A failed read keeps everything as it was. Loading
+     * and the error state ignore a pull.
+     */
+    private fun refresh() {
+        if (uiState.value !is FixtureDetailUiState.Content) {
+            return
+        }
+        refresher.launch {
+            refreshed.value = getFixtureDetail(fixtureId, forceRefresh = true) ?: throw DataUnavailable("Fixture $fixtureId is no longer available")
         }
     }
 

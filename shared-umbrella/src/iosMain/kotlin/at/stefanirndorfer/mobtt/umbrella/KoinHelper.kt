@@ -125,6 +125,9 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadFixtureDetail(fixtureId: String): DataResult<FixtureDetail?> = dataResult { getGetFixtureDetailUseCase().invoke(fixtureId) }
 
+    /** A Refresh of [loadFixtureDetail]: asks XTTV again, and answers a failure instead of the stale Fixture. */
+    suspend fun refreshFixtureDetail(fixtureId: String): DataResult<FixtureDetail?> = dataResult { getGetFixtureDetailUseCase().invoke(fixtureId, forceRefresh = true) }
+
     suspend fun loadPlayer(playerId: String): DataResult<Player?> = dataResult { get<GetPlayerUseCase>().invoke(playerId) }
 
     suspend fun loadPlayerClub(player: Player): DataResult<PlayerClub?> = dataResult { get<GetPlayerClubUseCase>().invoke(player) }

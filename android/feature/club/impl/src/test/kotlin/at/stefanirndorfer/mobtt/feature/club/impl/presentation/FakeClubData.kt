@@ -68,6 +68,10 @@ class FakeClubData :
     var standingsGate: CompletableDeferred<Unit>? = null
     var forcedStandingsGate: CompletableDeferred<Unit>? = null
 
+    /** While set, a read of the Fixture's detail waits for it: [fixtureDetailGate] for every read, [forcedFixtureDetailGate] for forced ones. */
+    var fixtureDetailGate: CompletableDeferred<Unit>? = null
+    var forcedFixtureDetailGate: CompletableDeferred<Unit>? = null
+
     /** While set, a forced read of the Club waits for it. */
     var forcedClubGate: CompletableDeferred<Unit>? = null
 
@@ -145,7 +149,14 @@ class FakeClubData :
         return read(leagueFixtures)
     }
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = read(fixtureDetail)
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? {
+        fixtureDetailGate?.await()
+        if (forceRefresh) {
+            forcedReads++
+            forcedFixtureDetailGate?.await()
+        }
+        return read(fixtureDetail)
+    }
 
     override suspend fun getPlayer(id: String): Player? = players.firstOrNull { it.id == id }
 

@@ -287,6 +287,190 @@ struct FixtureDetailViewModelTests {
         #expect(link == nil)
     }
 
+    // MARK: Refresh
+
+    private var scheduledDetail: DataResult {
+        DataResultSuccess(value: FixtureDetail(fixture: fixture(status: FixtureStatusScheduled.shared), address: nil, matches: []))
+    }
+
+    private var playedDetail: DataResult {
+        DataResultSuccess(value: FixtureDetail(
+            fixture: fixture(status: FixtureStatusFinished(score: FixtureScore(homeMatchesWon: 9, awayMatchesWon: 7))),
+            address: nil,
+            matches: [Match(number: 1, kind: .singles, homePlayers: ["Anna"], awayPlayers: ["Lukas"], score: MatchScore(homeSetsWon: 3, awaySetsWon: 1))]
+        ))
+    }
+
+    private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+
+    private func content(_ viewModel: FixtureDetailViewModel) -> FixtureDetailUi? {
+        if case .content(let detail) = viewModel.uiState { detail } else { nil }
+    }
+
+    private func pulls(_ analytics: RecordingAnalyticsTracker) -> [LoggedEvent] {
+        analytics.events.filter { $0.name == "pull_to_refresh" }
+    }
+
+    private func loaded(_ viewModel: FixtureDetailViewModel) async {
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+    }
+
+    @Test func aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() async {
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(analytics: analytics, refreshDetail: { _ in
+            for await _ in gate { break }
+            return self.playedDetail
+        }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(content(viewModel)?.isRefreshing == true)
+        #expect(content(viewModel)?.score == nil)
+        open.yield()
+        await pull.value
+
+        #expect(content(viewModel)?.isRefreshing == false)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "fixture_detail", "result": "success"])])
+    }
+
+    @Test func aPullReplacesTheFixtureWithTheFreshRead() async {
+        let viewModel = makeViewModel(refreshDetail: { _ in self.playedDetail }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.score == FixtureScoreUi(home: 9, away: 7))
+        #expect(content(viewModel)?.matches.map(\.number) == [1])
+    }
+
+    @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar, refreshDetail: { _ in self.noConnection }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "fixture_detail", "result": "failure"])])
+    }
+
+    @Test func aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, snackbar: snackbar, refreshDetail: { _ in self.unavailable }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.refreshFailed()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.isEmpty)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "fixture_detail", "result": "failure"])])
+    }
+
+    @Test func aPullForAFixtureThatIsGoneIsAFailureAndKeepsTheContent() async {
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, refreshDetail: { _ in DataResultSuccess<FixtureDetail>(value: nil) }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "fixture_detail", "result": "failure"])])
+    }
+
+    @Test func theOfflineSnackbarOfAPullRetriesThePull() async {
+        var offline = true
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar, refreshDetail: { _ in offline ? self.noConnection : self.playedDetail }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        offline = false
+        snackbar.performAction()
+        for _ in 0..<100 where content(viewModel)?.score == nil {
+            await Task.yield()
+        }
+
+        #expect(content(viewModel)?.score == FixtureScoreUi(home: 9, away: 7))
+    }
+
+    @Test func aPullWhileLoadingDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, refreshDetail: { _ in
+            refreshes += 1
+            return self.playedDetail
+        }) { _ in self.scheduledDetail }
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .loading)
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+    }
+
+    @Test func aPullOnTheErrorScreenDoesNothing() async {
+        var refreshes = 0
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(snackbar: snackbar, refreshDetail: { _ in
+            refreshes += 1
+            return self.playedDetail
+        }) { _ in self.unavailable }
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .error)
+        #expect(refreshes == 0)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aSecondPullWhileOneRunsIsIgnored() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(analytics: analytics, refreshDetail: { _ in
+            refreshes += 1
+            for await _ in gate { break }
+            return self.playedDetail
+        }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+
+        let first = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+        await viewModel.refresh()
+        open.yield()
+        await first.value
+
+        #expect(refreshes == 1)
+        #expect(pulls(analytics).count == 1)
+    }
+
+    @Test func aFailedPullCanBePulledAgainAtOnce() async {
+        var attempts = 0
+        let viewModel = makeViewModel(refreshDetail: { _ in
+            attempts += 1
+            return attempts == 1 ? self.unavailable : self.playedDetail
+        }) { _ in self.scheduledDetail }
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.score == FixtureScoreUi(home: 9, away: 7))
+    }
+
     private func fixture(status: FixtureStatus, venue: String? = nil) -> Fixture {
         Fixture(
             id: "f1",
@@ -307,11 +491,13 @@ struct FixtureDetailViewModelTests {
         sharingEnabled: Bool = false,
         linkTo: @escaping (String) -> String? = { "https://links.mobtt.example/f/\($0)" },
         snackbar: SnackbarController? = nil,
+        refreshDetail: @escaping (String) async throws -> DataResult = { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) },
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> FixtureDetailViewModel {
         FixtureDetailViewModel(
             fixtureId: "f1",
             loadDetail: loadDetail,
+            refreshDetail: refreshDetail,
             sharingEnabled: sharingEnabled,
             linkTo: linkTo,
             snackbar: snackbar ?? SnackbarController(),

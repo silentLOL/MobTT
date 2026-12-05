@@ -89,7 +89,7 @@ private class MyTeamsDirectory(
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean) = emptyList<Fixture>()
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = null
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? = null
 
     override fun observeSelection() = selection
 

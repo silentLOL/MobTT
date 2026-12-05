@@ -15,6 +15,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.Fix
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.models.FixtureDetailUiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -27,7 +28,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -234,5 +237,155 @@ class FixtureDetailViewModelTest {
         viewModel.onAction(FixtureDetailAction.ShareClicked)
 
         assertEquals(listOf<FixtureDetailEvent>(FixtureDetailEvent.Share(detail, link = null)), events)
+    }
+
+    private fun FixtureDetailViewModel.content() = assertIs<FixtureDetailUiState.Content>(uiState.value)
+
+    private fun FixtureDetailViewModel.pull() = onAction(FixtureDetailAction.RefreshRequested)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    private val played = detail.copy(fixture = detail.fixture.copy(status = FixtureStatus.Finished(FixtureScore(9, 7))))
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        data.fixtureDetail = detail
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedFixtureDetailGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isRefreshing)
+        assertEquals(detail, viewModel.content().detail)
+        gate.complete(Unit)
+        assertFalse(viewModel.content().isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "fixture_detail", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheFixtureWithTheFreshRead() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+
+        data.fixtureDetail = played
+        viewModel.pull()
+
+        assertEquals(played, viewModel.content().detail)
+        assertEquals(1, data.forcedReads)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "fixture_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "fixture_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullForAFixtureThatIsGoneIsAFailureAndKeepsTheContent() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+        data.fixtureDetail = null
+
+        viewModel.pull()
+
+        assertEquals(detail, viewModel.content().detail)
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.fixtureDetail = played
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(played, viewModel.content().detail)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        data.fixtureDetail = detail
+        data.fixtureDetailGate = CompletableDeferred()
+        val viewModel = viewModel()
+        assertEquals(FixtureDetailUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheErrorScreenDoesNothing() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(FixtureDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        data.fixtureDetail = detail
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedFixtureDetailGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(1, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun retryAfterAPullReloadsFromTheCache() = runTest {
+        data.fixtureDetail = detail
+        val viewModel = viewModel()
+        data.fixtureDetail = played
+        viewModel.pull()
+        assertEquals(played, viewModel.content().detail)
+
+        data.fixtureDetail = detail
+        viewModel.onAction(FixtureDetailAction.RetryClicked)
+
+        assertEquals(detail, viewModel.content().detail)
     }
 }

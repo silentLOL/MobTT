@@ -8,5 +8,5 @@ interface FixtureRepository {
     suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean = false): List<Fixture>
 
     /** The Fixture with its Matches, or null when it is not known. Throws [DataUnavailable] when it cannot be loaded. */
-    suspend fun getFixtureDetail(fixtureId: String): FixtureDetail?
+    suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean = false): FixtureDetail?
 }

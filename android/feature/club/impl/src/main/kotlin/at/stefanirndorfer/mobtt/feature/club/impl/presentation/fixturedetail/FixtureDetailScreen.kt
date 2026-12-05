@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +122,13 @@ fun FixtureDetailScreen(
     when (state) {
         FixtureDetailUiState.Loading -> FixtureDetailSkeletonView(stringResource(R.string.fixture_detail_loading_cd), modifier)
         FixtureDetailUiState.Error -> ErrorView(onRetry = { onAction(FixtureDetailAction.RetryClicked) }, modifier = modifier)
-        is FixtureDetailUiState.Content -> ContentView(state.detail, state.canShare, onAction, modifier)
+        is FixtureDetailUiState.Content -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(FixtureDetailAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            ContentView(state.detail, state.canShare, onAction)
+        }
     }
 }
 
@@ -290,6 +297,12 @@ private fun FixtureDetailScreenErrorPreview() {
 @Composable
 private fun FixtureDetailScreenPlayedPreview() {
     BatPreviewSurface { FixtureDetailScreen(state = FixtureDetailUiState.Content(fixtureDetailPlayedPreview, canShare = true), onAction = {}) }
+}
+
+@BatScreenPreview
+@Composable
+private fun FixtureDetailScreenRefreshingPreview() {
+    BatPreviewSurface { FixtureDetailScreen(state = FixtureDetailUiState.Content(fixtureDetailPlayedPreview, canShare = true, isRefreshing = true), onAction = {}) }
 }
 
 @BatScreenPreview

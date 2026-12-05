@@ -31,10 +31,10 @@ class XttvFixtureRepository(
             .sortedBy { it.startsAt }
     }
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? {
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? {
         if (!XttvEndpoints.isXttvId(fixtureId)) {
             return null
         }
-        return api.get(XttvEndpoints.gameDetails(host, fixtureId), FIXTURE_TTL, GameDetailsXml.serializer()).toDomain()
+        return api.get(XttvEndpoints.gameDetails(host, fixtureId), FIXTURE_TTL, GameDetailsXml.serializer(), forceRefresh).toDomain()
     }
 }

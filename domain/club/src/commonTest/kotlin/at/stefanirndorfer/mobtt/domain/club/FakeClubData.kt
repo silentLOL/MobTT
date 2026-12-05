@@ -54,7 +54,7 @@ class FakeClubData :
 
     val fixtureDetails = mutableMapOf<String, FixtureDetail>()
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = fixtureDetails[fixtureId]
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? = fixtureDetails[fixtureId]
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         if (forceRefresh) {

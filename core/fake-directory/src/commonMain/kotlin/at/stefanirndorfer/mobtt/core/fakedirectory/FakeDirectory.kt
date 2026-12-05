@@ -171,7 +171,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
         return fixtures().filter { it.homeTeamId in teamIds }.sortedBy { it.startsAt }
     }
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = fixtures().firstOrNull { it.id == fixtureId }?.let { FixtureDetail(it, address = null, matches = emptyList()) }
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? = fixtures().firstOrNull { it.id == fixtureId }?.let { FixtureDetail(it, address = null, matches = emptyList()) }
 
     // Dates are relative to now so the demo never runs out of upcoming Fixtures. TTC Olympic 3 only has a finished one: a free week.
     private fun fixtures(): List<Fixture> = listOf(

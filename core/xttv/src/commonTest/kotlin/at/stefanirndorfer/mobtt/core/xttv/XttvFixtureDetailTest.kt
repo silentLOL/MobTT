@@ -101,4 +101,16 @@ class XttvFixtureDetailTest {
 
         assertEquals(1, xttv.requests.size)
     }
+
+    @Test
+    fun aForcedReadAsksXttvAgainAndAFailedOneThrows() = runTest {
+        repository.getFixtureDetail("464821")
+        repository.getFixtureDetail("464821", forceRefresh = true)
+
+        assertEquals(listOf(XttvGameDetailsSamples.PLAYED_464821_URL, XttvGameDetailsSamples.PLAYED_464821_URL), xttv.requests)
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getFixtureDetail("464821", forceRefresh = true) }
+    }
 }
