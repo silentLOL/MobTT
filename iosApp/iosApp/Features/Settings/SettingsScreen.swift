@@ -48,26 +48,32 @@ struct SettingsScreen: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        SettingsChoiceRowView(
-            title: String(localized: "settings_my_player_title"),
-            value: state.myPlayerName,
-            onChooseClick: { onAction(.choosePlayerClicked) }
-        )
-        SettingsChoiceRowView(
-            title: String(localized: "settings_my_club_title"),
-            value: state.myClubName,
-            onChooseClick: { onAction(.chooseClubClicked) }
-        )
-        SettingsDerivedRowView(
-            title: String(localized: "settings_club_title"),
-            value: state.derivedClubName,
-            derivedFrom: state.derivedFrom
-        )
-        SettingsDerivedRowView(
-            title: String(localized: "settings_association_title"),
-            value: state.derivedAssociationName,
-            derivedFrom: state.derivedFrom
-        )
+        BatCardView {
+            VStack(alignment: .leading, spacing: BatSpacing.md) {
+                SettingsChoiceRowView(
+                    title: String(localized: "settings_my_player_title"),
+                    value: state.myPlayerName,
+                    onChooseClick: { onAction(.choosePlayerClicked) }
+                )
+                Divider().overlay(BatColor.border)
+                SettingsChoiceRowView(
+                    title: String(localized: "settings_my_club_title"),
+                    value: state.myClubName,
+                    onChooseClick: { onAction(.chooseClubClicked) }
+                )
+                Divider().overlay(BatColor.border)
+                SettingsDerivedRowView(
+                    title: String(localized: "settings_club_title"),
+                    value: state.derivedClubName,
+                    derivedFrom: state.derivedFrom
+                )
+                SettingsDerivedRowView(
+                    title: String(localized: "settings_association_title"),
+                    value: state.derivedAssociationName,
+                    derivedFrom: state.derivedFrom
+                )
+            }
+        }
         VStack(alignment: .leading, spacing: 0) {
             BatSectionHeaderView(title: String(localized: "settings_appearance_title"))
             ForEach(AppearanceChoice.allCases, id: \.self) { choice in
@@ -89,7 +95,7 @@ struct SettingsScreen: View {
     }
 
     private var aboutSection: some View {
-        VStack(alignment: .leading, spacing: BatSpacing.sm) {
+        VStack(alignment: .leading, spacing: BatSpacing.md) {
             BatSectionHeaderView(title: String(localized: "settings_about_title"))
             if state.showSupportLink {
                 supportRow
@@ -101,59 +107,49 @@ struct SettingsScreen: View {
     }
 
     private var licensesRow: some View {
-        Button { onAction(.licensesClicked) } label: {
-            HStack(spacing: BatSpacing.md) {
-                Text("settings_licenses_title")
-                    .batTextStyle(BatTypography.bodyStrong)
-                    .foregroundStyle(BatColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                BatIconView(icon: .arrowForward, tint: BatColor.textSecondary)
-            }
-            .frame(minHeight: BatSizing.minTouchTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        aboutRow(title: "settings_licenses_title") { onAction(.licensesClicked) }
     }
 
     private var privacyRow: some View {
-        Button { onAction(.privacyPolicyClicked) } label: {
-            HStack(spacing: BatSpacing.md) {
-                Text("settings_privacy_title")
-                    .batTextStyle(BatTypography.bodyStrong)
-                    .foregroundStyle(BatColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                BatIconView(icon: .arrowForward, tint: BatColor.textSecondary)
-            }
-            .frame(minHeight: BatSizing.minTouchTarget)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("settings_privacy_open_cd"))
-        .accessibilityAddTraits(.isLink)
+        aboutRow(title: "settings_privacy_title") { onAction(.privacyPolicyClicked) }
+            .accessibilityHint(Text("settings_privacy_open_cd"))
+            .accessibilityAddTraits(.isLink)
     }
 
     private var supportRow: some View {
-        Button { onAction(.supportClicked) } label: {
+        aboutRow(title: "settings_support_title", highlighted: true) { onAction(.supportClicked) }
+            .accessibilityHint(Text("settings_support_open_cd"))
+            .accessibilityAddTraits(.isLink)
+    }
+
+    private func aboutRow(
+        title: LocalizedStringKey,
+        highlighted: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
             HStack(spacing: BatSpacing.md) {
-                Text("settings_support_title")
+                Text(title)
                     .batTextStyle(BatTypography.bodyStrong)
-                    .foregroundStyle(BatColor.textPrimary)
+                    .foregroundStyle(highlighted ? BatColor.brand : BatColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                BatIconView(icon: .arrowForward, tint: BatColor.textSecondary)
+                BatIconView(icon: .arrowForward, tint: highlighted ? BatColor.brand : BatColor.textSecondary)
             }
+            .padding(.horizontal, BatSpacing.lg)
             .frame(minHeight: BatSizing.minTouchTarget)
+            .background(BatColor.surface, in: BatShapes.large)
+            .overlay(BatShapes.large.stroke(BatColor.border, lineWidth: BatSizing.borderThin))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint(Text("settings_support_open_cd"))
-        .accessibilityAddTraits(.isLink)
     }
 
     private var dataSourceCredit: some View {
         Link(destination: URL(string: "https://oettv.xttv.at")!) {
             Text("settings_data_source_credit")
                 .batTextStyle(BatTypography.caption)
-                .foregroundStyle(BatColor.textSecondary)
+                .foregroundStyle(BatColor.brand)
+                .underline()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityHint(Text("settings_data_source_link_label"))
