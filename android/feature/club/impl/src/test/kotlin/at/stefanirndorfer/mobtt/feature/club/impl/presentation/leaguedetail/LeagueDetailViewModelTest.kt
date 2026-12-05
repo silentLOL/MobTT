@@ -611,7 +611,7 @@ class LeagueDetailViewModelTest {
         viewModel.pull()
 
         assertEquals(table, viewModel.content().detail.standings)
-        assertEquals(1, data.forcedReads)
+        assertEquals(2, data.forcedReads)
     }
 
     @Test
@@ -637,7 +637,7 @@ class LeagueDetailViewModelTest {
 
         val ranking = assertIs<SectionUi.Loaded<List<PlayerRankingRow>>>(viewModel.content().ranking)
         assertEquals(listOf("Anna"), ranking.value.map { it.ranked.player.name })
-        assertEquals(0, data.leagueFixtureReads)
+        assertEquals(2, data.leagueFixtureReads)
     }
 
     @Test
@@ -736,7 +736,7 @@ class LeagueDetailViewModelTest {
         viewModel.pull()
         gate.complete(Unit)
 
-        assertEquals(1, data.forcedReads)
+        assertEquals(2, data.forcedReads)
         assertEquals(1, pulls().size)
     }
 

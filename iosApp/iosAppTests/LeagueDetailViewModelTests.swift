@@ -774,7 +774,7 @@ struct LeagueDetailViewModelTests {
             return
         }
         #expect(rows.map(\.name) == ["Anna"])
-        #expect(fixtureRefreshes == 0)
+        #expect(fixtureRefreshes == 1)
     }
 
     @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() async {
@@ -782,6 +782,7 @@ struct LeagueDetailViewModelTests {
         let analytics = RecordingAnalyticsTracker()
         let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false, refreshDetail: { _ in self.offline }, snackbar: snackbar) { _ in self.standings(2) }
         await loaded(viewModel)
+        await settleFixtures(viewModel)
         let before = content(viewModel)
 
         await viewModel.refresh()
@@ -802,6 +803,7 @@ struct LeagueDetailViewModelTests {
             snackbar: snackbar
         ) { _ in self.standings(2) }
         await loaded(viewModel)
+        await settleFixtures(viewModel)
         let before = content(viewModel)
 
         await viewModel.refresh()

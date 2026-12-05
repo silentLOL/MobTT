@@ -43,9 +43,6 @@
 			exceptions = (
 				B84C07B2151380A8DE591EB5 /* Exceptions for "iosApp" folder in "iosApp" target */,
 			);
-			explicitFolders = (
-				Features/LeagueDetail/Formatting,
-			);
 			path = iosApp;
 			sourceTree = "<group>";
 		};
