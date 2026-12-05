@@ -237,8 +237,8 @@ class HomeViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: DataUnavailable) {
-                    // No names or URLs: the card's kind is enough for support, and the line just stays out.
-                    Logger.withTag("HomeViewModel").w(e) { "The Next Fixture of a ${card.analyticsKind()} card could not be read" }
+                    // No names or URLs, and not the throwable: a DataUnavailable message carries the XTTV address.
+                    Logger.withTag("HomeViewModel").w { "The Next Fixture of a ${card.analyticsKind()} card could not be read (${e::class.simpleName})" }
                     NextFixtureLineUi.Hidden
                 } finally {
                     linesLoading.remove(card)

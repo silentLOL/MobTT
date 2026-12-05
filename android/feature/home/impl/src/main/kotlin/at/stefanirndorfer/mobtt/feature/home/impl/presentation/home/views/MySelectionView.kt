@@ -76,15 +76,15 @@ private fun HeroView(
     val description = listOf(kind, name, detail).joinToString()
     // The Next Fixture panel is attached to the card's bottom edge, so the two read as one card; with no panel the card is whole.
     Column(modifier = modifier.fillMaxWidth()) {
-        BatHeroCard(modifier = Modifier.fillMaxWidth(), attachedBelow = nextFixture != NextFixtureLineUi.Hidden) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = BatDesign.sizing.minTouchTarget)
-                    .clickable(role = Role.Button, onClick = onClick)
-                    .semantics { contentDescription = description },
-            ) {
+        BatHeroCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BatDesign.sizing.minTouchTarget)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            attachedBelow = nextFixture != NextFixtureLineUi.Hidden,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
                 BatHeroPill(text = overline)
                 Text(
                     text = name,

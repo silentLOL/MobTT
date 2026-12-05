@@ -1,19 +1,22 @@
 import SwiftUI
 
+/// The hero card's outline; also the hit shape of a card that is tappable as a whole.
+func batHeroCardShape(attachedBelow: Bool) -> UnevenRoundedRectangle {
+    UnevenRoundedRectangle(
+        topLeadingRadius: 24,
+        bottomLeadingRadius: attachedBelow ? 0 : 24,
+        bottomTrailingRadius: attachedBelow ? 0 : 24,
+        topTrailingRadius: 24,
+        style: .continuous
+    )
+}
+
 /// With `attachedBelow` the bottom corners are square, for a panel that continues the card directly beneath it.
 struct BatHeroCardView<Content: View>: View {
     var attachedBelow = false
     @ViewBuilder let content: () -> Content
 
-    private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(
-            topLeadingRadius: 24,
-            bottomLeadingRadius: attachedBelow ? 0 : 24,
-            bottomTrailingRadius: attachedBelow ? 0 : 24,
-            topTrailingRadius: 24,
-            style: .continuous
-        )
-    }
+    private var shape: UnevenRoundedRectangle { batHeroCardShape(attachedBelow: attachedBelow) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content() }
