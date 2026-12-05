@@ -8,12 +8,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,8 +25,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
@@ -32,6 +36,7 @@ import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
+import at.stefanirndorfer.mobtt.designsystem.ui.components.BatCard
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconView
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSecondaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSectionHeader
@@ -101,22 +106,28 @@ private fun MainContent(state: SettingsUiState, onAction: (SettingsAction) -> Un
         color = BatDesign.colors.textPrimary,
         style = BatDesign.typography.headline,
     )
-    ChoiceRow(
-        title = stringResource(R.string.settings_my_player_title),
-        value = state.myPlayerName,
-        onChooseClick = { onAction(SettingsAction.ChoosePlayerClicked) },
-    )
-    ChoiceRow(
-        title = stringResource(R.string.settings_my_club_title),
-        value = state.myClubName,
-        onChooseClick = { onAction(SettingsAction.ChooseClubClicked) },
-    )
-    DerivedRow(title = stringResource(R.string.settings_club_title), value = state.derivedClubName, derivedFrom = state.derivedFrom)
-    DerivedRow(
-        title = stringResource(R.string.settings_association_title),
-        value = state.derivedAssociationName,
-        derivedFrom = state.derivedFrom,
-    )
+    BatCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.md)) {
+            ChoiceRow(
+                title = stringResource(R.string.settings_my_player_title),
+                value = state.myPlayerName,
+                onChooseClick = { onAction(SettingsAction.ChoosePlayerClicked) },
+            )
+            HorizontalDivider(color = BatDesign.colors.border)
+            ChoiceRow(
+                title = stringResource(R.string.settings_my_club_title),
+                value = state.myClubName,
+                onChooseClick = { onAction(SettingsAction.ChooseClubClicked) },
+            )
+            HorizontalDivider(color = BatDesign.colors.border)
+            DerivedRow(title = stringResource(R.string.settings_club_title), value = state.derivedClubName, derivedFrom = state.derivedFrom)
+            DerivedRow(
+                title = stringResource(R.string.settings_association_title),
+                value = state.derivedAssociationName,
+                derivedFrom = state.derivedFrom,
+            )
+        }
+    }
     Column {
         BatSectionHeader(title = stringResource(R.string.settings_appearance_title))
         Appearance.entries.forEach { appearance ->
@@ -138,13 +149,14 @@ private fun MainContent(state: SettingsUiState, onAction: (SettingsAction) -> Un
 
 @Composable
 private fun AboutSection(showSupportLink: Boolean, onAction: (SettingsAction) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.md)) {
         BatSectionHeader(title = stringResource(R.string.settings_about_title))
         if (showSupportLink) {
             AboutRow(
                 title = stringResource(R.string.settings_support_title),
                 onClick = { onAction(SettingsAction.SupportClicked) },
                 onClickLabel = stringResource(R.string.settings_support_open_cd),
+                highlighted = true,
             )
         }
         AboutRow(title = stringResource(R.string.settings_licenses_title), onClick = { onAction(SettingsAction.LicensesClicked) })
@@ -158,22 +170,34 @@ private fun AboutSection(showSupportLink: Boolean, onAction: (SettingsAction) ->
 }
 
 @Composable
-private fun AboutRow(title: String, onClick: () -> Unit, onClickLabel: String? = null) {
-    Row(
+private fun AboutRow(title: String, onClick: () -> Unit, onClickLabel: String? = null, highlighted: Boolean = false) {
+    val tint = if (highlighted) {
+        BatDesign.colors.brand
+    } else {
+        BatDesign.colors.textSecondary
+    }
+    BatCard(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = BatDesign.sizing.minTouchTarget)
-            .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
+            .semantics { onClickLabel?.let { contentDescription = "$title. $it" } },
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = BatDesign.spacing.lg, vertical = BatDesign.spacing.xs),
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            color = BatDesign.colors.textPrimary,
-            style = BatDesign.typography.bodyStrong,
-        )
-        BatIconView(icon = BatIcon.ArrowForward, contentDescription = null, size = BatDesign.sizing.iconSmall, tint = BatDesign.colors.textSecondary)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BatDesign.sizing.minTouchTarget),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                color = if (highlighted) BatDesign.colors.brand else BatDesign.colors.textPrimary,
+                style = BatDesign.typography.bodyStrong,
+            )
+            BatIconView(icon = BatIcon.ArrowForward, contentDescription = null, size = BatDesign.sizing.iconSmall, tint = tint)
+        }
     }
 }
 
@@ -188,8 +212,8 @@ private fun DataSourceCredit() {
                 onClickLabel = stringResource(R.string.settings_data_source_link_label),
                 role = Role.Button,
             ) { uriHandler.openUri(XTTV_WEBSITE) },
-        color = BatDesign.colors.textSecondary,
-        style = BatDesign.typography.caption,
+        color = BatDesign.colors.brand,
+        style = BatDesign.typography.caption.copy(textDecoration = TextDecoration.Underline),
     )
 }
 

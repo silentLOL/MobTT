@@ -2,7 +2,7 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.mod
 
 /** The pages of the League screen, in the order of its tabs. */
 enum class LeagueDetailTab {
-    Standings,
     Fixtures,
+    Standings,
     Ranking,
 }

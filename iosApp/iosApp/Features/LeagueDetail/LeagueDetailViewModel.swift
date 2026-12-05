@@ -17,7 +17,7 @@ final class LeagueDetailViewModel {
     private var rankingTask: Task<Void, Never>?
     private var contextTask: Task<Void, Never>?
     private var fixtures = SectionUiState<[FixtureRowUi]>.loading
-    private var selectedTab = LeagueDetailTab.standings
+    private var selectedTab = LeagueDetailTab.fixtures
     private var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
     private var myPlayerId: String?
     @ObservationIgnored private let eventStream = EventChannel<LeagueDetailEvent>()
@@ -93,6 +93,7 @@ final class LeagueDetailViewModel {
     func loadIfNeeded() {
         guard loadTask == nil else { return }
         loadTask = Task { await load() }
+        startFixtures()
         contextTask = Task { await observeMyPlayer() }
     }
 

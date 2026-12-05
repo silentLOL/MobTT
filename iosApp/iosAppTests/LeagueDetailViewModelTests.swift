@@ -50,7 +50,7 @@ struct LeagueDetailViewModelTests {
         #expect(detail.standings.isEmpty)
     }
 
-    @Test func theLeagueOpensOnTheStandingsAndLoadsNoOtherTab() async {
+    @Test func theLeagueOpensOnTheFixturesAndLoadsNoOtherTab() async {
         var fixtureLoads = 0
         var rankingLoads = 0
         let viewModel = makeViewModel(
@@ -70,8 +70,8 @@ struct LeagueDetailViewModelTests {
             Issue.record("Expected content")
             return
         }
-        #expect(detail.selectedTab == .standings)
-        #expect(fixtureLoads == 0)
+        #expect(detail.selectedTab == .fixtures)
+        #expect(fixtureLoads == 1)
         #expect(rankingLoads == 0)
     }
 
@@ -84,7 +84,6 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
         viewModel.onAction(.tabSelected(.standings))
         viewModel.onAction(.tabSelected(.fixtures))
@@ -115,7 +114,7 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.tabSelected(.standings))
+        viewModel.onAction(.tabSelected(.fixtures))
 
         #expect(analytics.events.isEmpty)
     }
