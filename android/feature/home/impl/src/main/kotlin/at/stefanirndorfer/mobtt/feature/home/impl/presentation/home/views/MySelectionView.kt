@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroPill
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatPrimaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSecondaryButton
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeSelectionUi
+import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.NextFixtureLineUi
 
 @Composable
 fun MySelectionView(
@@ -32,6 +34,8 @@ fun MySelectionView(
     onPlayerClick: (String) -> Unit,
     onClubClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    nextFixture: NextFixtureLineUi = NextFixtureLineUi.Hidden,
+    onNextFixtureClick: (String) -> Unit = {},
 ) {
     when (selection) {
         HomeSelectionUi.None -> ChoosePromptView(onChoosePlayerClick, onChooseClubClick, modifier)
@@ -42,6 +46,8 @@ fun MySelectionView(
             detail = "${selection.clubName} • ${selection.associationName}",
             kind = stringResource(R.string.home_favorite_kind_player),
             onClick = { onPlayerClick(selection.playerId) },
+            nextFixture = nextFixture,
+            onNextFixtureClick = onNextFixtureClick,
             modifier = modifier,
         )
         is HomeSelectionUi.Club -> HeroView(
@@ -50,6 +56,8 @@ fun MySelectionView(
             detail = selection.associationName,
             kind = stringResource(R.string.home_favorite_kind_club),
             onClick = { onClubClick(selection.clubId) },
+            nextFixture = nextFixture,
+            onNextFixtureClick = onNextFixtureClick,
             modifier = modifier,
         )
     }
@@ -62,17 +70,21 @@ private fun HeroView(
     detail: String,
     kind: String,
     onClick: () -> Unit,
+    nextFixture: NextFixtureLineUi,
+    onNextFixtureClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description = listOf(kind, name, detail).joinToString()
-    BatHeroCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = BatDesign.sizing.minTouchTarget)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
+    BatHeroCard(modifier = modifier.fillMaxWidth()) {
+        // The card's own tap area and the Next Fixture line are siblings, so neither swallows the other's tap.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BatDesign.sizing.minTouchTarget)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+        ) {
             BatHeroPill(text = overline)
             Text(
                 text = name,
@@ -85,6 +97,12 @@ private fun HeroView(
                 style = BatDesign.typography.body,
             )
         }
+        HomeNextFixtureLineView(
+            line = nextFixture,
+            onFixtureClick = onNextFixtureClick,
+            modifier = Modifier.padding(top = BatDesign.spacing.md),
+            onHero = true,
+        )
     }
 }
 

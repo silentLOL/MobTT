@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToChooseClub
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToClubDetail
+import at.stefanirndorfer.mobtt.feature.club.api.navigateToFixtureDetail
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToTeamDetail
 import at.stefanirndorfer.mobtt.feature.home.api.HomeDestination
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.HomeRoute
@@ -19,6 +20,7 @@ fun EntryProviderScope<NavKey>.homeGraph(navigator: GlobalNavigator) {
             onOpenClub = navigator::navigateToClubDetail,
             onOpenPlayer = navigator::navigateToPlayerDetail,
             onOpenTeam = navigator::navigateToTeamDetail,
+            onOpenFixture = navigator::navigateToFixtureDetail,
         )
     }
 }

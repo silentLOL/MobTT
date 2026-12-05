@@ -15,11 +15,13 @@ import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.Fixture
 import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
 import at.stefanirndorfer.mobtt.domain.club.FixtureRepository
+import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
+import at.stefanirndorfer.mobtt.domain.club.NextFixture
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.Standing
@@ -30,6 +32,8 @@ import at.stefanirndorfer.mobtt.domain.player.PlayerRepository
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
+import at.stefanirndorfer.mobtt.domain.user.GetHomeNextFixtureUseCase
+import at.stefanirndorfer.mobtt.domain.user.HomeNextFixture
 import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
@@ -43,6 +47,7 @@ import at.stefanirndorfer.mobtt.domain.user.UserSelectionRepository
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeAction
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeEvent
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeSelectionUi
+import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.NextFixtureLineUi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +68,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** XTTV stand-in: every read throws [DataUnavailable] while [unavailable] is set. */
 private class FakeData :
@@ -138,7 +144,24 @@ private class FakeData :
 
     override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = read(emptyList())
 
-    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = read(emptyList())
+    /** The Fixtures each Team plays; a Team without an entry has none. */
+    var fixtures = mapOf<String, List<Fixture>>()
+
+    /** An unforced Fixture read waits for this before it answers, which keeps the Next Fixture lines loading. */
+    var fixtureGate: CompletableDeferred<Unit>? = null
+
+    /** Reading these Teams' Fixtures fails, whatever the flags say. */
+    var failingFixtureTeams = setOf<String>()
+
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
+        if (!forceRefresh) {
+            fixtureGate?.await()
+        }
+        if (teamId in failingFixtureTeams) {
+            throw DataUnavailable("Fixtures unreachable")
+        }
+        return read(fixtures[teamId].orEmpty())
+    }
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> = read(emptyList())
 
@@ -189,10 +212,12 @@ class HomeViewModelTest {
     private fun TestScope.viewModel(): HomeViewModel {
         val userContext = ObserveUserContextUseCase(data, data, data, data)
         val homeFavorites = ObserveHomeFavoritesUseCase(ObserveResolvedFavoritesUseCase(data, data, data, data, data), data)
+        val nextFixture = GetHomeNextFixtureUseCase(data, data, data, data)
         val viewModel = HomeViewModel(
             observeUserContext = userContext,
             observeHomeFavorites = homeFavorites,
-            refreshHome = RefreshHomeUseCase(userContext, homeFavorites),
+            getHomeNextFixture = nextFixture,
+            refreshHome = RefreshHomeUseCase(userContext, homeFavorites, nextFixture),
             observeFavorites = ObserveFavoritesUseCase(data),
             addFavorite = AddFavoriteUseCase(data, data),
             removeFavorite = RemoveFavoriteUseCase(data),
@@ -654,5 +679,187 @@ class HomeViewModelTest {
 
         assertEquals(reads, data.forcedReads)
         assertEquals(1, pulls().size)
+    }
+
+    private fun fixture(id: String, teamId: String = "t1", startsAt: Long = 1_800_000_000) = Fixture(
+        id = id,
+        homeTeamId = teamId,
+        homeTeamName = "Olympic 1",
+        awayTeamId = "other",
+        awayTeamName = "SK Wien 1",
+        startsAt = Instant.fromEpochSeconds(startsAt),
+        venue = null,
+        status = FixtureStatus.Scheduled,
+    )
+
+    private fun scheduled(fixture: Fixture) = NextFixture.Scheduled(fixture, "SK Wien 1", isHome = true)
+
+    private fun loaded(fixture: Fixture, teamName: String? = null, clubName: String? = null) = NextFixtureLineUi.Loaded(HomeNextFixture(scheduled(fixture), teamName, clubName))
+
+    private fun HomeViewModel.line(card: Favorite) = uiState.value.nextFixtures[card]
+
+    @Test
+    fun theClubHeroShowsTheClubsNextFixtureWithTheTeamThatPlaysIt() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+
+        val viewModel = viewModel()
+
+        assertEquals(loaded(f, teamName = "Olympic 1"), viewModel.line(Favorite.Club("c1")))
+    }
+
+    @Test
+    fun thePlayerHeroShowsTheClubsNextFixtureNamingTheTeamAndTheClub() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.saveSelection(UserSelection.MyPlayer("p1"))
+
+        val viewModel = viewModel()
+
+        assertEquals(loaded(f, teamName = "Olympic 1", clubName = "TTC Olympic"), viewModel.line(Favorite.Player("p1")))
+    }
+
+    @Test
+    fun everyFavoriteKindShowsItsOwnLine() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.saveSelection(UserSelection.None)
+        data.favorites.value = setOf(Favorite.Team("t1"), Favorite.Club("c1"), Favorite.Player("p1"))
+
+        val viewModel = viewModel()
+
+        assertEquals(loaded(f), viewModel.line(Favorite.Team("t1")))
+        assertEquals(loaded(f, teamName = "Olympic 1"), viewModel.line(Favorite.Club("c1")))
+        assertEquals(loaded(f, teamName = "Olympic 1", clubName = "TTC Olympic"), viewModel.line(Favorite.Player("p1")))
+    }
+
+    @Test
+    fun aTeamWithNoFixtureLeftShowsAFreeWeek() = runTest {
+        data.saveSelection(UserSelection.None)
+        data.favorites.value = setOf(Favorite.Team("t1"))
+
+        val viewModel = viewModel()
+
+        assertEquals(NextFixtureLineUi.Loaded(HomeNextFixture(NextFixture.FreeWeek, null, null)), viewModel.line(Favorite.Team("t1")))
+    }
+
+    @Test
+    fun aLineShowsLoadingUntilItsFixturesArrive() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.saveSelection(UserSelection.None)
+        data.favorites.value = setOf(Favorite.Team("t1"))
+        val gate = CompletableDeferred<Unit>()
+        data.fixtureGate = gate
+
+        val viewModel = viewModel()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(NextFixtureLineUi.Loading, viewModel.line(Favorite.Team("t1")))
+        gate.complete(Unit)
+        assertEquals(loaded(f), viewModel.line(Favorite.Team("t1")))
+    }
+
+    @Test
+    fun aLineThatFailsToLoadIsHiddenWithoutASnackbarAndTheOthersStay() = runTest {
+        val f = fixture("f1")
+        data.teams = listOf(Team("t1", "Olympic 1", "c1", "l1"), Team("t2", "Olympic 2", "c1", "l1"))
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.failingFixtureTeams = setOf("t2")
+        data.saveSelection(UserSelection.None)
+        data.favorites.value = setOf(Favorite.Team("t1"), Favorite.Team("t2"))
+
+        val viewModel = viewModel()
+
+        assertEquals(loaded(f), viewModel.line(Favorite.Team("t1")))
+        assertEquals(NextFixtureLineUi.Hidden, viewModel.line(Favorite.Team("t2")))
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aFavoriteAddedLaterLoadsItsOwnLineAndTheLoadedOnesKeepTheirs() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.saveSelection(UserSelection.None)
+        data.favorites.value = setOf(Favorite.Team("t1"))
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.fixtureGate = gate
+
+        data.favorites.value += Favorite.Club("c1")
+
+        assertEquals(loaded(f), viewModel.line(Favorite.Team("t1")))
+        assertEquals(NextFixtureLineUi.Loading, viewModel.line(Favorite.Club("c1")))
+        gate.complete(Unit)
+        assertEquals(loaded(f, teamName = "Olympic 1"), viewModel.line(Favorite.Club("c1")))
+    }
+
+    @Test
+    fun tappingTheLineOpensTheFixtureAndReportsIt() = runTest {
+        val viewModel = viewModel()
+        val events = mutableListOf<HomeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.onAction(HomeAction.NextFixtureClicked("f1"))
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.OpenFixture("f1")), events)
+        assertEquals(LoggedEvent("detail_opened", mapOf("kind" to "fixture", "from" to "home")), analytics.events.last())
+    }
+
+    @Test
+    fun tappingTheCardStillOpensTheClubAndNotTheFixture() = runTest {
+        val viewModel = viewModel()
+        val events = mutableListOf<HomeEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.onAction(HomeAction.HeroClubClicked("c1"))
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.OpenClub("c1")), events)
+    }
+
+    @Test
+    fun aSuccessfulPullReplacesEveryLine() = runTest {
+        val old = fixture("f1")
+        val moved = fixture("f2", startsAt = 1_800_100_000)
+        data.fixtures = mapOf("t1" to listOf(old))
+        data.favorites.value = setOf(Favorite.Team("t1"))
+        val viewModel = viewModel()
+
+        data.fixtures = mapOf("t1" to listOf(moved))
+        viewModel.pull()
+
+        assertEquals(loaded(moved), viewModel.line(Favorite.Team("t1")))
+        assertEquals(loaded(moved, teamName = "Olympic 1"), viewModel.line(Favorite.Club("c1")))
+    }
+
+    @Test
+    fun aSuccessfulPullShowsALineThatHadFailedToLoad() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.failingFixtureTeams = setOf("t1")
+        val viewModel = viewModel()
+        assertEquals(NextFixtureLineUi.Hidden, viewModel.line(Favorite.Club("c1")))
+
+        data.failingFixtureTeams = emptySet()
+        viewModel.pull()
+
+        assertEquals(loaded(f, teamName = "Olympic 1"), viewModel.line(Favorite.Club("c1")))
+    }
+
+    @Test
+    fun aFailedPullKeepsTheOldCardsAndLinesAndShowsTheExistingSnackbar() = runTest {
+        val f = fixture("f1")
+        data.fixtures = mapOf("t1" to listOf(f))
+        data.favorites.value = setOf(Favorite.Team("t1"))
+        val viewModel = viewModel()
+        val before = viewModel.uiState.value
+        data.fixtures = mapOf("t1" to listOf(fixture("f2")))
+        data.failingFixtureTeams = setOf("t1")
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(loaded(f), viewModel.line(Favorite.Team("t1")))
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
     }
 }

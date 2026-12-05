@@ -10,4 +10,6 @@ sealed interface HomeEvent {
     data class OpenPlayer(val playerId: String) : HomeEvent
 
     data class OpenTeam(val teamId: String) : HomeEvent
+
+    data class OpenFixture(val fixtureId: String) : HomeEvent
 }
