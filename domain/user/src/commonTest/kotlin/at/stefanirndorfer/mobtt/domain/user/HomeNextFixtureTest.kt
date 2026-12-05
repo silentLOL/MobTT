@@ -69,7 +69,9 @@ private class FakeData :
 
     override suspend fun getTeam(id: String, forceRefresh: Boolean) = (teams + rival).firstOrNull { it.id == id }
 
-    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
+    val lineups = mutableMapOf<String, List<LineupPlayer>>()
+
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = lineups[teamId].orEmpty()
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = teams.filter { it.clubId == clubId }
 
@@ -163,7 +165,21 @@ class HomeNextFixtureTest {
     }
 
     @Test
-    fun aPlayerCardShowsTheirClubsNextFixtureNamingTheClubAndTheTeam() = runTest {
+    fun aPlayerCardShowsTheNextFixtureOfTheLowestTeamListingThem() = runTest {
+        data.lineups["t1"] = listOf(LineupPlayer("p1", "Anna"))
+        data.lineups["t3"] = listOf(LineupPlayer("p1", "Anna"))
+        data.fixtures += fixture("first", data.teams[0], startsIn = 1.days)
+        data.fixtures += fixture("third", data.teams[2], startsIn = 5.days)
+
+        val result = getNextFixture(Favorite.Player("p1"))!!
+
+        assertEquals("third", result.fixtureId())
+        assertEquals("Olympic 3", result.teamName)
+        assertNull(result.clubName)
+    }
+
+    @Test
+    fun aPlayerCardWithoutLineupShowsTheirClubsNextFixtureNamingTheClubAndTheTeam() = runTest {
         data.fixtures += fixture("f", data.teams[2], startsIn = 3.days)
 
         val result = getNextFixture(Favorite.Player("p1"))!!

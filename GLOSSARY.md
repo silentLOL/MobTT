@@ -36,7 +36,7 @@ _Avoid_: Begegnung, game, encounter, event
 A Fixture is played once its result is posted, and upcoming until then, so one whose start has passed without a result is still upcoming. The League screen lists them apart: upcoming soonest first, played latest first.
 
 **Next Fixture**:
-The earliest Upcoming Fixture of a Team, shown on Home beside that Team. A Team with none has a free week. For a Club it is the earliest across the Club's Teams, and for a Player it is the Club's until lineups name the Player's Teams.
+The earliest Upcoming Fixture of a Team, shown on Home beside that Team. A Team with none has a free week. For a Club it is the earliest across the Club's Teams, and for a Player it is that of the lowest Team (the one the Club lists last) whose lineup names the Player, or the Club's when none does.
 _Avoid_: Upcoming game, next game, next encounter
 
 **Match**:
