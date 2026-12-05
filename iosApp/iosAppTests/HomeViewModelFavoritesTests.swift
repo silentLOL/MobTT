@@ -275,6 +275,7 @@ struct HomeViewModelFavoritesTests {
             observeUserContext: finite(userContext),
             observeHomeFavorites: finite(resolved),
             observeFavorites: finite([favorites]),
+            loadNextFixture: { _ in noNextFixture },
             addFavorite: addFavorite,
             removeFavorite: removeFavorite,
             playerLoaders: playerLoaders,

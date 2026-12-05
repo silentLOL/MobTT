@@ -9,6 +9,7 @@ enum HomeAction {
     case favoriteClubClicked(id: String)
     case favoriteTeamClicked(id: String)
     case favoritePlayerClicked(id: String)
+    case nextFixtureClicked(fixtureId: String)
     case pickerQueryChanged(String)
     case browsePlayersClicked
     case pickerDrillDownEntryClicked(id: String)
@@ -25,4 +26,5 @@ enum HomeEvent {
     case openClub(clubId: String)
     case openTeam(teamId: String)
     case openPlayer(playerId: String)
+    case openFixture(fixtureId: String)
 }

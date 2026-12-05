@@ -1,4 +1,5 @@
 import Observation
+import OSLog
 import Shared
 
 @MainActor
@@ -17,11 +18,15 @@ final class HomeViewModel {
     private var pickerFailure: DirectoryLoadFailure?
     private var searchTask: Task<Void, Never>?
     private var isRefreshing = false
+    private var lines: [String: HomeLineState] = [:]
 
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
     @ObservationIgnored private let observeHomeFavorites: any AsyncSequence<DataResult, Never>
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let refreshHome: () async throws -> DataResult
+    @ObservationIgnored private let loadNextFixture: (Favorite) async throws -> DataResult
+    @ObservationIgnored private var lineTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MobTT", category: "Home")
     @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
@@ -37,6 +42,7 @@ final class HomeViewModel {
         observeHomeFavorites: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeHomeFavorites(),
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         refreshHome: @escaping () async throws -> DataResult = { try await KoinHelper.shared.refreshHome() },
+        loadNextFixture: @escaping (Favorite) async throws -> DataResult = { try await KoinHelper.shared.loadHomeNextFixture(card: $0) },
         addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
         playerLoaders: PlayerDrillDownLoaders = .live,
@@ -49,6 +55,7 @@ final class HomeViewModel {
         self.observeHomeFavorites = observeHomeFavorites
         self.observeFavorites = observeFavorites
         self.refreshHome = refreshHome
+        self.loadNextFixture = loadNextFixture
         self.addFavorite = addFavorite
         self.removeFavorite = removeFavorite
         self.playerDrillDown = PlayerDrillDown(loaders: playerLoaders)
@@ -69,7 +76,7 @@ final class HomeViewModel {
     var events: AsyncStream<HomeEvent> { eventStream.stream }
 
     var uiState: HomeUiState {
-        HomeUiState(isLoading: !(hasSelection && hasFavorites), selection: selection, favorites: favorites, picker: pickerQuery.map(pickerUi), isChoosingHero: isChoosingHero, isRefreshing: isRefreshing)
+        HomeUiState(isLoading: !(hasSelection && hasFavorites), selection: selection, favorites: favorites, picker: pickerQuery.map(pickerUi), isChoosingHero: isChoosingHero, isRefreshing: isRefreshing, lines: lines)
     }
 
     /// Runs until the calling task is cancelled.
@@ -102,6 +109,9 @@ final class HomeViewModel {
         case .favoriteTeamClicked(let id):
             analytics.detailOpened(kind: AnalyticsKind.team, id: id, from: AnalyticsScreen.home)
             eventStream.yield(.openTeam(teamId: id))
+        case .nextFixtureClicked(let fixtureId):
+            analytics.detailOpened(kind: AnalyticsKind.fixture, id: fixtureId, from: AnalyticsScreen.home)
+            eventStream.yield(.openFixture(fixtureId: fixtureId))
         case .addFavoriteClicked:
             browsingPlayers = false
             pickerClubs = []
@@ -160,6 +170,7 @@ final class HomeViewModel {
         guard case .success(let success) = onEnum(of: result), let fresh = success.value as? HomeContent else { return .failed }
         selection = fresh.userContext.toSelectionUi()
         favorites = fresh.favorites.map { $0.toUi() }
+        replaceLines(with: fresh.nextFixtures)
         return .refreshed
     }
 
@@ -173,6 +184,7 @@ final class HomeViewModel {
                 reportNoConnection()
             }
             hasSelection = true
+            loadMissingLines()
         }
     }
 
@@ -186,7 +198,56 @@ final class HomeViewModel {
                 reportNoConnection()
             }
             hasFavorites = true
+            loadMissingLines()
         }
+    }
+
+    private var cards: [String: Favorite] {
+        var result: [String: Favorite] = [:]
+        if let hero = selection.heroCard, let key = selection.cardKey {
+            result[key] = hero
+        }
+        for favorite in favorites {
+            result[favorite.id] = favorite.kind.toDomain(favorite.entityId)
+        }
+        return result
+    }
+
+    /// Starts the line of every card that has none yet, each as its own task, and drops the lines of cards that are gone.
+    /// A card that already has a line, loaded or loading, keeps it.
+    private func loadMissingLines() {
+        let current = cards
+        for key in lines.keys where current[key] == nil {
+            lines[key] = nil
+            lineTasks.removeValue(forKey: key)?.cancel()
+        }
+        for (key, card) in current where lines[key] == nil {
+            lines[key] = .loading
+            lineTasks[key] = Task { await self.loadLine(key: key, card: card) }
+        }
+    }
+
+    private func loadLine(key: String, card: Favorite) async {
+        let result = try? await loadNextFixture(card)
+        guard !Task.isCancelled, lines[key] == .loading else { return }
+        lineTasks[key] = nil
+        guard let result, case .success(let success) = onEnum(of: result) else {
+            logger.warning("Next Fixture of \(key, privacy: .public) could not be loaded")
+            lines[key] = .hidden
+            return
+        }
+        lines[key] = (success.value as? HomeNextFixture).map { .loaded($0.toLineUi()) } ?? .hidden
+    }
+
+    /// A successful Refresh read every card again: its lines replace all the old ones, and a card it did not return has none.
+    private func replaceLines(with fixtures: [HomeCardFixture]) {
+        lineTasks.values.forEach { $0.cancel() }
+        lineTasks = [:]
+        var fresh: [String: HomeLineState] = [:]
+        for entry in fixtures {
+            fresh[entry.card.key] = entry.nextFixture.map { .loaded($0.toLineUi()) } ?? .hidden
+        }
+        lines = Dictionary(uniqueKeysWithValues: cards.keys.map { ($0, fresh[$0] ?? .hidden) })
     }
 
     /// Home has no retry of its own, so the snackbar only says why Home or its picker came up empty.
@@ -279,6 +340,16 @@ private extension ResolvedFavorite {
         case .player(let player): HomeFavoriteUi(kind: .player, entityId: player.id, name: name, detail: detail)
         case .club(let club): HomeFavoriteUi(kind: .club, entityId: club.id, name: name, detail: detail)
         case .team(let team): HomeFavoriteUi(kind: .team, entityId: team.id, name: name, detail: detail)
+        }
+    }
+}
+
+private extension HomeSelectionUi {
+    var heroCard: Favorite? {
+        switch self {
+        case .player(_, _, _, let playerId): FavoritePlayer(id: playerId)
+        case .club(_, _, let clubId): FavoriteClub(id: clubId)
+        case .none, .unavailable: nil
         }
     }
 }

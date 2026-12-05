@@ -1,5 +1,5 @@
 ---
-status: claimed
+status: resolved
 blocked_by: [2]
 ---
 
@@ -11,10 +11,10 @@ The same as ticket 03 on iOS: the hero card and every Favorite row show the comp
 
 ## Acceptance criteria
 
-- [ ] Hero (My Player, My Club) and Team, Club and Player Favorite cards show the line with the Team and Club labels
-- [ ] The line is a separate control from the card with a 44pt minimum, a VoiceOver label (Next Fixture, pairing, when, opens the Fixture), and wraps at the largest Dynamic Type sizes; a free week is not a control
-- [ ] Each line shows a skeleton while loading and is hidden if its load fails, others unaffected, no snackbar
-- [ ] Tapping the line opens the Fixture screen through the app's existing Fixture navigation and reports `detail_opened`; tapping the card still opens the Player, Club or Team
-- [ ] A successful pull replaces the lines; a failed pull keeps old cards and lines and shows the existing snackbar
-- [ ] The Swift Home ViewModel tests cover lines per card kind, the loading line, a failed line hidden, both taps, the analytics event, Refresh success and Refresh failure
-- [ ] New strings in every shipped language in the string catalog; previews for the same cases as Android; `./scripts/ios-build.sh` and `./scripts/ios-test.sh` pass
+- [x] Hero (My Player, My Club) and Team, Club and Player Favorite cards show the line with the Team and Club labels
+- [x] The line is a separate control from the card with a 44pt minimum, a VoiceOver label (Next Fixture, pairing, when, opens the Fixture), and wraps at the largest Dynamic Type sizes; a free week is not a control
+- [x] Each line shows a skeleton while loading and is hidden if its load fails, others unaffected, no snackbar
+- [x] Tapping the line opens the Fixture screen through the app's existing Fixture navigation and reports `detail_opened`; tapping the card still opens the Player, Club or Team
+- [x] A successful pull replaces the lines; a failed pull keeps old cards and lines and shows the existing snackbar
+- [x] The Swift Home ViewModel tests cover lines per card kind, the loading line, a failed line hidden, both taps, the analytics event, Refresh success and Refresh failure
+- [x] New strings in every shipped language in the string catalog; previews for the same cases as Android; `./scripts/ios-build.sh` and `./scripts/ios-test.sh` pass

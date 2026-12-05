@@ -52,4 +52,23 @@ struct HomeUiState: Equatable {
     var isChoosingHero = false
     /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
     var isRefreshing = false
+    /// The Next Fixture line of each card, by card key (a Favorite's `id`; the hero's is its `cardKey`). A card without an entry has no line.
+    var lines: [String: HomeLineState] = [:]
+}
+
+extension HomeUiState {
+    func line(for key: String) -> HomeLineState { lines[key] ?? .hidden }
+
+    var heroLine: HomeLineState { selection.cardKey.map(line(for:)) ?? .hidden }
+}
+
+extension HomeSelectionUi {
+    /// The key of the hero's card, the same as a Favorite row of that Player or Club would have.
+    var cardKey: String? {
+        switch self {
+        case .player(_, _, _, let playerId): FavoriteKind.player.key(for: playerId)
+        case .club(_, _, let clubId): FavoriteKind.club.key(for: clubId)
+        case .none, .unavailable: nil
+        }
+    }
 }
