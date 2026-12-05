@@ -144,7 +144,6 @@
     <string name="league_detail_error_title">Liga konnte nicht geladen werden</string>
     <string name="league_detail_error_body">Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="league_detail_error_retry_button">Erneut versuchen</string>
-    <string name="league_detail_fixture_info_cd">Details zu %1$s gegen %2$s</string>
     <string name="league_detail_ranking_title">Einzelrangliste</string>
     <string name="league_detail_ranking_empty_body">Noch keine Spieler gereiht.</string>
     <string name="league_detail_ranking_unavailable_body">Die Einzelrangliste kann gerade nicht geladen werden.</string>

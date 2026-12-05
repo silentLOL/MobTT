@@ -4473,53 +4473,6 @@
         }
       }
     },
-    "league_detail_fixture_info_cd %@ %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details zu %1$@ gegen %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details for %1$@ against %2$@"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pojedinosti: %1$@ protiv %2$@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Karşılaşma ayrıntıları: %1$@ – %2$@"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detalii: %1$@ împotriva %2$@"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A találkozó részletei: %1$@ – %2$@"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подробиці: %1$@ проти %2$@"
-          }
-        }
-      }
-    },
     "league_detail_fixture_no_score" : {
       "extractionState" : "manual",
       "localizations" : {

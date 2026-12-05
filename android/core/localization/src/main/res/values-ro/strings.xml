@@ -136,7 +136,6 @@
     <string name="league_detail_error_title">Liga nu a putut fi încărcată</string>
     <string name="league_detail_error_body">Verifică conexiunea și încearcă din nou.</string>
     <string name="league_detail_error_retry_button">Încearcă din nou</string>
-    <string name="league_detail_fixture_info_cd">Detalii: %1$s împotriva %2$s</string>
     <string name="league_detail_ranking_title">Clasamentul jucătorilor</string>
     <string name="league_detail_ranking_empty_body">Încă niciun jucător clasat.</string>
     <string name="league_detail_ranking_unavailable_body">Clasamentul jucătorilor nu poate fi încărcat acum.</string>

@@ -338,7 +338,7 @@ private fun FixturesPage(
                         isThisTeam = state.isTeamFixture(fixture) && !state.onlyTeamFixtures,
                         highlightBadge = highlightBadge,
                         striped = index % 2 == 1,
-                        onInfoClick = { onAction(LeagueDetailAction.FixtureInfoClicked(fixture.id)) },
+                        onClick = { onAction(LeagueDetailAction.FixtureInfoClicked(fixture.id)) },
                     )
                 }
             }

@@ -136,7 +136,6 @@
     <string name="league_detail_error_title">Bu lig yüklenemedi</string>
     <string name="league_detail_error_body">Bağlantını kontrol edip tekrar dene.</string>
     <string name="league_detail_error_retry_button">Tekrar dene</string>
-    <string name="league_detail_fixture_info_cd">Karşılaşma ayrıntıları: %1$s – %2$s</string>
     <string name="league_detail_ranking_title">Oyuncu sıralaması</string>
     <string name="league_detail_ranking_empty_body">Henüz sıralanmış oyuncu yok.</string>
     <string name="league_detail_ranking_unavailable_body">Oyuncu sıralaması şu anda yüklenemiyor.</string>

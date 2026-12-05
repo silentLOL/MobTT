@@ -136,7 +136,6 @@
     <string name="league_detail_error_title">Liga se nije mogla učitati</string>
     <string name="league_detail_error_body">Provjeri vezu i pokušaj ponovo.</string>
     <string name="league_detail_error_retry_button">Pokušaj ponovo</string>
-    <string name="league_detail_fixture_info_cd">Pojedinosti: %1$s protiv %2$s</string>
     <string name="league_detail_ranking_title">Poredak igrača</string>
     <string name="league_detail_ranking_empty_body">Još nema rangiranih igrača.</string>
     <string name="league_detail_ranking_unavailable_body">Poredak igrača trenutačno se ne može učitati.</string>

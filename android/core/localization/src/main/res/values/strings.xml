@@ -144,7 +144,6 @@
     <string name="league_detail_error_title">Couldn\'t load this League</string>
     <string name="league_detail_error_body">Check your connection and try again.</string>
     <string name="league_detail_error_retry_button">Try again</string>
-    <string name="league_detail_fixture_info_cd">Details for %1$s against %2$s</string>
     <string name="league_detail_ranking_title">Player ranking</string>
     <string name="league_detail_ranking_empty_body">No Players ranked yet.</string>
     <string name="league_detail_ranking_unavailable_body">The Player ranking can\'t be loaded right now.</string>

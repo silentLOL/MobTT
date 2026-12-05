@@ -247,7 +247,7 @@ private struct ContentView: View {
                                 isStriped: !index.isMultiple(of: 2),
                                 showsThisTeam: !detail.onlyTeamFixtures,
                                 highlightBadge: highlightBadge,
-                                onInfoTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
+                                onTap: { onAction(.fixtureInfoClicked(fixtureId: fixture.id)) }
                             )
                         }
                     }

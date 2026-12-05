@@ -136,7 +136,6 @@
     <string name="league_detail_error_title">A liga nem tölthető be</string>
     <string name="league_detail_error_body">Ellenőrizd a kapcsolatot, és próbáld újra.</string>
     <string name="league_detail_error_retry_button">Próbáld újra</string>
-    <string name="league_detail_fixture_info_cd">A találkozó részletei: %1$s – %2$s</string>
     <string name="league_detail_ranking_title">Játékosranglista</string>
     <string name="league_detail_ranking_empty_body">Még nincs rangsorolt játékos.</string>
     <string name="league_detail_ranking_unavailable_body">A játékosranglista jelenleg nem tölthető be.</string>

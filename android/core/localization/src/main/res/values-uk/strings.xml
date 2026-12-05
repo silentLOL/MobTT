@@ -136,7 +136,6 @@
     <string name="league_detail_error_title">Не вдалося завантажити цю лігу</string>
     <string name="league_detail_error_body">Перевір з’єднання та спробуй ще раз.</string>
     <string name="league_detail_error_retry_button">Спробувати ще раз</string>
-    <string name="league_detail_fixture_info_cd">Подробиці: %1$s проти %2$s</string>
     <string name="league_detail_ranking_title">Рейтинг гравців</string>
     <string name="league_detail_ranking_empty_body">Ще немає гравців у рейтингу.</string>
     <string name="league_detail_ranking_unavailable_body">Рейтинг гравців зараз не вдається завантажити.</string>
