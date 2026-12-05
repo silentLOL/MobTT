@@ -103,6 +103,9 @@ object KoinHelper : KoinComponent {
 
     fun observeMyTeams(): Flow<DataResult<MyTeams>> = getObserveMyTeamsUseCase().invoke().asDataResult()
 
+    /** A Refresh of [observeMyTeams]: asks XTTV again for My Player's Teams, and answers a failure instead of stale data. */
+    suspend fun refreshMyTeams(): DataResult<MyTeams> = dataResult { getObserveMyTeamsUseCase().refresh() }
+
     suspend fun loadClubOverview(clubId: String): DataResult<ClubOverview?> = dataResult { getGetClubOverviewUseCase().invoke(clubId) }
 
     /** A Refresh of [loadClubOverview]: asks XTTV again, and answers a failure instead of stale data. */
@@ -215,6 +218,9 @@ object KoinHelper : KoinComponent {
     suspend fun searchClubs(query: String): DataResult<List<Club>> = dataResult { getSearchClubsUseCase().invoke(query) }
 
     suspend fun listClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId) }
+
+    /** A Refresh of [listClubPlayers]: asks XTTV again for the Club's Teams and lineups, and answers a failure instead of stale data. */
+    suspend fun refreshClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId, forceRefresh = true) }
 
     fun getObserveResolvedFavoritesUseCase(): ObserveResolvedFavoritesUseCase {
         val useCase: ObserveResolvedFavoritesUseCase by inject()

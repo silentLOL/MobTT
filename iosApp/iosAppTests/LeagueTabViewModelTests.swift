@@ -29,7 +29,7 @@ struct LeagueTabViewModelTests {
 
         await viewModel.observe()
 
-        guard case .teams(let cards) = viewModel.uiState else {
+        guard case .teams(let cards, _) = viewModel.uiState else {
             Issue.record("Expected Team cards")
             return
         }
@@ -43,7 +43,7 @@ struct LeagueTabViewModelTests {
 
         await viewModel.observe()
 
-        guard case .teams(let cards) = viewModel.uiState else {
+        guard case .teams(let cards, _) = viewModel.uiState else {
             Issue.record("Expected Team cards")
             return
         }
@@ -174,6 +174,178 @@ struct LeagueTabViewModelTests {
         #expect(analytics.events == [LoggedEvent("screen_view", ["screen": "league"])])
     }
 
+    // MARK: Refresh
+
+    private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
+    private var unavailable: DataResult { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+
+    private func pulls(_ analytics: RecordingAnalyticsTracker) -> [LoggedEvent] {
+        analytics.events.filter { $0.name == "pull_to_refresh" }
+    }
+
+    private func twoTeams() -> DataResult { found([teamDetail("t1", leagueId: "l1"), teamDetail("t2", leagueId: "l2")]) }
+
+    private func threeTeams() -> DataResult { found([teamDetail("t1", leagueId: "l1"), teamDetail("t2", leagueId: "l2"), teamDetail("t3", leagueId: "l1")]) }
+
+    private func teamIds(_ viewModel: LeagueTabViewModel) -> [String]? {
+        guard case .teams(let cards, _) = viewModel.uiState else { return nil }
+        return cards.map(\.teamId)
+    }
+
+    private func isRefreshing(_ viewModel: LeagueTabViewModel) -> Bool? {
+        guard case .teams(_, let refreshing) = viewModel.uiState else { return nil }
+        return refreshing
+    }
+
+    @Test func aPullKeepsTheCardsRaisesThenClearsTheRefreshingFlagAndReportsSuccess() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: {
+            for await _ in gate { break }
+            return self.threeTeams()
+        }, analytics: analytics, snackbar: snackbar)
+        await viewModel.observe()
+
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(isRefreshing(viewModel) == true)
+        #expect(teamIds(viewModel) == ["t1", "t2"])
+        open.yield()
+        await pull.value
+
+        #expect(isRefreshing(viewModel) == false)
+        #expect(teamIds(viewModel) == ["t1", "t2", "t3"])
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league", "result": "success"])])
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aPullThatLeavesOneTeamShowsItsLeague() async {
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: { self.found([self.teamDetail("t1", leagueId: "l1")]) })
+        await viewModel.observe()
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .league(leagueId: "l1", teamId: "t1"))
+    }
+
+    @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheCards() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: { self.noConnection }, analytics: analytics, snackbar: snackbar)
+        await viewModel.observe()
+        let before = viewModel.uiState
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == before)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league", "result": "failure"])])
+    }
+
+    @Test func aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheCards() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: { self.unavailable }, analytics: analytics, snackbar: snackbar)
+        await viewModel.observe()
+        let before = viewModel.uiState
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == before)
+        #expect(snackbar.messages == [.refreshFailed()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.isEmpty)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league", "result": "failure"])])
+    }
+
+    @Test func aFailedPullCanBePulledAgainAtOnce() async {
+        var attempts = 0
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: {
+            attempts += 1
+            return attempts == 1 ? self.noConnection : self.threeTeams()
+        })
+        await viewModel.observe()
+        await viewModel.refresh()
+
+        await viewModel.refresh()
+
+        #expect(teamIds(viewModel) == ["t1", "t2", "t3"])
+        #expect(isRefreshing(viewModel) == false)
+    }
+
+    @Test func theOfflineSnackbarOfAPullPullsAgain() async {
+        let snackbar = SnackbarController()
+        var attempts = 0
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: {
+            attempts += 1
+            return attempts == 1 ? self.noConnection : self.threeTeams()
+        }, snackbar: snackbar)
+        await viewModel.observe()
+        await viewModel.refresh()
+
+        snackbar.messages.first?.onAction?()
+        await waitUntil { teamIds(viewModel) == ["t1", "t2", "t3"] }
+
+        #expect(teamIds(viewModel) == ["t1", "t2", "t3"])
+    }
+
+    @Test func aPullOnTheStatesThatAreNotCardsDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let states: [(DataResult, LeagueTabUiState)] = [
+            (DataResultSuccess(value: MyTeamsNoMyPlayer.shared), .noMyPlayer),
+            (found([]), .noTeam(playerId: "p1", playerName: "Anna")),
+            (found([teamDetail("t1", leagueId: "l1")]), .league(leagueId: "l1", teamId: "t1")),
+            (DataResultSuccess(value: MyTeamsUnavailable.shared), .unavailable),
+        ]
+        for (result, expected) in states {
+            let viewModel = makeViewModel([result], refreshMyTeams: { refreshes += 1; return self.threeTeams() }, analytics: analytics, snackbar: snackbar)
+            await viewModel.observe()
+
+            await viewModel.refresh()
+
+            #expect(viewModel.uiState == expected)
+        }
+
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aPullWhileLoadingDoesNothing() async {
+        var refreshes = 0
+        let viewModel = makeViewModel([], refreshMyTeams: { refreshes += 1; return self.threeTeams() })
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .loading)
+        #expect(refreshes == 0)
+    }
+
+    @Test func aSecondPullWhileOneRunsIsIgnored() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel([twoTeams()], refreshMyTeams: {
+            refreshes += 1
+            for await _ in gate { break }
+            return self.threeTeams()
+        }, analytics: analytics)
+        await viewModel.observe()
+
+        let first = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+        await viewModel.refresh()
+        open.yield()
+        await first.value
+
+        #expect(refreshes == 1)
+        #expect(pulls(analytics).count == 1)
+    }
+
     private func found(_ teams: [TeamDetail]) -> DataResult {
         DataResultSuccess(value: MyTeamsFound(player: anna, teams: teams))
     }
@@ -189,7 +361,12 @@ struct LeagueTabViewModelTests {
         )
     }
 
-    private func makeViewModel(_ results: [DataResult], analytics: any AnalyticsTracker = NoOpAnalyticsTracker(), snackbar: SnackbarController? = nil) -> LeagueTabViewModel {
+    private func makeViewModel(
+        _ results: [DataResult],
+        refreshMyTeams: @escaping () async throws -> DataResult = { DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) },
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
+        snackbar: SnackbarController? = nil
+    ) -> LeagueTabViewModel {
         LeagueTabViewModel(
             observeMyTeams: {
                 AsyncStream { continuation in
@@ -197,6 +374,7 @@ struct LeagueTabViewModelTests {
                     continuation.finish()
                 }
             },
+            refreshMyTeams: refreshMyTeams,
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )

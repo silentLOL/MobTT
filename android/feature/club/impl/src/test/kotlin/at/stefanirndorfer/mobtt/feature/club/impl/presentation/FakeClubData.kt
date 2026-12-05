@@ -101,6 +101,9 @@ class FakeClubData :
     override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
+        if (forceRefresh) {
+            forcedReads++
+        }
         if (teamsUnavailable) {
             throw unreachable()
         }

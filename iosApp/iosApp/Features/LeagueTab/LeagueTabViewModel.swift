@@ -11,6 +11,8 @@ final class LeagueTabViewModel {
     private(set) var retryCount = 0
 
     @ObservationIgnored private let observeMyTeams: () -> any AsyncSequence<DataResult, Never>
+    @ObservationIgnored private let refreshMyTeams: () async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
@@ -20,10 +22,13 @@ final class LeagueTabViewModel {
 
     init(
         observeMyTeams: @escaping () -> any AsyncSequence<DataResult, Never> = { KoinHelper.shared.observeMyTeams() },
+        refreshMyTeams: @escaping () async throws -> DataResult = { try await KoinHelper.shared.refreshMyTeams() },
         snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.observeMyTeams = observeMyTeams
+        self.refreshMyTeams = refreshMyTeams
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.league, analytics: analytics, snackbar: snackbar)
         self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.league)
@@ -51,6 +56,46 @@ final class LeagueTabViewModel {
                 uiState = .unavailable
                 reportNoConnection()
             }
+        }
+    }
+
+    /// A Refresh of My Player's Teams, bypassing the cache. A failed read keeps the cards as they were. Only the cards
+    /// respond to a pull: loading, the error and the empty states ignore it, and the League of a single Team is its own
+    /// screen with its own pull. Returns when the Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard case .teams = uiState else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.setRefreshing(refreshing) },
+            work: { [weak self] in await self?.readFreshData() ?? .failed }
+        )
+    }
+
+    private func setRefreshing(_ refreshing: Bool) {
+        guard case .teams(let cards, _) = uiState else { return }
+        uiState = .teams(cards, isRefreshing: refreshing)
+    }
+
+    private func readFreshData() async -> RefreshOutcome {
+        let result: DataResult
+        do {
+            result = try await refreshMyTeams()
+        } catch {
+            // Only a cancellation throws, and the Refresh did not finish.
+            return .failed
+        }
+        if let failure = result.refreshFailure { return failure }
+        guard case .success(let success) = onEnum(of: result), let fresh = success.value as? MyTeams else { return .failed }
+        apply(fresh)
+        return .refreshed
+    }
+
+    /// Replaces the cards, unless the tab has moved on to another state meanwhile, such as another My Player.
+    private func apply(_ fresh: MyTeams) {
+        guard case .teams(_, let isRefreshing) = uiState else { return }
+        uiState = switch Self.state(of: fresh) {
+        case .teams(let cards, _): .teams(cards, isRefreshing: isRefreshing)
+        case let other: other
         }
     }
 
@@ -88,7 +133,7 @@ final class LeagueTabViewModel {
             switch cards.count {
             case 0: return .noTeam(playerId: found.player.id, playerName: found.player.name)
             case 1: return .league(leagueId: cards[0].league.id, teamId: cards[0].teamId)
-            default: return .teams(cards)
+            default: return .teams(cards, isRefreshing: false)
             }
         }
     }

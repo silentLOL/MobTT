@@ -32,4 +32,6 @@ data class PlayersUiState(
     val query: String = "",
     val list: PlayersListUi = PlayersListUi.PickClub,
     val picker: AssociationClubSheetUi? = null,
+    /** A Refresh of the loaded [list] is running; the list stays on screen. */
+    val isRefreshing: Boolean = false,
 )

@@ -3,10 +3,12 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguetab
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -103,7 +105,13 @@ fun LeagueTabScreen(
                 onClick = { onAction(LeagueTabAction.MyPlayerClicked(state.playerId)) },
             )
         }
-        is LeagueTabUiState.Teams -> TeamsView(state.teams, onAction, modifier)
+        is LeagueTabUiState.Teams -> PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { onAction(LeagueTabAction.RefreshRequested) },
+            modifier = modifier,
+        ) {
+            TeamsView(state.teams, onAction)
+        }
         LeagueTabUiState.Unavailable -> MessageView(
             title = stringResource(R.string.league_tab_error_title),
             body = stringResource(R.string.league_tab_error_body),
@@ -120,7 +128,7 @@ fun LeagueTabScreen(
 private fun TeamsView(teams: List<TeamDetail>, onAction: (LeagueTabAction) -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(BatDesign.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
@@ -194,6 +202,14 @@ private fun LeagueTabScreenNoTeamPreview() {
 private fun LeagueTabScreenTeamsPreview() {
     BatPreviewSurface {
         LeagueTabScreen(state = LeagueTabUiState.Teams(listOf(teamDetailPreview, teamDetailLongNamesPreview)), onAction = {})
+    }
+}
+
+@BatScreenPreview
+@Composable
+private fun LeagueTabScreenRefreshingPreview() {
+    BatPreviewSurface {
+        LeagueTabScreen(state = LeagueTabUiState.Teams(listOf(teamDetailPreview, teamDetailLongNamesPreview), isRefreshing = true), onAction = {})
     }
 }
 

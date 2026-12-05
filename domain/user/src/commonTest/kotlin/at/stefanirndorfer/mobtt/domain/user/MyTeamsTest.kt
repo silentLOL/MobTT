@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 private class MyTeamsDirectory(
@@ -46,6 +47,12 @@ private class MyTeamsDirectory(
 
     /** With the Club's Teams unavailable, the failure is the device having no internet connection. */
     var offline = false
+
+    /** The reads that asked XTTV again, in order. */
+    val forcedReads = mutableListOf<String>()
+
+    /** Lineups XTTV cannot answer for; only a forced read notices. */
+    var failingLineups = emptySet<String>()
     private val club = Club("c1", "TTC Olympic", "a1")
 
     override suspend fun getPlayer(id: String) = players.firstOrNull { it.id == id }
@@ -68,6 +75,9 @@ private class MyTeamsDirectory(
     }
 
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
+        if (forceRefresh) {
+            forcedReads += "teams:$clubId"
+        }
         if (teamsUnavailable) {
             throw when {
                 offline -> NoConnection("No connection")
@@ -77,15 +87,33 @@ private class MyTeamsDirectory(
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        if (forceRefresh) {
+            forcedReads += "lineup:$teamId"
+            if (teamId in failingLineups) {
+                throw DataUnavailable("XTTV unreachable")
+            }
+        }
+        return lineups[teamId].orEmpty()
+    }
 
     override suspend fun getLeague(id: String) = leagues.firstOrNull { it.id == id }
 
     override suspend fun getLeagues(associationId: String) = leagues
 
-    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean) = emptyList<Standing>()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> {
+        if (forceRefresh) {
+            forcedReads += "standings:$leagueId"
+        }
+        return emptyList()
+    }
 
-    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean) = emptyList<Fixture>()
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
+        if (forceRefresh) {
+            forcedReads += "fixtures:$teamId"
+        }
+        return emptyList()
+    }
 
     override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean) = emptyList<Fixture>()
 
@@ -214,5 +242,55 @@ class MyTeamsTest {
         directory.selection.value = UserSelection.MyPlayer("p2")
 
         assertEquals(listOf(listOf("t1"), listOf("t2")), seen.map { it.teamIds() })
+    }
+
+    @Test
+    fun aRefreshAsksXttvAgainForTheTeamsEachLineupAndMyTeamsStandingAndFixtures() = runTest {
+        val directory = directory(lineups = mapOf("t1" to lineup(anna), "t2" to lineup(bea), "t3" to lineup(anna)))
+
+        val myTeams = observeMyTeams(directory).refresh()
+
+        assertEquals(listOf("t1", "t3"), myTeams.teamIds())
+        assertEquals(anna, assertIs<MyTeams.Found>(myTeams).player)
+        assertEquals(
+            listOf(
+                "teams:c1", "lineup:t1", "lineup:t2", "lineup:t3", "lineup:t4",
+                "standings:l1", "fixtures:t1", "lineup:t1",
+                "standings:l2", "fixtures:t3", "lineup:t3",
+            ).sorted(),
+            directory.forcedReads.sorted(),
+        )
+    }
+
+    @Test
+    fun aRefreshWithoutMyPlayerHasNoMyTeams() = runTest {
+        val directory = directory(lineups = emptyMap(), selection = UserSelection.None)
+
+        assertEquals(MyTeams.NoMyPlayer, observeMyTeams(directory).refresh())
+        assertEquals(emptyList(), directory.forcedReads)
+    }
+
+    @Test
+    fun aRefreshFailsWhenALineupCannotBeRead() = runTest {
+        val directory = directory(lineups = mapOf("t1" to lineup(anna), "t2" to lineup(anna)))
+        directory.failingLineups = setOf("t2")
+
+        assertFailsWith<DataUnavailable> { observeMyTeams(directory).refresh() }
+    }
+
+    @Test
+    fun aRefreshFailsWhenTheClubsTeamsAreOffline() = runTest {
+        val directory = directory(lineups = mapOf("t1" to lineup(anna)), teamsUnavailable = true).also { it.offline = true }
+
+        assertFailsWith<NoConnection> { observeMyTeams(directory).refresh() }
+    }
+
+    @Test
+    fun aPassiveReadNeverAsksXttvAgain() = runTest {
+        val directory = directory(lineups = mapOf("t1" to lineup(anna)))
+
+        observeMyTeams(directory)().first()
+
+        assertEquals(emptyList(), directory.forcedReads)
     }
 }
