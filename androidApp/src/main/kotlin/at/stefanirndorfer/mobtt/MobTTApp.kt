@@ -1,6 +1,9 @@
 package at.stefanirndorfer.mobtt
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,6 +139,10 @@ fun MobTTApp(
                 settingsGraph(navigator)
             },
         )
+            // Cross-fade for every transition, including the back swipe, instead of the default slide.
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            popTransitionSpec = { fadeIn() togetherWith fadeOut() },
+            predictivePopTransitionSpec = { fadeIn() togetherWith fadeOut() },
     }
     UsageConsentSheet()
 }
