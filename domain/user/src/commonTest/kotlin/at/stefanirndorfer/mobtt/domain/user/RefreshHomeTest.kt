@@ -5,6 +5,9 @@ import at.stefanirndorfer.mobtt.domain.club.AssociationRepository
 import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.ClubRepository
 import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
+import at.stefanirndorfer.mobtt.domain.club.Fixture
+import at.stefanirndorfer.mobtt.domain.club.FixtureDetail
+import at.stefanirndorfer.mobtt.domain.club.FixtureRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
@@ -28,11 +31,11 @@ private class RefreshDirectory :
     PlayerRepository,
     ClubRepository,
     AssociationRepository,
-    TeamRepository {
+    TeamRepository,
+    FixtureRepository {
     var unavailable = false
     val forcedClubs = mutableListOf<String>()
     val forcedTeams = mutableListOf<String>()
-    var unforcedReads = 0
 
     private fun check() {
         if (unavailable) {
@@ -47,8 +50,6 @@ private class RefreshDirectory :
     override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (forceRefresh) {
             forcedClubs += id
-        } else {
-            unforcedReads++
         }
         check()
         return listOf(olympic, nussdorf).firstOrNull { it.id == id }
@@ -63,8 +64,6 @@ private class RefreshDirectory :
     override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? {
         if (forceRefresh) {
             forcedTeams += id
-        } else {
-            unforcedReads++
         }
         check()
         return olympic1.takeIf { it.id == id }
@@ -73,6 +72,12 @@ private class RefreshDirectory :
     override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(olympic1)
 
     override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
+
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean) = emptyList<Fixture>()
+
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean) = emptyList<Fixture>()
+
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? = null
 }
 
 private class RefreshFavorites(initial: Set<Favorite>) : FavoritesRepository {
@@ -96,6 +101,7 @@ class RefreshHomeTest {
     private val refresh = RefreshHomeUseCase(
         ObserveUserContextUseCase(selection, directory, directory, directory),
         ObserveHomeFavoritesUseCase(ObserveResolvedFavoritesUseCase(favorites, directory, directory, directory, directory), selection),
+        GetHomeNextFixtureUseCase(directory, directory, directory, directory),
     )
 
     @Test
@@ -108,7 +114,7 @@ class RefreshHomeTest {
         assertEquals(listOf("Nussdorf TTC", "Olympic 1", "Anna"), content.favorites.map { it.name })
         assertEquals(listOf("c1", "c2", "c1", "c1"), directory.forcedClubs)
         assertEquals(listOf("t1"), directory.forcedTeams)
-        assertEquals(0, directory.unforcedReads)
+        // The Next Fixture lookups then read the Clubs and Teams they name from the entries just stored; their Fixtures are forced.
     }
 
     @Test

@@ -90,6 +90,13 @@
     <string name="club_favorite_add_cd">Dodaj u favorite: %1$s</string>
     <string name="club_favorite_remove_cd">Ukloni iz favorita: %1$s</string>
     <string name="home_loading_cd">Učitavanje početne</string>
+    <string name="home_next_fixture_overline_team">Sljedeći susret · %1$s</string>
+    <string name="home_next_fixture_overline_club">Sljedeći susret · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Sljedeći susret · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Klub %1$s</string>
+    <string name="home_next_fixture_context_team">Ekipa %1$s</string>
+    <string name="home_next_fixture_cd">Sljedeći susret, %1$s, %2$s. Otvara susret.</string>
+    <string name="home_next_fixture_loading_cd">Učitavanje sljedećeg susreta</string>
     <string name="team_detail_hero_overline">Ekipa</string>
     <string name="team_detail_league_title">Liga</string>
     <string name="team_detail_league_empty_body">Ova ekipa još nije u ligi.</string>

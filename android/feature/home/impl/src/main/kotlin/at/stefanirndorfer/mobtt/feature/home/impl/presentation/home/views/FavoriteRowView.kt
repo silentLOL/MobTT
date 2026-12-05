@@ -25,11 +25,14 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatInitialsAvatar
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.formatting.initialsOf
+import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.NextFixtureLineUi
 
 @Composable
 fun FavoriteRowView(
     favorite: ResolvedFavorite,
     modifier: Modifier = Modifier,
+    nextFixture: NextFixtureLineUi = NextFixtureLineUi.Hidden,
+    onNextFixtureClick: (String) -> Unit = {},
     onClick: (() -> Unit)? = null,
 ) {
     val tint = when (favorite.favorite) {
@@ -45,31 +48,34 @@ fun FavoriteRowView(
     )
     val rowDescription = listOfNotNull(kind, favorite.name, favorite.detail).joinToString()
     BatCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(BatDesign.spacing.md)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
-        ) {
-            BatInitialsAvatar(initials = initialsOf(favorite.name), tint = tint)
-            Column(
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (onClick != null) {
-                            Modifier
-                                .heightIn(min = BatDesign.sizing.minTouchTarget)
-                                .clickable(role = Role.Button, onClick = onClick)
-                                .semantics { contentDescription = rowDescription }
-                        } else {
-                            Modifier
-                        },
-                    ),
+        Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.md),
             ) {
-                Text(text = favorite.name, color = BatDesign.colors.textPrimary, style = BatDesign.typography.bodyStrong)
-                favorite.detail?.let { detail ->
-                    Text(text = detail, color = BatDesign.colors.textSecondary, style = BatDesign.typography.caption)
+                BatInitialsAvatar(initials = initialsOf(favorite.name), tint = tint)
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (onClick != null) {
+                                Modifier
+                                    .heightIn(min = BatDesign.sizing.minTouchTarget)
+                                    .clickable(role = Role.Button, onClick = onClick)
+                                    .semantics { contentDescription = rowDescription }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    Text(text = favorite.name, color = BatDesign.colors.textPrimary, style = BatDesign.typography.bodyStrong)
+                    favorite.detail?.let { detail ->
+                        Text(text = detail, color = BatDesign.colors.textSecondary, style = BatDesign.typography.caption)
+                    }
                 }
             }
+            HomeNextFixtureLineView(line = nextFixture, onFixtureClick = onNextFixtureClick)
         }
     }
 }

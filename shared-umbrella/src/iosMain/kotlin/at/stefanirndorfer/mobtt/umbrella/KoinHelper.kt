@@ -38,18 +38,20 @@ import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
 import at.stefanirndorfer.mobtt.domain.reviewprompt.RecordLaunchUseCase
 import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
+import at.stefanirndorfer.mobtt.domain.user.Favorite
+import at.stefanirndorfer.mobtt.domain.user.GetHomeNextFixtureUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.HomeContent
+import at.stefanirndorfer.mobtt.domain.user.HomeNextFixture
 import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import at.stefanirndorfer.mobtt.domain.user.MyTeams
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveMyTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveResolvedFavoritesUseCase
-import at.stefanirndorfer.mobtt.domain.user.ObserveUpcomingFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentPromptUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
@@ -100,8 +102,11 @@ object KoinHelper : KoinComponent {
 
     fun observeHomeFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveHomeFavoritesUseCase().invoke().asDataResult()
 
-    /** A Refresh of Home: asks XTTV again for the hero and the Favorites, and answers a failure instead of what is cached. */
+    /** A Refresh of Home: asks XTTV again for the hero, the Favorites and the Next Fixture of each card, and answers a failure instead of what is cached. */
     suspend fun refreshHome(): DataResult<HomeContent> = dataResult { get<RefreshHomeUseCase>().invoke() }
+
+    /** The Next Fixture of one Home card, or null when its Player, Club or Team can no longer be resolved. */
+    suspend fun loadHomeNextFixture(card: Favorite): DataResult<HomeNextFixture?> = dataResult { get<GetHomeNextFixtureUseCase>().invoke(card) }
 
     /** Told when a refresh failed for lack of an internet connection behind cached data, so no screen saw it. */
     fun observeNoConnectionReports(): Flow<Unit> = get<NoConnectionReports>().events
@@ -332,11 +337,6 @@ object KoinHelper : KoinComponent {
 
     fun getGetPlayerRankingUseCase(): GetPlayerRankingUseCase {
         val useCase: GetPlayerRankingUseCase by inject()
-        return useCase
-    }
-
-    fun getObserveUpcomingFixturesUseCase(): ObserveUpcomingFixturesUseCase {
-        val useCase: ObserveUpcomingFixturesUseCase by inject()
         return useCase
     }
 

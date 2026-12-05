@@ -111,6 +111,7 @@ struct HomeViewModelSelectionTests {
             observeUserContext: finite(userContext),
             observeHomeFavorites: finite([DataResult]()),
             observeFavorites: finite([Set<AnyHashable>()]),
+            loadNextFixture: { _ in noNextFixture },
             addFavorite: { _ in },
             removeFavorite: { _ in },
             playerLoaders: PlayerDrillDownFixtures().loaders,

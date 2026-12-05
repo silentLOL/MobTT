@@ -17,8 +17,16 @@ struct HomeViewModelRefreshTests {
         ResolvedFavorite(favorite: FavoriteTeam(id: "t1"), name: name, detail: "TTC Olympic")
     }
 
-    private func fresh(clubName: String = "TTC Olympic Wien", favorites: [ResolvedFavorite]? = nil) -> DataResult {
-        DataResultSuccess(value: HomeContent(userContext: context(clubName: clubName), favorites: favorites ?? [favorite("Olympic 1 neu")]))
+    private func fresh(
+        clubName: String = "TTC Olympic Wien",
+        favorites: [ResolvedFavorite]? = nil,
+        nextFixtures: [HomeCardFixture] = []
+    ) -> DataResult {
+        DataResultSuccess(value: HomeContent(
+            userContext: context(clubName: clubName),
+            favorites: favorites ?? [favorite("Olympic 1 neu")],
+            nextFixtures: nextFixtures
+        ))
     }
 
     private var noConnection: DataResult { DataResultNoConnection(error: NoConnection(message: "offline", cause: nil)) }
@@ -31,6 +39,7 @@ struct HomeViewModelRefreshTests {
     /// A Home that has loaded its hero and one Favorite.
     private func loaded(
         refreshHome: @escaping () async throws -> DataResult,
+        loadNextFixture: @escaping (Favorite) async throws -> DataResult = { _ in noNextFixture },
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker(),
         snackbar: SnackbarController? = nil,
         isLoading: Bool = false
@@ -40,6 +49,7 @@ struct HomeViewModelRefreshTests {
             observeHomeFavorites: finite(isLoading ? [] : [DataResultSuccess(value: [favorite("Olympic 1")] as NSArray)]),
             observeFavorites: finite([Set<AnyHashable>()]),
             refreshHome: refreshHome,
+            loadNextFixture: loadNextFixture,
             addFavorite: { _ in },
             removeFavorite: { _ in },
             playerLoaders: PlayerDrillDownFixtures().loaders,
@@ -48,6 +58,7 @@ struct HomeViewModelRefreshTests {
             analytics: analytics
         )
         await viewModel.observe()
+        await waitUntil { !viewModel.uiState.lines.values.contains(.loading) }
         return viewModel
     }
 

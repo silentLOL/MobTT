@@ -106,7 +106,8 @@ struct ShellScreen: View {
                         onChooseMyClub: { homePath.append(ChooseHeroDestination(mode: .myClub)) },
                         onOpenClub: { homePath.append(ClubDetailRoute(clubId: $0)) },
                         onOpenTeam: { homePath.append(TeamDestination(teamId: $0)) },
-                        onOpenPlayer: { homePath.append(PlayerDestination(playerId: $0)) }
+                        onOpenPlayer: { homePath.append(PlayerDestination(playerId: $0)) },
+                        onOpenFixture: { homePath.append(FixtureDestination(fixtureId: $0)) }
                     )
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: SettingsDestination.self) { _ in settingsDetail() }

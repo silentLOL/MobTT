@@ -1,11 +1,13 @@
 package at.stefanirndorfer.mobtt.domain.club
 
-import kotlin.time.Instant
-
-/** [fixtures] may be any Fixtures; only the ones [team] plays in and that are still to come count. */
-internal fun nextFixtureOf(team: Team, fixtures: List<Fixture>, now: Instant): NextFixture {
+/**
+ * The Next Fixture of [team] (GLOSSARY.md): its earliest Fixture without a result, even when its start has passed,
+ * because a Fixture is upcoming until its result is posted. [fixtures] may be any Fixtures; only the ones [team]
+ * plays in count.
+ */
+fun nextFixtureOf(team: Team, fixtures: List<Fixture>): NextFixture {
     val next = fixtures
-        .filter { it.status == FixtureStatus.Scheduled && it.startsAt >= now }
+        .filter { it.status == FixtureStatus.Scheduled }
         .filter { it.homeTeamId == team.id || it.awayTeamId == team.id }
         .minByOrNull { it.startsAt }
         ?: return NextFixture.FreeWeek

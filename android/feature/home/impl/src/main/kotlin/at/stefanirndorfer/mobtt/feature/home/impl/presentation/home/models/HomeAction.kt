@@ -20,6 +20,9 @@ sealed interface HomeAction {
 
     data class FavoriteTeamClicked(val teamId: String) : HomeAction
 
+    /** The Next Fixture line of a card: opens that Fixture, and never the card's own Player, Club or Team. */
+    data class NextFixtureClicked(val fixtureId: String) : HomeAction
+
     data class PickerQueryChanged(val query: String) : HomeAction
 
     data object PickerBrowsePlayersClicked : HomeAction
