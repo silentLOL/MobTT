@@ -107,7 +107,7 @@ class LeagueDetailViewModel(
     /** What the last successful Refresh read; it replaces what the load and the lazy sections showed. A Retry drops it. */
     private val refreshed = MutableStateFlow(RefreshedData())
 
-    private val refresh = combine(refreshed, refresher.isRefreshing, ::RefreshView)
+    private val refreshView = combine(refreshed, refresher.isRefreshing, ::RefreshView)
 
     val uiState: StateFlow<LeagueDetailUiState> = combine(
         retry.restarting {
@@ -119,7 +119,7 @@ class LeagueDetailViewModel(
         combine(fixtures, selectedTab, onlyTeamFixtures, chosenFixtureList, ::FixturesPageState),
         ranking,
         myPlayerId,
-        refresh,
+        refreshView,
     ) { state, page, ranking, myPlayer, refresh ->
         if (state is LeagueDetailUiState.Content) {
             state.copy(

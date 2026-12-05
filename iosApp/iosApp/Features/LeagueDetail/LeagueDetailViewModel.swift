@@ -162,7 +162,8 @@ final class LeagueDetailViewModel {
         async let rankingRead = FreshRead(refreshRanking, leagueId)
         let (detail, fixtures, ranking) = await (detailRead, fixturesRead, rankingRead)
         let outcome = [detail, fixtures, ranking].compactMap(\.failure).combined
-        guard outcome == .refreshed, let freshDetail = detail.result else { return outcome == .refreshed ? .failed : outcome }
+        guard outcome == .refreshed else { return outcome }
+        guard let freshDetail = detail.result else { return .failed }
         apply(detail: freshDetail, fixtures: fixtures.result, ranking: ranking.result)
         return .refreshed
     }

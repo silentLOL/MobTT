@@ -45,7 +45,8 @@ class PullToRefreshRunner(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.e(e) { "Pull to refresh failed on $screen" }
+                // The throwable is not logged: a DataUnavailable message carries the XTTV address.
+                logger.e { "Pull to refresh failed on $screen: ${e::class.simpleName}" }
                 analytics.pullToRefresh(screen, success = false)
                 if (e is NoConnection) {
                     snackbar.showNoConnection(analytics, screen, onRetry)
