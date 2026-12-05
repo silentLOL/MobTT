@@ -73,6 +73,9 @@ struct LeagueDetailUi: Equatable {
 
     func isMyPlayer(_ playerId: String) -> Bool { playerId == myPlayerId }
 
+    /// Whether the Team is the highlighted one, read off the standings that mark it.
+    func isThisTeam(_ teamId: String) -> Bool { standings.contains { $0.id == teamId && $0.isThisTeam } }
+
     /// The user's choice, else Upcoming, or Played when the League has played Fixtures and none left to play.
     var shownFixtureList: LeagueFixtureList {
         if let chosenFixtureList { return chosenFixtureList }

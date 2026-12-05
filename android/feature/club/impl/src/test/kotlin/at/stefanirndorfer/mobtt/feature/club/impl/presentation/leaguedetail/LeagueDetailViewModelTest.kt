@@ -207,13 +207,13 @@ class LeagueDetailViewModelTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"), fixture("other", "t2", "t3"))
         val viewModel = viewModel()
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
-        assertEquals(listOf("mine", "other"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
-
-        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
         assertEquals(listOf("mine"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
 
         viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(false))
-        assertEquals(2, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.size)
+        assertEquals(listOf("mine", "other"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
+
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
+        assertEquals(1, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.size)
     }
 
     @Test
@@ -272,6 +272,7 @@ class LeagueDetailViewModelTest {
         )
         val viewModel = viewModel()
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(false))
 
         val state = viewModel.content()
         assertEquals(LeagueFixtureList.Upcoming, state.shownFixtureList)

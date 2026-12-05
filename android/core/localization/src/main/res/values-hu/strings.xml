@@ -43,7 +43,6 @@
     <string name="core_search_placeholder">Név vagy klub</string>
     <string name="core_search_empty_body">Nincs találat</string>
     <string name="core_players_section_title">Játékosok</string>
-    <string name="core_clubs_section_title">Klubok</string>
     <string name="core_drilldown_association_title">Válassz szövetséget</string>
     <string name="core_drilldown_league_title">Válassz ligát</string>
     <string name="core_drilldown_player_title">Válassz játékost</string>
@@ -59,8 +58,6 @@
     <string name="home_favorites_title">Kedvencek</string>
     <string name="home_favorites_add_button">Hozzáadás</string>
     <string name="home_favorites_empty_body">Jelöld meg a játékosokat és klubokat a gyors eléréshez.</string>
-    <string name="home_favorite_picker_title">Kedvencek hozzáadása</string>
-    <string name="home_favorite_picker_browse_players_button">Játékos keresése szövetség és liga szerint</string>
     <string name="settings_my_player_title">Saját játékos</string>
     <string name="settings_my_club_title">Saját klub</string>
     <string name="settings_choose_button">Kiválasztás</string>

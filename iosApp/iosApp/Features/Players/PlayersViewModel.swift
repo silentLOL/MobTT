@@ -41,6 +41,8 @@ final class PlayersViewModel {
     @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private let setMyPlayer: (String) async throws -> Void
+    @ObservationIgnored private let isFavoritePlayer: (String) async -> Bool
+    @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let setMyClub: (String) async throws -> Void
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
@@ -60,6 +62,13 @@ final class PlayersViewModel {
         refreshPlayers: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshClubPlayers(clubId: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         setMyPlayer: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyPlayerUseCase().invoke(playerId: $0) },
+        isFavoritePlayer: @escaping (String) async -> Bool = { playerId in
+            for await favorites in KoinHelper.shared.getObserveFavoritesUseCase().invoke() {
+                return favorites.contains { ($0 as? FavoritePlayer)?.id == playerId }
+            }
+            return false
+        },
+        addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         setMyClub: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyClubUseCase().invoke(clubId: $0) },
         snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
@@ -73,12 +82,14 @@ final class PlayersViewModel {
         self.refreshPlayers = refreshPlayers
         self.rememberPlayer = rememberPlayer
         self.setMyPlayer = setMyPlayer
+        self.isFavoritePlayer = isFavoritePlayer
+        self.addFavorite = addFavorite
         self.setMyClub = setMyClub
         self.snackbar = snackbar
         self.analytics = analytics
         let screen = switch mode {
         case .browse: AnalyticsScreen.players
-        case .myPlayer: AnalyticsScreen.choosePlayer
+        case .myPlayer, .favorite: AnalyticsScreen.choosePlayer
         case .myClub, .pickClub: AnalyticsScreen.chooseClub
         }
         self.screen = screen
@@ -280,6 +291,15 @@ final class PlayersViewModel {
                 guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil,
                       (try? await setMyPlayer(playerId)) != nil else { return }
                 analytics.myPlayerSelected(source: source)
+                eventStream.yield(.done)
+            } else if mode == .favorite {
+                // A failed save keeps the screen open so the Player can be tapped again. A Player who already is a Favorite only closes the flow.
+                guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil else { return }
+                let favorite = FavoritePlayer(id: playerId)
+                if await !isFavoritePlayer(playerId) {
+                    guard (try? await addFavorite(favorite)) != nil else { return }
+                    analytics.favoriteToggled(kind: AnalyticsKind.player, id: playerId, enabled: true)
+                }
                 eventStream.yield(.done)
             } else {
                 try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))

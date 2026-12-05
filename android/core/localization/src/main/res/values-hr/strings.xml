@@ -43,7 +43,6 @@
     <string name="core_search_placeholder">Ime ili klub</string>
     <string name="core_search_empty_body">Nema rezultata</string>
     <string name="core_players_section_title">Igrači</string>
-    <string name="core_clubs_section_title">Klubovi</string>
     <string name="core_drilldown_association_title">Odaberi savez</string>
     <string name="core_drilldown_league_title">Odaberi ligu</string>
     <string name="core_drilldown_player_title">Odaberi igrača</string>
@@ -59,8 +58,6 @@
     <string name="home_favorites_title">Favoriti</string>
     <string name="home_favorites_add_button">Dodaj</string>
     <string name="home_favorites_empty_body">Označi igrače i klubove za brz pristup.</string>
-    <string name="home_favorite_picker_title">Dodaj favorite</string>
-    <string name="home_favorite_picker_browse_players_button">Pronađi igrača prema savezu i ligi</string>
     <string name="settings_my_player_title">Moj igrač</string>
     <string name="settings_my_club_title">Moj klub</string>
     <string name="settings_choose_button">Odaberi</string>

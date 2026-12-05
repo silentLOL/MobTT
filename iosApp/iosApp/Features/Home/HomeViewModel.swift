@@ -9,63 +9,38 @@ final class HomeViewModel {
     private var hasSelection = false
     private var hasFavorites = false
     private var favorites: [HomeFavoriteUi] = []
-    private var favoriteKeys: Set<String> = []
-    private var pickerQuery: String?
     private var isChoosingHero = false
-    private var browsingPlayers = false
-    private let playerDrillDown: PlayerDrillDown
-    private var pickerClubs: [Club] = []
-    private var pickerFailure: DirectoryLoadFailure?
-    private var searchTask: Task<Void, Never>?
     private var isRefreshing = false
     private var lines: [String: HomeLineState] = [:]
 
     @ObservationIgnored private let observeUserContext: any AsyncSequence<DataResult, Never>
     @ObservationIgnored private let observeHomeFavorites: any AsyncSequence<DataResult, Never>
-    @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
     @ObservationIgnored private let refreshHome: () async throws -> DataResult
     @ObservationIgnored private let loadNextFixture: (Favorite) async throws -> DataResult
     @ObservationIgnored private var lineTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "MobTT", category: "Home")
     @ObservationIgnored private let refresher: PullToRefreshRunner
-    @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
-    @ObservationIgnored private let removeFavorite: (Favorite) async throws -> Void
-    @ObservationIgnored private let searchClubs: (String) async -> DirectoryLoad<Club>
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
     @ObservationIgnored private let screenViews: ScreenViewReporter
-    @ObservationIgnored private let searchEvents: SearchEvents
     @ObservationIgnored private let eventStream = EventChannel<HomeEvent>()
 
     init(
         observeUserContext: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeUserContext(),
         observeHomeFavorites: any AsyncSequence<DataResult, Never> = KoinHelper.shared.observeHomeFavorites(),
-        observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
         refreshHome: @escaping () async throws -> DataResult = { try await KoinHelper.shared.refreshHome() },
         loadNextFixture: @escaping (Favorite) async throws -> DataResult = { try await KoinHelper.shared.loadHomeNextFixture(card: $0) },
-        addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
-        removeFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getRemoveFavoriteUseCase().invoke(favorite: $0) },
-        playerLoaders: PlayerDrillDownLoaders = .live,
-        searchClubs: @escaping (String) async -> DirectoryLoad<Club> = { query in await .read { try await KoinHelper.shared.searchClubs(query: query) } },
         snackbar: SnackbarController = .shared,
-        analytics: any AnalyticsTracker = AppAnalytics.tracker,
-        searchSettle: Duration = .seconds(1)
+        analytics: any AnalyticsTracker = AppAnalytics.tracker
     ) {
         self.observeUserContext = observeUserContext
         self.observeHomeFavorites = observeHomeFavorites
-        self.observeFavorites = observeFavorites
         self.refreshHome = refreshHome
         self.loadNextFixture = loadNextFixture
-        self.addFavorite = addFavorite
-        self.removeFavorite = removeFavorite
-        self.playerDrillDown = PlayerDrillDown(loaders: playerLoaders)
-        self.searchClubs = searchClubs
         self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.home)
         self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.home, analytics: analytics, snackbar: snackbar)
-        self.searchEvents = SearchEvents(tracker: analytics, screen: AnalyticsScreen.home, settle: searchSettle)
-        self.playerDrillDown.onNoConnection = { [weak self] in self?.reportNoConnection() }
     }
 
     /// Reports the screen view, once per screen.
@@ -76,7 +51,7 @@ final class HomeViewModel {
     var events: AsyncStream<HomeEvent> { eventStream.stream }
 
     var uiState: HomeUiState {
-        HomeUiState(isLoading: !(hasSelection && hasFavorites), selection: selection, favorites: favorites, picker: pickerQuery.map(pickerUi), isChoosingHero: isChoosingHero, isRefreshing: isRefreshing, lines: lines)
+        HomeUiState(isLoading: !(hasSelection && hasFavorites), selection: selection, favorites: favorites, isChoosingHero: isChoosingHero, isRefreshing: isRefreshing, lines: lines)
     }
 
     /// Runs until the calling task is cancelled.
@@ -84,7 +59,6 @@ final class HomeViewModel {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { @MainActor in await self.observeSelection() }
             group.addTask { @MainActor in await self.observeResolved() }
-            group.addTask { @MainActor in await self.observeKeys() }
         }
     }
 
@@ -113,36 +87,7 @@ final class HomeViewModel {
             analytics.detailOpened(kind: AnalyticsKind.fixture, id: fixtureId, from: AnalyticsScreen.home)
             eventStream.yield(.openFixture(fixtureId: fixtureId))
         case .addFavoriteClicked:
-            browsingPlayers = false
-            pickerClubs = []
-            pickerFailure = nil
-            updatePickerQuery("")
-        case .browsePlayersClicked:
-            browsingPlayers = true
-            playerDrillDown.start()
-        case .pickerDrillDownEntryClicked(let id):
-            if case .player(let playerId) = playerDrillDown.select(id) {
-                toggle(kind: .player, entityId: playerId)
-            }
-        case .pickerDrillDownBackClicked:
-            if !playerDrillDown.back() {
-                playerDrillDown.cancel()
-                browsingPlayers = false
-            }
-        case .pickerQueryChanged(let query):
-            searchEvents.queryChanged(query)
-            if browsingPlayers {
-                playerDrillDown.setQuery(query)
-            } else {
-                updatePickerQuery(query)
-            }
-        case .pickerClubClicked(let id):
-            toggle(kind: .club, entityId: id)
-        case .pickerDismissed:
-            searchTask?.cancel()
-            playerDrillDown.cancel()
-            browsingPlayers = false
-            pickerQuery = nil
+            eventStream.yield(.chooseFavorite)
         }
     }
 
@@ -250,71 +195,15 @@ final class HomeViewModel {
         lines = Dictionary(uniqueKeysWithValues: cards.keys.map { ($0, fresh[$0] ?? .hidden) })
     }
 
-    /// Home has no retry of its own, so the snackbar only says why Home or its picker came up empty.
+    /// Home has no retry of its own, so the snackbar only says why Home came up empty.
     private func reportNoConnection() {
         if snackbar.show(.noConnection()) {
             analytics.noConnectionShown(screen: AnalyticsScreen.home)
         }
     }
-
-    private func observeKeys() async {
-        for await set in observeFavorites {
-            favoriteKeys = Set(set.compactMap { ($0 as? Favorite)?.key })
-        }
-    }
-
-    private func toggle(kind: FavoriteKind, entityId: String) {
-        let isFavorite = favoriteKeys.contains(kind.key(for: entityId))
-        let favorite = kind.toDomain(entityId)
-        Task {
-            let saved = isFavorite ? (try? await removeFavorite(favorite)) != nil : (try? await addFavorite(favorite)) != nil
-            if saved {
-                analytics.favoriteToggled(kind: kind.analyticsKind, id: entityId, enabled: !isFavorite)
-            }
-        }
-    }
-
-    private func updatePickerQuery(_ query: String) {
-        pickerQuery = query
-        searchTask?.cancel()
-        searchTask = Task {
-            let load = await searchClubs(query)
-            guard !Task.isCancelled else { return }
-            if load.isNoConnection {
-                reportNoConnection()
-            }
-            // Results for an earlier query are kept until the new ones arrive, so the list does not flicker empty while typing.
-            pickerClubs = load.items
-            pickerFailure = load.failure
-        }
-    }
-
-    private func pickerUi(for query: String) -> FavoritePickerUi {
-        FavoritePickerUi(
-            query: query,
-            clubs: pickerClubs.map {
-                DirectoryEntryUi(
-                    id: $0.id,
-                    title: $0.name,
-                    subtitle: nil,
-                    selected: favoriteKeys.contains(FavoriteKind.club.key(for: $0.id))
-                )
-            },
-            playerDrillDown: browsingPlayers ? playerDrillDown.ui { favoriteKeys.contains(FavoriteKind.player.key(for: $0)) } : nil,
-            failure: pickerFailure
-        )
-    }
 }
 
 private extension FavoriteKind {
-    var analyticsKind: String {
-        switch self {
-        case .player: AnalyticsKind.player
-        case .club: AnalyticsKind.club
-        case .team: AnalyticsKind.team
-        }
-    }
-
     func toDomain(_ entityId: String) -> Favorite {
         switch self {
         case .player: FavoritePlayer(id: entityId)

@@ -106,7 +106,7 @@ The Club the user follows when they have no Player to choose. Their Association 
 _Avoid_: Home club, Stammverein
 
 **Favorite**:
-A Player, Team or Club the user has bookmarked for quick access. Independent of My Player and My Club.
+A Player, Team or Club the user has bookmarked for quick access. Independent of My Player and My Club. A Player is added by finding them the same way My Player is chosen.
 _Avoid_: Bookmark, pin, Quick Link
 
 **Usage Consent**:

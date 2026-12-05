@@ -81,7 +81,7 @@ class LeagueDetailViewModel(
 
     private val retry = RetryTrigger()
 
-    private val onlyTeamFixtures = MutableStateFlow(false)
+    private val onlyTeamFixtures = MutableStateFlow(true)
 
     private val myPlayerId: Flow<String?> = observeUserContext()
         .map { (it as? UserContext.MyPlayer)?.player?.id }

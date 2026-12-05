@@ -51,7 +51,6 @@
     <string name="core_search_placeholder">Name or Club</string>
     <string name="core_search_empty_body">No matches</string>
     <string name="core_players_section_title">Players</string>
-    <string name="core_clubs_section_title">Clubs</string>
     <string name="core_drilldown_association_title">Choose an Association</string>
     <string name="core_drilldown_league_title">Choose a League</string>
     <string name="core_drilldown_player_title">Choose a Player</string>
@@ -67,8 +66,6 @@
     <string name="home_favorites_title">Favorites</string>
     <string name="home_favorites_add_button">Add</string>
     <string name="home_favorites_empty_body">Bookmark Players and Clubs for quick access.</string>
-    <string name="home_favorite_picker_title">Add Favorites</string>
-    <string name="home_favorite_picker_browse_players_button">Find a Player by Association and League</string>
     <string name="settings_my_player_title">My Player</string>
     <string name="settings_my_club_title">My Club</string>
     <string name="settings_choose_button">Choose</string>

@@ -43,7 +43,6 @@
     <string name="core_search_placeholder">Ім’я або клуб</string>
     <string name="core_search_empty_body">Нічого не знайдено</string>
     <string name="core_players_section_title">Гравці</string>
-    <string name="core_clubs_section_title">Клуби</string>
     <string name="core_drilldown_association_title">Обери асоціацію</string>
     <string name="core_drilldown_league_title">Обери лігу</string>
     <string name="core_drilldown_player_title">Обери гравця</string>
@@ -59,8 +58,6 @@
     <string name="home_favorites_title">Улюблені</string>
     <string name="home_favorites_add_button">Додати</string>
     <string name="home_favorites_empty_body">Додай гравців і клуби в закладки для швидкого доступу.</string>
-    <string name="home_favorite_picker_title">Додати улюблених</string>
-    <string name="home_favorite_picker_browse_players_button">Знайти гравця за асоціацією та лігою</string>
     <string name="settings_my_player_title">Мій гравець</string>
     <string name="settings_my_club_title">Мій клуб</string>
     <string name="settings_choose_button">Обрати</string>

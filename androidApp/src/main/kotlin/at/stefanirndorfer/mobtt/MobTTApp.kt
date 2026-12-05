@@ -139,6 +139,10 @@ fun MobTTApp(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
+            // Cross-fade for every transition, including the back swipe, instead of the default slide.
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            popTransitionSpec = { fadeIn() togetherWith fadeOut() },
+            predictivePopTransitionSpec = { fadeIn() togetherWith fadeOut() },
             entryProvider = entryProvider<NavKey> {
                 homeGraph(navigator)
                 clubGraph(navigator)
@@ -146,10 +150,6 @@ fun MobTTApp(
                 settingsGraph(navigator)
             },
         )
-            // Cross-fade for every transition, including the back swipe, instead of the default slide.
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            popTransitionSpec = { fadeIn() togetherWith fadeOut() },
-            predictivePopTransitionSpec = { fadeIn() togetherWith fadeOut() },
     }
     UsageConsentSheet()
 }

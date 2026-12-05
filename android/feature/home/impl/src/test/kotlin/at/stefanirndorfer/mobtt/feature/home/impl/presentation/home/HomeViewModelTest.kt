@@ -2,9 +2,6 @@ package at.stefanirndorfer.mobtt.feature.home.impl.presentation.home
 
 import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
-import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
-import at.stefanirndorfer.mobtt.core.ui.directory.models.DirectoryLoadFailure
-import at.stefanirndorfer.mobtt.core.ui.directory.models.PlayerStep
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
 import at.stefanirndorfer.mobtt.domain.club.Association
@@ -19,28 +16,21 @@ import at.stefanirndorfer.mobtt.domain.club.FixtureStatus
 import at.stefanirndorfer.mobtt.domain.club.League
 import at.stefanirndorfer.mobtt.domain.club.LeagueRepository
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
-import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
-import at.stefanirndorfer.mobtt.domain.club.ListLeaguesUseCase
 import at.stefanirndorfer.mobtt.domain.club.NextFixture
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
-import at.stefanirndorfer.mobtt.domain.club.SearchClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.Standing
 import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.player.PlayerRepository
-import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
 import at.stefanirndorfer.mobtt.domain.user.GetHomeNextFixtureUseCase
 import at.stefanirndorfer.mobtt.domain.user.HomeNextFixture
-import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
-import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveResolvedFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
 import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
-import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
 import at.stefanirndorfer.mobtt.domain.user.UserSelection
 import at.stefanirndorfer.mobtt.domain.user.UserSelectionRepository
@@ -57,7 +47,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -66,7 +55,6 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -218,13 +206,6 @@ class HomeViewModelTest {
             observeHomeFavorites = homeFavorites,
             getHomeNextFixture = nextFixture,
             refreshHome = RefreshHomeUseCase(userContext, homeFavorites, nextFixture),
-            observeFavorites = ObserveFavoritesUseCase(data),
-            addFavorite = AddFavoriteUseCase(data, data),
-            removeFavorite = RemoveFavoriteUseCase(data),
-            searchClubs = SearchClubsUseCase(data),
-            listAssociations = ListAssociationsUseCase(data),
-            listLeagues = ListLeaguesUseCase(data),
-            listLeaguePlayers = ListLeaguePlayersUseCase(data, data),
             snackbar = snackbar,
             analytics = analytics,
         )
@@ -255,35 +236,12 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun noConnectionWhileTheFavoritePickerSearchesShowsTheSnackbar() = runTest {
-        val viewModel = viewModel()
-        data.unavailable = true
-        data.offline = true
-
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = null)), snackbar.messages)
-        assertEquals(DirectoryLoadFailure.NoConnection, viewModel.uiState.value.picker?.failure)
-    }
-
-    @Test
-    fun aPickerSearchThatFailsForAnotherReasonSaysSoWithoutASnackbar() = runTest {
-        val viewModel = viewModel()
-        data.unavailable = true
-
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        assertEquals(DirectoryLoadFailure.Unavailable, viewModel.uiState.value.picker?.failure)
-        assertEquals(emptyList(), snackbar.messages)
-    }
-
-    @Test
-    fun aPickerThatLoadedHasNoFailure() = runTest {
+    fun addingAFavoriteOpensTheSamePlayersSelectionAsChoosingMyPlayer() = runTest {
         val viewModel = viewModel()
 
         viewModel.onAction(HomeAction.AddFavoriteClicked)
 
-        assertNull(viewModel.uiState.value.picker?.failure)
+        assertEquals(HomeEvent.OpenChooseFavorite, viewModel.events.first())
     }
 
     @Test
@@ -295,125 +253,11 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun addingAClubFromThePickerShowsItAsAResolvedFavoriteAndMarksItSelected() = runTest {
-        data.saveSelection(UserSelection.None)
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-
-        val state = viewModel.uiState.value
-        assertEquals(listOf(ResolvedFavorite(Favorite.Club("c1"), "TTC Olympic", "WTTV")), state.favorites)
-        assertTrue(state.picker!!.clubs.single().selected)
-    }
-
-    @Test
-    fun clickingASelectedPickerEntryAgainRemovesTheFavorite() = runTest {
-        data.saveSelection(UserSelection.None)
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-
-        val state = viewModel.uiState.value
-        assertTrue(state.favorites.isEmpty())
-        assertTrue(state.picker!!.clubs.none { it.selected })
-    }
-
-    @Test
     fun aFavoriteThatCannotBeResolvedIsLeftOut() = runTest {
         data.add(Favorite.Club("gone"))
         val viewModel = viewModel()
 
         assertTrue(viewModel.uiState.value.favorites.isEmpty())
-    }
-
-    @Test
-    fun dismissingThePickerClosesItAndKeepsTheFavorites() = runTest {
-        data.saveSelection(UserSelection.None)
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-
-        viewModel.onAction(HomeAction.PickerDismissed)
-
-        val state = viewModel.uiState.value
-        assertNull(state.picker)
-        assertEquals(1, state.favorites.size)
-    }
-
-    @Test
-    fun unavailableSearchLeavesThePickerOpenAndEmpty() = runTest {
-        val viewModel = viewModel()
-        data.unavailable = true
-
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        val picker = viewModel.uiState.value.picker!!
-        assertTrue(picker.clubs.isEmpty())
-        assertTrue(picker.entries.isEmpty())
-    }
-
-    @Test
-    fun browsingPlayersDrillsFromAssociationToLeagueToPlayersAndTogglesAFavorite() = runTest {
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        viewModel.onAction(HomeAction.PickerBrowsePlayersClicked)
-        assertEquals(PlayerStep.ASSOCIATION, viewModel.uiState.value.picker!!.step)
-        assertEquals(listOf("a1"), viewModel.uiState.value.picker!!.entries.map { it.id })
-
-        viewModel.onAction(HomeAction.PickerPlayerClicked("a1"))
-        assertEquals(PlayerStep.LEAGUE, viewModel.uiState.value.picker!!.step)
-        assertEquals("WTTV", viewModel.uiState.value.picker!!.breadcrumb)
-
-        viewModel.onAction(HomeAction.PickerPlayerClicked("l1"))
-        val players = viewModel.uiState.value.picker!!
-        assertEquals(PlayerStep.PLAYER, players.step)
-        assertEquals("WTTV › Liga", players.breadcrumb)
-        assertEquals(listOf("p1", "p2"), players.entries.map { it.id })
-
-        viewModel.onAction(HomeAction.PickerPlayerClicked("p2"))
-
-        assertEquals(setOf(Favorite.Player("p2")), data.observeFavorites().first())
-        assertEquals(listOf("p2"), viewModel.uiState.value.picker!!.entries.filter { it.selected }.map { it.id })
-    }
-
-    @Test
-    fun theQueryFiltersTheCurrentStepLocallyWithoutReadingXttvAgain() = runTest {
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-        viewModel.onAction(HomeAction.PickerBrowsePlayersClicked)
-        viewModel.onAction(HomeAction.PickerPlayerClicked("a1"))
-        viewModel.onAction(HomeAction.PickerPlayerClicked("l1"))
-        assertEquals(1, data.leaguePlayerReads)
-
-        viewModel.onAction(HomeAction.PickerQueryChanged("irn"))
-        viewModel.onAction(HomeAction.PickerQueryChanged("irndorfer"))
-
-        assertEquals(listOf("p2"), viewModel.uiState.value.picker!!.entries.map { it.id })
-        assertEquals(1, data.leaguePlayerReads)
-    }
-
-    @Test
-    fun backGoesUpOneStepClearingTheQueryThenReturnsToClubsThenDismisses() = runTest {
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-        viewModel.onAction(HomeAction.PickerBrowsePlayersClicked)
-        viewModel.onAction(HomeAction.PickerPlayerClicked("a1"))
-        viewModel.onAction(HomeAction.PickerQueryChanged("zzz"))
-
-        viewModel.onAction(HomeAction.PickerBackClicked)
-        assertEquals(PlayerStep.ASSOCIATION, viewModel.uiState.value.picker!!.step)
-        assertEquals("", viewModel.uiState.value.picker!!.query)
-
-        viewModel.onAction(HomeAction.PickerBackClicked)
-        assertNull(viewModel.uiState.value.picker!!.step)
-        assertEquals(listOf("c1"), viewModel.uiState.value.picker!!.clubs.map { it.id })
-
-        viewModel.onAction(HomeAction.PickerBackClicked)
-        assertNull(viewModel.uiState.value.picker)
     }
 
     @Test
@@ -507,39 +351,6 @@ class HomeViewModelTest {
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "home")),
             ),
             analytics.events,
-        )
-    }
-
-    @Test
-    fun togglingAFavoriteInThePickerReportsItsKindAndId() = runTest {
-        data.saveSelection(UserSelection.None)
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-        viewModel.onAction(HomeAction.PickerClubClicked("c1"))
-
-        assertEquals(
-            listOf(
-                LoggedEvent("favorite_toggled", mapOf("kind" to "club", "enabled" to "true")),
-                LoggedEvent("favorite_toggled", mapOf("kind" to "club", "enabled" to "false")),
-            ),
-            analytics.events.drop(1),
-        )
-    }
-
-    @Test
-    fun searchReportsTheQueryLengthOnceTypingPausesAndNeverTheText() = runTest {
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-
-        viewModel.onAction(HomeAction.PickerQueryChanged("o"))
-        viewModel.onAction(HomeAction.PickerQueryChanged("olympic"))
-        advanceTimeBy(SearchEvents.SETTLE_MILLIS + 1)
-
-        assertEquals(
-            listOf(LoggedEvent("search_performed", mapOf("screen" to "home", "query_length" to 7L))),
-            analytics.events.drop(1),
         )
     }
 
@@ -653,17 +464,6 @@ class HomeViewModelTest {
         assertEquals(emptyList(), pulls())
         assertEquals(emptyList(), snackbar.messages)
         gate.complete(Unit)
-    }
-
-    @Test
-    fun aPullWithAnOpenPickerLeavesThePickerAlone() = runTest {
-        val viewModel = viewModel()
-        viewModel.onAction(HomeAction.AddFavoriteClicked)
-        val picker = viewModel.uiState.value.picker
-
-        viewModel.pull()
-
-        assertEquals(picker, viewModel.uiState.value.picker)
     }
 
     @Test

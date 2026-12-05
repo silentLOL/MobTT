@@ -4,7 +4,7 @@ import at.stefanirndorfer.mobtt.core.ui.directory.models.AssociationClubSheetUi
 import at.stefanirndorfer.mobtt.core.ui.directory.models.PickedUi
 
 /** Whether tapping a Player opens their screen or makes them My Player. */
-enum class PlayersMode { Browse, ChooseMine }
+enum class PlayersMode { Browse, ChooseMine, ChooseFavorite }
 
 /** A Player of the chosen Club; [rcPoints] is null when XTTV gives none. */
 data class PlayerEntryUi(val id: String, val name: String, val rcPoints: Int?)

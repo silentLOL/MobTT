@@ -16,13 +16,18 @@ import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingLongNamesPreview
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.playerRankingPreview
 
-/** The League's Player ranking page, loading on its own. Each row opens its Player; My Player's row is marked. */
+/**
+ * The League's Player ranking page, loading on its own. Each row opens its Player; My Player's row and the rows of
+ * the highlighted Team's Players are marked.
+ */
 @Composable
 fun PlayerRankingSectionView(
     ranking: SectionUi<List<PlayerRankingRow>>,
     isMyPlayer: (playerId: String) -> Boolean,
     onPlayerClick: (playerId: String) -> Unit,
     modifier: Modifier = Modifier,
+    isThisTeam: (teamId: String) -> Boolean = { false },
+    teamBadge: String = "",
 ) {
     SectionStateView(
         section = ranking,
@@ -39,6 +44,8 @@ fun PlayerRankingSectionView(
                     RankingRow(
                         row = row,
                         isMyPlayer = isMyPlayer(row.ranked.player.id),
+                        isThisTeam = isThisTeam(row.ranked.teamId),
+                        teamBadge = teamBadge,
                         striped = index % 2 == 1,
                         onClick = { onPlayerClick(row.ranked.player.id) },
                     )
@@ -49,14 +56,26 @@ fun PlayerRankingSectionView(
 }
 
 @Composable
-private fun RankingRow(row: PlayerRankingRow, isMyPlayer: Boolean, striped: Boolean, onClick: () -> Unit) {
+private fun RankingRow(
+    row: PlayerRankingRow,
+    isMyPlayer: Boolean,
+    isThisTeam: Boolean,
+    teamBadge: String,
+    striped: Boolean,
+    onClick: () -> Unit,
+) {
     val ranked = row.ranked
     val stats = stringResource(R.string.league_detail_ranking_stats_label, ranked.matchesWon, ranked.matchesLost, ranked.gamesPlayed)
-    val badge = stringResource(R.string.league_detail_my_player_badge)
+    val myPlayerBadge = stringResource(R.string.league_detail_my_player_badge)
+    val badge = when {
+        isMyPlayer -> myPlayerBadge
+        isThisTeam -> teamBadge
+        else -> null
+    }
     val description = listOfNotNull(
         ranked.rank?.let { stringResource(R.string.league_detail_ranking_rank_cd, it) } ?: stringResource(R.string.league_detail_ranking_unranked_cd),
         ranked.player.name,
-        badge.takeIf { isMyPlayer },
+        badge,
         row.teamName,
         stringResource(R.string.league_detail_ranking_stats_cd, ranked.matchesWon, ranked.matchesLost, ranked.gamesPlayed),
     ).joinToString(", ")
@@ -65,9 +84,9 @@ private fun RankingRow(row: PlayerRankingRow, isMyPlayer: Boolean, striped: Bool
         onClick = onClick,
         leadingText = ranked.rank?.toString() ?: stringResource(R.string.league_detail_ranking_unranked_label),
         supportingText = listOfNotNull(row.teamName, stats).joinToString(" · "),
-        badge = badge.takeIf { isMyPlayer },
+        badge = badge,
         striped = striped,
-        highlighted = isMyPlayer,
+        highlighted = isMyPlayer || isThisTeam,
         contentDescription = description,
     )
 }

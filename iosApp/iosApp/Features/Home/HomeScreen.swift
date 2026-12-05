@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeRoute: View {
     let onChooseMyPlayer: () -> Void
     let onChooseMyClub: () -> Void
+    let onChooseFavorite: () -> Void
     let onOpenClub: (String) -> Void
     let onOpenTeam: (String) -> Void
     let onOpenPlayer: (String) -> Void
@@ -19,6 +20,7 @@ struct HomeRoute: View {
                     switch event {
                     case .chooseMyPlayer: onChooseMyPlayer()
                     case .chooseMyClub: onChooseMyClub()
+                    case .chooseFavorite: onChooseFavorite()
                     case .openClub(let clubId): onOpenClub(clubId)
                     case .openTeam(let teamId): onOpenTeam(teamId)
                     case .openPlayer(let playerId): onOpenPlayer(playerId)
@@ -96,23 +98,6 @@ struct HomeScreen: View {
             Button(String(localized: "home_choose_player_button")) { onAction(.choosePlayerClicked) }
             Button(String(localized: "home_choose_club_button")) { onAction(.chooseClubClicked) }
             Button(String(localized: "core_cancel_button"), role: .cancel) {}
-        }
-        .sheet(isPresented: Binding(get: { state.picker != nil }, set: { if !$0 { onAction(.pickerDismissed) } })) {
-            if let picker = state.picker {
-                FavoritePickerView(
-                    picker: picker,
-                    onQueryChange: { onAction(.pickerQueryChanged($0)) },
-                    onBrowsePlayersClick: { onAction(.browsePlayersClicked) },
-                    onDrillDownQueryChange: { onAction(.pickerQueryChanged($0)) },
-                    onDrillDownEntryClick: { onAction(.pickerDrillDownEntryClicked(id: $0)) },
-                    onDrillDownBack: { onAction(.pickerDrillDownBackClicked) },
-                    onClubClick: { onAction(.pickerClubClicked(id: $0)) },
-                    onDismiss: { onAction(.pickerDismissed) }
-                )
-                .presentationDetents([.fraction(0.75), .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(BatColor.background)
-            }
         }
     }
 }

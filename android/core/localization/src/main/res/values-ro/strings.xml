@@ -43,7 +43,6 @@
     <string name="core_search_placeholder">Nume sau club</string>
     <string name="core_search_empty_body">Niciun rezultat</string>
     <string name="core_players_section_title">Jucători</string>
-    <string name="core_clubs_section_title">Cluburi</string>
     <string name="core_drilldown_association_title">Alege o asociație</string>
     <string name="core_drilldown_league_title">Alege o ligă</string>
     <string name="core_drilldown_player_title">Alege un jucător</string>
@@ -59,8 +58,6 @@
     <string name="home_favorites_title">Favorite</string>
     <string name="home_favorites_add_button">Adaugă</string>
     <string name="home_favorites_empty_body">Salvează jucători și cluburi pentru acces rapid.</string>
-    <string name="home_favorite_picker_title">Adaugă favorite</string>
-    <string name="home_favorite_picker_browse_players_button">Găsește un jucător după asociație și ligă</string>
     <string name="settings_my_player_title">Jucătorul meu</string>
     <string name="settings_my_club_title">Clubul meu</string>
     <string name="settings_choose_button">Alege</string>

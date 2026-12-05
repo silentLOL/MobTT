@@ -20,6 +20,10 @@ import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.player.PlayerRepository
+import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
+import at.stefanirndorfer.mobtt.domain.user.Favorite
+import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
+import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.UserSelection
@@ -32,8 +36,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -52,7 +58,9 @@ private class FakeDirectory :
     AssociationRepository,
     TeamRepository,
     PlayerRepository,
-    UserSelectionRepository {
+    UserSelectionRepository,
+    FavoritesRepository {
+    val favorites = MutableStateFlow<Set<Favorite>>(emptySet())
     var unavailable = false
     var offline = false
     val clubsWithoutTeams = mutableSetOf<String>()
@@ -121,6 +129,12 @@ private class FakeDirectory :
         remembered += player
     }
 
+    override fun observeFavorites(): Flow<Set<Favorite>> = favorites
+
+    override suspend fun add(favorite: Favorite) = favorites.update { it + favorite }
+
+    override suspend fun remove(favorite: Favorite) = favorites.update { it - favorite }
+
     override fun observeSelection(): Flow<UserSelection> = flowOf(UserSelection.None)
 
     override suspend fun saveSelection(selection: UserSelection) {
@@ -148,6 +162,8 @@ class PlayersViewModelTest {
         listClubPlayers = ListClubPlayersUseCase(data),
         rememberPlayer = RememberPlayerUseCase(data),
         setMyPlayer = SetMyPlayerUseCase(data, data),
+        observeFavorites = ObserveFavoritesUseCase(data),
+        addFavorite = AddFavoriteUseCase(data, data),
         snackbar = snackbar,
         analytics = analytics,
     )
@@ -339,6 +355,30 @@ class PlayersViewModelTest {
 
         assertEquals(listOf(Player("p1", "Anna Gruber", "c1")), data.remembered)
         assertEquals(listOf<UserSelection>(UserSelection.MyPlayer("p1")), data.saved)
+        assertEquals(PlayersEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
+    fun whenChoosingAFavoriteTappingAPlayerAddsThemAndFinishesWithoutChangingMyPlayer() = runTest {
+        val viewModel = viewModel(PlayersMode.ChooseFavorite)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(setOf<Favorite>(Favorite.Player("p1")), data.favorites.value)
+        assertTrue(data.saved.isEmpty())
+        assertEquals(PlayersEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
+    fun whenChoosingAFavoriteTappingAnExistingFavoriteKeepsItAndFinishes() = runTest {
+        data.favorites.value = setOf(Favorite.Player("p1"))
+        val viewModel = viewModel(PlayersMode.ChooseFavorite)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(setOf<Favorite>(Favorite.Player("p1")), data.favorites.value)
         assertEquals(PlayersEvent.Chosen, viewModel.events.first())
     }
 

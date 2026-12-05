@@ -10,7 +10,7 @@ final class LeagueDetailViewModel {
     private let leagueId: String
     private let highlightTeamId: String?
     private let openedFromTeamId: String?
-    private var onlyTeamFixtures = false
+    private var onlyTeamFixtures = true
     private var chosenFixtureList: LeagueFixtureList?
     private var loadTask: Task<Void, Never>?
     private var fixturesTask: Task<Void, Never>?

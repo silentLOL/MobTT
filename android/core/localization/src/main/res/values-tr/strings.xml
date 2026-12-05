@@ -43,7 +43,6 @@
     <string name="core_search_placeholder">Ad veya kulüp</string>
     <string name="core_search_empty_body">Eşleşme yok</string>
     <string name="core_players_section_title">Oyuncular</string>
-    <string name="core_clubs_section_title">Kulüpler</string>
     <string name="core_drilldown_association_title">Federasyon seç</string>
     <string name="core_drilldown_league_title">Lig seç</string>
     <string name="core_drilldown_player_title">Oyuncu seç</string>
@@ -59,8 +58,6 @@
     <string name="home_favorites_title">Favoriler</string>
     <string name="home_favorites_add_button">Ekle</string>
     <string name="home_favorites_empty_body">Hızlı erişim için oyuncuları ve kulüpleri yer imlerine ekle.</string>
-    <string name="home_favorite_picker_title">Favori ekle</string>
-    <string name="home_favorite_picker_browse_players_button">Federasyon ve lige göre oyuncu bul</string>
     <string name="settings_my_player_title">Oyuncum</string>
     <string name="settings_my_club_title">Kulübüm</string>
     <string name="settings_choose_button">Seç</string>

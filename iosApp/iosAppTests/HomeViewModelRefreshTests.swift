@@ -47,13 +47,8 @@ struct HomeViewModelRefreshTests {
         let viewModel = HomeViewModel(
             observeUserContext: finite(isLoading ? [] : [DataResultSuccess(value: context(clubName: "TTC Olympic"))]),
             observeHomeFavorites: finite(isLoading ? [] : [DataResultSuccess(value: [favorite("Olympic 1")] as NSArray)]),
-            observeFavorites: finite([Set<AnyHashable>()]),
             refreshHome: refreshHome,
             loadNextFixture: loadNextFixture,
-            addFavorite: { _ in },
-            removeFavorite: { _ in },
-            playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in .loaded([]) },
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )

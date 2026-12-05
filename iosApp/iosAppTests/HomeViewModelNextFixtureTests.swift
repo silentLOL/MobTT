@@ -80,12 +80,7 @@ struct HomeViewModelNextFixtureTests {
         HomeViewModel(
             observeUserContext: finite([myClub]),
             observeHomeFavorites: finite(resolved),
-            observeFavorites: finite([Set<AnyHashable>()]),
             loadNextFixture: loadNextFixture,
-            addFavorite: { _ in },
-            removeFavorite: { _ in },
-            playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in .loaded([]) },
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )
@@ -221,7 +216,6 @@ struct HomeViewModelNextFixtureTests {
         let refreshed = HomeViewModel(
             observeUserContext: finite([myClub]),
             observeHomeFavorites: finite([resolved([team])]),
-            observeFavorites: finite([Set<AnyHashable>()]),
             refreshHome: {
                 DataResultSuccess(value: HomeContent(
                     userContext: UserContextMyClub(club: Club(id: "c1", name: "TTC Olympic", associationId: "w"), association: self.association),
@@ -233,10 +227,6 @@ struct HomeViewModelNextFixtureTests {
                 ))
             },
             loadNextFixture: { _ in self.success(self.scheduled("old")) },
-            addFavorite: { _ in },
-            removeFavorite: { _ in },
-            playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in .loaded([]) },
             snackbar: SnackbarController(),
             analytics: NoOpAnalyticsTracker()
         )
@@ -255,13 +245,8 @@ struct HomeViewModelNextFixtureTests {
         let viewModel = HomeViewModel(
             observeUserContext: finite([myClub]),
             observeHomeFavorites: finite([resolved([team])]),
-            observeFavorites: finite([Set<AnyHashable>()]),
             refreshHome: { self.unavailable },
             loadNextFixture: { _ in self.success(self.scheduled("old")) },
-            addFavorite: { _ in },
-            removeFavorite: { _ in },
-            playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in .loaded([]) },
             snackbar: snackbar,
             analytics: NoOpAnalyticsTracker()
         )

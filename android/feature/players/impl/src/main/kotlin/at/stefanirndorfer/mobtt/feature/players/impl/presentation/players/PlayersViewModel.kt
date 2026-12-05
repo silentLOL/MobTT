@@ -8,6 +8,7 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.NoOpAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.analytics.SearchEvents
 import at.stefanirndorfer.mobtt.core.analytics.detailOpened
+import at.stefanirndorfer.mobtt.core.analytics.favoriteToggled
 import at.stefanirndorfer.mobtt.core.analytics.myPlayerSelected
 import at.stefanirndorfer.mobtt.core.analytics.noConnectionShown
 import at.stefanirndorfer.mobtt.core.analytics.screenView
@@ -24,6 +25,9 @@ import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListClubPlayersUseCase
 import at.stefanirndorfer.mobtt.domain.club.NoConnection
 import at.stefanirndorfer.mobtt.domain.player.Player
+import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
+import at.stefanirndorfer.mobtt.domain.user.Favorite
+import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyPlayerUseCase
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.models.PlayerEntryUi
@@ -40,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -51,7 +56,7 @@ private data class PlayersListState(val query: String = "", val list: PlayersLis
 /**
  * Association, then Club, then a Player of that Club. XTTV cannot search Players by name, so the Club's lineup Players
  * are loaded once when the Club is chosen and the typed name filters them locally. In [PlayersMode.ChooseMine] a
- * tapped Player becomes My Player instead of opening their screen.
+ * tapped Player becomes My Player, and in [PlayersMode.ChooseFavorite] a Favorite, instead of opening their screen.
  */
 class PlayersViewModel(
     private val mode: PlayersMode,
@@ -61,12 +66,14 @@ class PlayersViewModel(
     private val listClubPlayers: ListClubPlayersUseCase,
     private val rememberPlayer: RememberPlayerUseCase,
     private val setMyPlayer: SetMyPlayerUseCase,
+    private val observeFavorites: ObserveFavoritesUseCase,
+    private val addFavorite: AddFavoriteUseCase,
     private val snackbar: SnackbarController,
     private val analytics: AnalyticsTracker = NoOpAnalyticsTracker,
 ) : ViewModel() {
     private val screen = when (mode) {
         PlayersMode.Browse -> AnalyticsScreen.PLAYERS
-        PlayersMode.ChooseMine -> AnalyticsScreen.CHOOSE_PLAYER
+        PlayersMode.ChooseMine, PlayersMode.ChooseFavorite -> AnalyticsScreen.CHOOSE_PLAYER
     }
     private val searchEvents = SearchEvents(viewModelScope, analytics, screen)
 
@@ -216,6 +223,15 @@ class PlayersViewModel(
                 PlayersMode.ChooseMine -> {
                     setMyPlayer(playerId)
                     analytics.myPlayerSelected(source)
+                    eventChannel.send(PlayersEvent.Chosen)
+                }
+                PlayersMode.ChooseFavorite -> {
+                    val favorite = Favorite.Player(playerId)
+                    // Picking a Player who already is a Favorite only closes the flow.
+                    if (favorite !in observeFavorites().first()) {
+                        addFavorite(favorite)
+                        analytics.favoriteToggled(AnalyticsKind.PLAYER, enabled = true)
+                    }
                     eventChannel.send(PlayersEvent.Chosen)
                 }
             }

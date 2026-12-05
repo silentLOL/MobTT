@@ -226,8 +226,8 @@ private fun ContentView(state: LeagueDetailUiState.Content, onAction: (LeagueDet
         }
         BatTabRow(
             tabs = listOf(
-                stringResource(R.string.league_detail_standing_title),
                 stringResource(R.string.league_detail_fixtures_title),
+                stringResource(R.string.league_detail_standing_title),
                 stringResource(R.string.league_detail_ranking_title),
             ),
             selectedIndex = state.selectedTab.ordinal,
@@ -247,6 +247,8 @@ private fun ContentView(state: LeagueDetailUiState.Content, onAction: (LeagueDet
                         ranking = state.ranking,
                         isMyPlayer = state::isMyPlayer,
                         onPlayerClick = { onAction(LeagueDetailAction.PlayerClicked(it)) },
+                        isThisTeam = state::isThisTeam,
+                        teamBadge = highlightBadge,
                     )
                 }
             }

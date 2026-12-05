@@ -30,7 +30,6 @@ import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeE
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeSelectionUi
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeUiState
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.NextFixtureLineUi
-import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.FavoritePickerSheet
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.FavoriteRowView
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.HomeSkeletonView
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.views.MySelectionView
@@ -41,6 +40,7 @@ import kotlin.time.Instant
 fun HomeRoute(
     onChoosePlayer: () -> Unit,
     onChooseClub: () -> Unit,
+    onChooseFavorite: () -> Unit,
     onOpenClub: (String) -> Unit,
     onOpenPlayer: (String) -> Unit,
     onOpenTeam: (String) -> Unit,
@@ -53,6 +53,7 @@ fun HomeRoute(
         when (event) {
             HomeEvent.OpenChoosePlayer -> onChoosePlayer()
             HomeEvent.OpenChooseClub -> onChooseClub()
+            HomeEvent.OpenChooseFavorite -> onChooseFavorite()
             is HomeEvent.OpenClub -> onOpenClub(event.clubId)
             is HomeEvent.OpenPlayer -> onOpenPlayer(event.playerId)
             is HomeEvent.OpenTeam -> onOpenTeam(event.teamId)
@@ -131,17 +132,6 @@ fun HomeScreen(
                 }
             }
         }
-    }
-    if (state.picker != null) {
-        FavoritePickerSheet(
-            picker = state.picker,
-            onQueryChange = { onAction(HomeAction.PickerQueryChanged(it)) },
-            onBrowsePlayersClick = { onAction(HomeAction.PickerBrowsePlayersClicked) },
-            onPlayerClick = { onAction(HomeAction.PickerPlayerClicked(it)) },
-            onClubClick = { onAction(HomeAction.PickerClubClicked(it)) },
-            onBackClick = { onAction(HomeAction.PickerBackClicked) },
-            onDismiss = { onAction(HomeAction.PickerDismissed) },
-        )
     }
 }
 

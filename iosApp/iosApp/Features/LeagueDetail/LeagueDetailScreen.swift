@@ -162,7 +162,9 @@ private struct ContentView: View {
                     PlayerRankingSectionView(
                         ranking: detail.ranking,
                         isMyPlayer: detail.isMyPlayer,
-                        onPlayerTap: { onAction(.playerClicked(playerId: $0)) }
+                        onPlayerTap: { onAction(.playerClicked(playerId: $0)) },
+                        isThisTeam: detail.isThisTeam,
+                        teamBadge: highlightBadge
                     )
                 }
             }
@@ -265,8 +267,8 @@ private struct ContentView: View {
 private extension LeagueDetailTab {
     var title: String {
         switch self {
-        case .standings: String(localized: "league_detail_standing_title")
         case .fixtures: String(localized: "league_detail_fixtures_title")
+        case .standings: String(localized: "league_detail_standing_title")
         case .ranking: String(localized: "league_detail_ranking_title")
         }
     }

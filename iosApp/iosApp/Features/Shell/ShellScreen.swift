@@ -104,6 +104,7 @@ struct ShellScreen: View {
                     HomeRoute(
                         onChooseMyPlayer: { homePath.append(ChooseHeroDestination(mode: .myPlayer)) },
                         onChooseMyClub: { homePath.append(ChooseHeroDestination(mode: .myClub)) },
+                        onChooseFavorite: { homePath.append(ChooseHeroDestination(mode: .favorite)) },
                         onOpenClub: { homePath.append(ClubDetailRoute(clubId: $0)) },
                         onOpenTeam: { homePath.append(TeamDestination(teamId: $0)) },
                         onOpenPlayer: { homePath.append(PlayerDestination(playerId: $0)) },
@@ -370,7 +371,7 @@ extension ShellScreen {
                 }
             }
         )
-        .navigationTitle(String(localized: route.mode == .myPlayer ? "home_choose_player_title" : "home_choose_club_title"))
+        .navigationTitle(String(localized: route.mode.chooseTitleKey))
         .navigationBarTitleDisplayMode(.inline)
         .batBackground()
     }
@@ -446,4 +447,15 @@ extension ShellScreen {
     let _ = PreviewKoin.started
     ShellScreen(appearance: $appearance)
         .preferredColorScheme(.dark)
+}
+
+private extension PlayersMode {
+    /// The title of the screen when it is put to this use.
+    var chooseTitleKey: String.LocalizationValue {
+        switch self {
+        case .myPlayer: "home_choose_player_title"
+        case .favorite: "home_choose_favorite_title"
+        case .browse, .myClub, .pickClub: "home_choose_club_title"
+        }
+    }
 }

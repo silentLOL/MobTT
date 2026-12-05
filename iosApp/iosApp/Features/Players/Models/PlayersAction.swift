@@ -14,7 +14,7 @@ enum PlayersEvent: Equatable {
     case openPlayer(playerId: String)
     /// A Club was picked in `PlayersMode.pickClub`; nothing was saved.
     case clubChosen(clubId: String)
-    /// `PlayersMode.myPlayer` or `.myClub` saved the choice.
+    /// `PlayersMode.myPlayer`, `.favorite` or `.myClub` saved the choice.
     case done
 }
 
@@ -24,10 +24,12 @@ enum PlayersMode: Hashable {
     case browse
     /// Find a Player and save them as My Player.
     case myPlayer
+    /// Find a Player and add them as a Favorite.
+    case favorite
     /// Find a Club and save it as My Club; the flow ends at the Club.
     case myClub
     /// Find a Club and hand it to the caller; the flow ends at the Club.
     case pickClub
 
-    var showsPlayers: Bool { self == .browse || self == .myPlayer }
+    var showsPlayers: Bool { self == .browse || self == .myPlayer || self == .favorite }
 }

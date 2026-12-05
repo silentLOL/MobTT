@@ -248,6 +248,42 @@ struct PlayersViewModelTests {
         #expect(event == .done)
     }
 
+    @Test func inFavoriteModeTappingAPlayerAddsThemAsAFavoriteAndFinishesWithoutChangingMyPlayer() async {
+        var added: [String] = []
+        var saved: [String] = []
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            mode: .favorite,
+            setMyPlayer: { saved.append($0) },
+            addFavorite: { favorite in added.append((favorite as? FavoritePlayer)?.id ?? "") }
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+        var iterator = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        let event = await iterator.next()
+
+        #expect(added == ["p2"])
+        #expect(saved.isEmpty)
+        #expect(event == .done)
+    }
+
+    @Test func inFavoriteModeTappingAnExistingFavoriteOnlyFinishes() async {
+        var added: [String] = []
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            mode: .favorite,
+            isFavoritePlayer: { _ in true },
+            addFavorite: { favorite in added.append((favorite as? FavoritePlayer)?.id ?? "") }
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+        var iterator = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        let event = await iterator.next()
+
+        #expect(added.isEmpty)
+        #expect(event == .done)
+    }
+
     @Test func inMyClubModeTheFlowEndsAtTheClubWithoutLoadingPlayers() async {
         var saved: [String] = []
         var playersLoaded = false
@@ -582,6 +618,8 @@ struct PlayersViewModelTests {
         refreshPlayers: ((String) async throws -> DataResult)? = nil,
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         setMyPlayer: @escaping (String) async throws -> Void = { _ in },
+        isFavoritePlayer: @escaping (String) async -> Bool = { _ in false },
+        addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         setMyClub: @escaping (String) async throws -> Void = { _ in },
         snackbar: SnackbarController? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
@@ -595,6 +633,8 @@ struct PlayersViewModelTests {
             refreshPlayers: refreshPlayers ?? { _ in self.unavailable },
             rememberPlayer: rememberPlayer,
             setMyPlayer: setMyPlayer,
+            isFavoritePlayer: isFavoritePlayer,
+            addFavorite: addFavorite,
             setMyClub: setMyClub,
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
