@@ -35,6 +35,10 @@ _Avoid_: Begegnung, game, encounter, event
 **Upcoming Fixture** / **Played Fixture**:
 A Fixture is played once its result is posted, and upcoming until then, so one whose start has passed without a result is still upcoming. The League screen lists them apart: upcoming soonest first, played latest first.
 
+**Next Fixture**:
+The earliest Upcoming Fixture of a Team, shown on Home beside that Team. A Team with none has a free week. For a Club it is the earliest across the Club's Teams, and for a Player it is the Club's until lineups name the Player's Teams.
+_Avoid_: Upcoming game, next game, next encounter
+
 **Match**:
 A single game inside a Fixture, between individual Players or doubles pairs (German: Einzelspiel or Doppel). Its score counts Sets won, e.g. 3:1.
 _Avoid_: Spiel, game
