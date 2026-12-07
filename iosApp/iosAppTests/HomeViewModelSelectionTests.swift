@@ -110,11 +110,7 @@ struct HomeViewModelSelectionTests {
         HomeViewModel(
             observeUserContext: finite(userContext),
             observeHomeFavorites: finite([DataResult]()),
-            observeFavorites: finite([Set<AnyHashable>()]),
-            addFavorite: { _ in },
-            removeFavorite: { _ in },
-            playerLoaders: PlayerDrillDownFixtures().loaders,
-            searchClubs: { _ in .loaded([]) },
+            loadNextFixture: { _ in noNextFixture },
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics
         )

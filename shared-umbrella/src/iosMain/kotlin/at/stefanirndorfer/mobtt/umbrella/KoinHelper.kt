@@ -38,17 +38,20 @@ import at.stefanirndorfer.mobtt.domain.reviewprompt.RatingHistoryVisits
 import at.stefanirndorfer.mobtt.domain.reviewprompt.RecordLaunchUseCase
 import at.stefanirndorfer.mobtt.domain.reviewprompt.ReviewPromptRequests
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
+import at.stefanirndorfer.mobtt.domain.user.Favorite
+import at.stefanirndorfer.mobtt.domain.user.GetHomeNextFixtureUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerClubUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerRankingUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.GetPlayerUseCase
+import at.stefanirndorfer.mobtt.domain.user.HomeContent
+import at.stefanirndorfer.mobtt.domain.user.HomeNextFixture
 import at.stefanirndorfer.mobtt.domain.user.ListLeaguePlayersUseCase
 import at.stefanirndorfer.mobtt.domain.user.MyTeams
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveHomeFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveMyTeamsUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveResolvedFavoritesUseCase
-import at.stefanirndorfer.mobtt.domain.user.ObserveUpcomingFixturesUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentPromptUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUsageConsentUseCase
 import at.stefanirndorfer.mobtt.domain.user.ObserveUserContextUseCase
@@ -56,6 +59,7 @@ import at.stefanirndorfer.mobtt.domain.user.PlayerClub
 import at.stefanirndorfer.mobtt.domain.user.PlayerRankingRow
 import at.stefanirndorfer.mobtt.domain.user.PlayerSearchResult
 import at.stefanirndorfer.mobtt.domain.user.PlayerTeams
+import at.stefanirndorfer.mobtt.domain.user.RefreshHomeUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.RemoveFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.ResolvedFavorite
@@ -98,26 +102,56 @@ object KoinHelper : KoinComponent {
 
     fun observeHomeFavorites(): Flow<DataResult<List<ResolvedFavorite>>> = getObserveHomeFavoritesUseCase().invoke().asDataResult()
 
+    /** A Refresh of Home: asks XTTV again for the hero, the Favorites and the Next Fixture of each card, and answers a failure instead of what is cached. */
+    suspend fun refreshHome(): DataResult<HomeContent> = dataResult { get<RefreshHomeUseCase>().invoke() }
+
+    /** The Next Fixture of one Home card, or null when its Player, Club or Team can no longer be resolved. */
+    suspend fun loadHomeNextFixture(card: Favorite): DataResult<HomeNextFixture?> = dataResult { get<GetHomeNextFixtureUseCase>().invoke(card) }
+
     /** Told when a refresh failed for lack of an internet connection behind cached data, so no screen saw it. */
     fun observeNoConnectionReports(): Flow<Unit> = get<NoConnectionReports>().events
 
     fun observeMyTeams(): Flow<DataResult<MyTeams>> = getObserveMyTeamsUseCase().invoke().asDataResult()
 
+    /** A Refresh of [observeMyTeams]: asks XTTV again for My Player's Teams, and answers a failure instead of stale data. */
+    suspend fun refreshMyTeams(): DataResult<MyTeams> = dataResult { getObserveMyTeamsUseCase().refresh() }
+
     suspend fun loadClubOverview(clubId: String): DataResult<ClubOverview?> = dataResult { getGetClubOverviewUseCase().invoke(clubId) }
+
+    /** A Refresh of [loadClubOverview]: asks XTTV again, and answers a failure instead of stale data. */
+    suspend fun refreshClubOverview(clubId: String): DataResult<ClubOverview?> = dataResult { getGetClubOverviewUseCase().invoke(clubId, forceRefresh = true) }
 
     suspend fun loadTeamDetail(teamId: String): DataResult<TeamDetail?> = dataResult { getGetTeamDetailUseCase().invoke(teamId) }
 
+    /** A Refresh of [loadTeamDetail]: asks XTTV again for the standing, Fixtures and lineup, and answers a failure instead of stale data. */
+    suspend fun refreshTeamDetail(teamId: String): DataResult<TeamDetail?> = dataResult { getGetTeamDetailUseCase().invoke(teamId, forceRefresh = true) }
+
     suspend fun loadLeagueDetail(leagueId: String): DataResult<LeagueDetail?> = dataResult { getGetLeagueDetailUseCase().invoke(leagueId) }
+
+    /** A Refresh of [loadLeagueDetail]: asks XTTV again, and answers a failure instead of the stale standings. */
+    suspend fun refreshLeagueDetail(leagueId: String): DataResult<LeagueDetail?> = dataResult { getGetLeagueDetailUseCase().invoke(leagueId, forceRefresh = true) }
 
     suspend fun loadLeagueFixtures(leagueId: String): DataResult<List<Fixture>> = dataResult { getGetLeagueFixturesUseCase().invoke(leagueId) }
 
+    /** A Refresh of [loadLeagueFixtures]. */
+    suspend fun refreshLeagueFixtures(leagueId: String): DataResult<List<Fixture>> = dataResult { getGetLeagueFixturesUseCase().invoke(leagueId, forceRefresh = true) }
+
     suspend fun loadFixtureDetail(fixtureId: String): DataResult<FixtureDetail?> = dataResult { getGetFixtureDetailUseCase().invoke(fixtureId) }
+
+    /** A Refresh of [loadFixtureDetail]: asks XTTV again, and answers a failure instead of the stale Fixture. */
+    suspend fun refreshFixtureDetail(fixtureId: String): DataResult<FixtureDetail?> = dataResult { getGetFixtureDetailUseCase().invoke(fixtureId, forceRefresh = true) }
 
     suspend fun loadPlayer(playerId: String): DataResult<Player?> = dataResult { get<GetPlayerUseCase>().invoke(playerId) }
 
     suspend fun loadPlayerClub(player: Player): DataResult<PlayerClub?> = dataResult { get<GetPlayerClubUseCase>().invoke(player) }
 
     suspend fun loadPlayerTeams(player: Player): DataResult<PlayerTeams> = dataResult { get<GetPlayerTeamsUseCase>().invoke(player) }
+
+    /** A Refresh of [loadPlayerClub]: asks XTTV again, and answers a failure instead of the stale Club. */
+    suspend fun refreshPlayerClub(player: Player): DataResult<PlayerClub?> = dataResult { get<GetPlayerClubUseCase>().invoke(player, forceRefresh = true) }
+
+    /** A Refresh of [loadPlayerTeams]. */
+    suspend fun refreshPlayerTeams(player: Player): DataResult<PlayerTeams> = dataResult { get<GetPlayerTeamsUseCase>().invoke(player, forceRefresh = true) }
 
     /** The developer's tip page, or null when none is set (or it is not an `https://` address): Settings then has no coffee row. */
     fun supportUrl(): String? = get<SupportLink>().url
@@ -169,6 +203,9 @@ object KoinHelper : KoinComponent {
 
     suspend fun loadRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId) }
 
+    /** A Refresh of [loadRatingHistory]: asks Ratings Central again, and answers a failure instead of the held history. */
+    suspend fun refreshRatingHistory(ratingsCentralId: String): DataResult<RatingHistory> = dataResult { get<GetRatingHistoryUseCase>().invoke(ratingsCentralId, forceRefresh = true) }
+
     /** One visit to Player detail for the Review prompt (ADR-0013). */
     fun startRatingHistoryVisit(): RatingHistoryVisit = get<RatingHistoryVisits>().start()
 
@@ -179,6 +216,9 @@ object KoinHelper : KoinComponent {
     suspend fun recordLaunch() = get<RecordLaunchUseCase>().invoke()
 
     suspend fun loadPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId) }
+
+    /** A Refresh of [loadPlayerRanking]. */
+    suspend fun refreshPlayerRanking(leagueId: String): DataResult<List<PlayerRankingRow>> = dataResult { getGetPlayerRankingUseCase().invoke(leagueId, forceRefresh = true) }
 
     suspend fun listAssociations(): DataResult<List<Association>> = dataResult { getListAssociationsUseCase().invoke() }
 
@@ -191,6 +231,9 @@ object KoinHelper : KoinComponent {
     suspend fun searchClubs(query: String): DataResult<List<Club>> = dataResult { getSearchClubsUseCase().invoke(query) }
 
     suspend fun listClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId) }
+
+    /** A Refresh of [listClubPlayers]: asks XTTV again for the Club's Teams and lineups, and answers a failure instead of stale data. */
+    suspend fun refreshClubPlayers(clubId: String): DataResult<ClubPlayers> = dataResult { getListClubPlayersUseCase().invoke(clubId, forceRefresh = true) }
 
     fun getObserveResolvedFavoritesUseCase(): ObserveResolvedFavoritesUseCase {
         val useCase: ObserveResolvedFavoritesUseCase by inject()
@@ -294,11 +337,6 @@ object KoinHelper : KoinComponent {
 
     fun getGetPlayerRankingUseCase(): GetPlayerRankingUseCase {
         val useCase: GetPlayerRankingUseCase by inject()
-        return useCase
-    }
-
-    fun getObserveUpcomingFixturesUseCase(): ObserveUpcomingFixturesUseCase {
-        val useCase: ObserveUpcomingFixturesUseCase by inject()
         return useCase
     }
 

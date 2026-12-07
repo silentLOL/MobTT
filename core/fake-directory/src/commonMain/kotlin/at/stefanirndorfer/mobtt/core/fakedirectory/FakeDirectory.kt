@@ -121,7 +121,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
      * Every League Player once, under the first of their Club's Teams in that League, ranked in name order. The
      * last Player stays unranked, so the bottom of the list is shown too, and has no Ratings Central entry.
      */
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         val leagueTeams = teams.filter { it.leagueId == leagueId }
         val ranked = getLeaguePlayers(leagueId).mapNotNull { player ->
             leagueTeams.firstOrNull { it.clubId == player.clubId }?.let { player to it.id }
@@ -139,7 +139,7 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
         }
     }
 
-    override suspend fun getClub(id: String): Club? = clubs.firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = clubs.firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String): List<Club> = clubs.filter { it.name.contains(query, ignoreCase = true) }
 
@@ -147,11 +147,11 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
 
     override suspend fun getAssociations(): List<Association> = associations
 
-    override suspend fun getTeam(id: String): Team? = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = teams.firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String): List<Team> = teams.filter { it.clubId == clubId }
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> = teams.filter { it.clubId == clubId }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = lineups[teamId].orEmpty()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> = lineups[teamId].orEmpty()
 
     override suspend fun getLeague(id: String): League? = leagues.firstOrNull { it.id == id }
 
@@ -160,18 +160,18 @@ class FakeDirectory(private val clock: Clock = Clock.System) :
         return leagues.filter { it.id in leagueIds }
     }
 
-    override suspend fun getStandings(leagueId: String): List<Standing> = standings[leagueId].orEmpty()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = standings[leagueId].orEmpty()
 
-    override suspend fun getFixtures(teamId: String): List<Fixture> = fixtures().filter {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> = fixtures().filter {
         it.homeTeamId == teamId || it.awayTeamId == teamId
     }
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         val teamIds = teams.filter { it.leagueId == leagueId }.map { it.id }.toSet()
         return fixtures().filter { it.homeTeamId in teamIds }.sortedBy { it.startsAt }
     }
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? = fixtures().firstOrNull { it.id == fixtureId }?.let { FixtureDetail(it, address = null, matches = emptyList()) }
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? = fixtures().firstOrNull { it.id == fixtureId }?.let { FixtureDetail(it, address = null, matches = emptyList()) }
 
     // Dates are relative to now so the demo never runs out of upcoming Fixtures. TTC Olympic 3 only has a finished one: a free week.
     private fun fixtures(): List<Fixture> = listOf(

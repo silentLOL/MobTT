@@ -97,6 +97,29 @@ private class FakePlayerData :
     var teamsUnavailable = false
     var teamListReads = 0
 
+    /** How many Club, Team list, lineup and ranking reads asked for fresh data. */
+    var forcedReads = 0
+
+    /** While set, every forced read fails: with [NoConnection] when [offline] is set, otherwise with [DataUnavailable]. */
+    var forcedUnavailable = false
+
+    /** While set, a forced Club read waits for it. */
+    var forcedClubGate: CompletableDeferred<Unit>? = null
+    var clubName = "TTC Olympic"
+
+    private fun forced(forceRefresh: Boolean) {
+        if (!forceRefresh) {
+            return
+        }
+        forcedReads++
+        if (forcedUnavailable) {
+            throw when {
+                offline -> NoConnection("No connection")
+                else -> DataUnavailable("XTTV unreachable")
+            }
+        }
+    }
+
     var ratingsCentralId: String? = "163468"
     val rankingReads = mutableListOf<String>()
 
@@ -118,20 +141,24 @@ private class FakePlayerData :
 
     override suspend fun getLeaguePlayers(leagueId: String): List<Player> = read(players)
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         rankingReads += leagueId
         return read(players.map { RankedPlayer(it, 1, "t1", 4, 3, 1, ratingsCentralId) })
     }
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         sectionsGate?.await()
+        if (forceRefresh) {
+            forcedClubGate?.await()
+        }
+        forced(forceRefresh)
         if (clubUnavailable) {
             throw when {
                 offline -> NoConnection("No connection")
                 else -> DataUnavailable("XTTV unreachable")
             }
         }
-        return read(Club("c1", "TTC Olympic", "a1").takeIf { it.id == id })
+        return read(Club("c1", clubName, "a1").takeIf { it.id == id })
     }
 
     override suspend fun searchClubs(query: String): List<Club> = read(emptyList())
@@ -140,11 +167,12 @@ private class FakePlayerData :
 
     override suspend fun getAssociations(): List<Association> = read(emptyList())
 
-    override suspend fun getTeam(id: String): Team? = read(teams.firstOrNull { it.id == id })
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = read(teams.firstOrNull { it.id == id })
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         teamListReads++
         sectionsGate?.await()
+        forced(forceRefresh)
         if (teamsUnavailable) {
             throw when {
                 offline -> NoConnection("No connection")
@@ -154,7 +182,10 @@ private class FakePlayerData :
         return read(teams.filter { it.clubId == clubId })
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(lineup)
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        forced(forceRefresh)
+        return read(lineup)
+    }
 
     override fun observeFavorites(): Flow<Set<Favorite>> = favorites
 
@@ -171,11 +202,16 @@ private class FakePlayerData :
 private class FakeRatingHistories : RatingHistoryRepository {
     var unavailable = false
     val reads = mutableListOf<String>()
+    var forcedReads = 0
+    var forcedUnavailable = false
     var history = RatingHistory(listOf(RatingUpdate(LocalDate(2026, 10, 25), "OÖTTV KW 43", Rating(447, 66), Rating(519, 86), 72)))
 
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory {
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory {
         reads += ratingsCentralId
-        if (unavailable) {
+        if (forceRefresh) {
+            forcedReads++
+        }
+        if (unavailable || (forceRefresh && forcedUnavailable)) {
             throw DataUnavailable("Ratings Central unreachable")
         }
         return history
@@ -219,7 +255,7 @@ class PlayerDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.viewModel(playerId: String = "p1"): PlayerDetailViewModel {
+    private fun TestScope.viewModel(playerId: String = "p1", collecting: Boolean = true): PlayerDetailViewModel {
         val fixedClock = object : Clock {
             override fun now() = Instant.parse("2026-11-07T10:00:00Z")
         }
@@ -251,7 +287,9 @@ class PlayerDetailViewModelTest {
             clock = fixedClock,
             links = FixtureLinks(linksHost, sharingEnabled = true),
         )
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        if (collecting) {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        }
         return viewModel
     }
 
@@ -422,7 +460,7 @@ class PlayerDetailViewModelTest {
     fun opensTheScreenAndReportsTheScreenView() = runTest {
         viewModel()
 
-        assertEquals(listOf(LoggedEvent("screen_view", mapOf("screen" to "player_detail"))), analytics.events)
+        assertEquals(listOf(LoggedEvent("screen_view", mapOf("firebase_screen" to "player_detail", "firebase_screen_class" to "player_detail"))), analytics.events)
     }
 
     @Test
@@ -811,5 +849,205 @@ class PlayerDetailViewModelTest {
         viewModel.leave()
 
         assertEquals(0, reviewsAskedFor)
+    }
+
+    private fun PlayerDetailViewModel.pull() = onAction(PlayerDetailAction.RefreshRequested)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    private fun pullEvent(result: String) = LoggedEvent("pull_to_refresh", mapOf("screen" to "player_detail", "result" to result))
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.forcedClubGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isRefreshing)
+        assertEquals(before.copy(isRefreshing = true), viewModel.content())
+        gate.complete(Unit)
+        assertFalse(viewModel.content().isRefreshing)
+        assertEquals(listOf(pullEvent("success")), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheClubTheTeamsAndTheRatingHistoryWithFreshData() = runTest {
+        val viewModel = viewModel()
+        val fresh = RatingHistory(listOf(update(LocalDate(2026, 11, 1), 600)))
+
+        data.clubName = "TTC Neu"
+        data.teams = listOf(Team("t1", "TTC Olympic 1", "c1", "l1"), Team("t2", "TTC Olympic 2", "c1", "l2"))
+        histories.history = fresh
+        viewModel.pull()
+
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Neu", "WTTV")), viewModel.content().club)
+        assertEquals(SectionUi.Loaded(PlayerTeams(data.teams)), viewModel.content().teams)
+        assertEquals(SectionUi.Loaded(fresh), viewModel.content().ratingHistory?.history)
+        assertEquals(1, histories.forcedReads)
+        assertEquals(listOf("163468"), histories.reads.takeLast(1))
+    }
+
+    @Test
+    fun aFreshRatingHistoryKeepsTheChosenSpan() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(PlayerDetailAction.RatingHistorySpanChosen(RatingHistorySpan.ALL))
+
+        viewModel.pull()
+
+        assertEquals(RatingHistorySpan.ALL, viewModel.content().ratingHistory?.span)
+    }
+
+    @Test
+    fun aPullOnlyRefreshesTheSectionsThatHaveLoaded() = runTest {
+        data.clubUnavailable = true
+        val viewModel = viewModel()
+        assertEquals(SectionUi.Unavailable, viewModel.content().club)
+        val clubReads = data.forcedReads
+
+        data.clubUnavailable = false
+        data.clubName = "TTC Neu"
+        viewModel.pull()
+
+        assertEquals(SectionUi.Unavailable, viewModel.content().club)
+        assertTrue(viewModel.content().teams is SectionUi.Loaded)
+        assertEquals(clubReads + 2, data.forcedReads)
+    }
+
+    @Test
+    fun aSectionStillLoadingStaysLoadingDuringAPull() = runTest {
+        data.sectionsGate = CompletableDeferred()
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(SectionUi.Loading, viewModel.content().club)
+        assertEquals(SectionUi.Loading, viewModel.content().teams)
+        assertEquals(0, data.forcedReads)
+        assertEquals(0, histories.forcedReads)
+        assertEquals(listOf(pullEvent("success")), pulls())
+    }
+
+    @Test
+    fun aPlayerWithoutARatingHistoryAsksRatingsCentralForNothing() = runTest {
+        data.ratingsCentralId = null
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(0, histories.forcedReads)
+        assertNull(viewModel.content().ratingHistory)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.forcedUnavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(pullEvent("failure")), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.forcedUnavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(pullEvent("failure")), pulls())
+    }
+
+    @Test
+    fun aRatingHistoryThatFailsToRefreshFailsThePullAndKeepsEverythingAsItWas() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.clubName = "TTC Neu"
+        histories.forcedUnavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertEquals(listOf(pullEvent("failure")), pulls())
+    }
+
+    @Test
+    fun aFailedPullCanBePulledAgainAtOnce() = runTest {
+        val viewModel = viewModel()
+        data.forcedUnavailable = true
+        viewModel.pull()
+        assertFalse(viewModel.content().isRefreshing)
+
+        data.forcedUnavailable = false
+        data.clubName = "TTC Neu"
+        viewModel.pull()
+
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Neu", "WTTV")), viewModel.content().club)
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        val viewModel = viewModel()
+        data.forcedUnavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.forcedUnavailable = false
+        data.clubName = "TTC Neu"
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(SectionUi.Loaded(PlayerClub("TTC Neu", "WTTV")), viewModel.content().club)
+    }
+
+    @Test
+    fun aPullOnTheUnavailableScreenDoesNothing() = runTest {
+        val viewModel = viewModel("gone")
+
+        viewModel.pull()
+
+        assertEquals(PlayerDetailUiState.Unavailable, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        val viewModel = viewModel(collecting = false)
+        assertEquals(PlayerDetailUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+        assertEquals(PlayerDetailUiState.Loading, viewModel.uiState.value)
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedClubGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(1, histories.forcedReads)
+        assertEquals(1, pulls().size)
     }
 }

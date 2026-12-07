@@ -1,6 +1,9 @@
 package at.stefanirndorfer.mobtt
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +17,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import at.stefanirndorfer.mobtt.core.analytics.AnalyticsTracker
+import at.stefanirndorfer.mobtt.core.analytics.mainTabSelected
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.ObserveAsEvents
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
@@ -115,7 +119,13 @@ fun MobTTApp(
                         icon = tab.icon,
                         label = stringResource(tab.label),
                         selected = navigator.topLevelDestination == tab.destination,
-                        onClick = { navigator.navigateTopLevel(tab.destination) },
+                        onClick = {
+                            // Tapping the tab already showing only resets it; it is not a switch.
+                            if (navigator.topLevelDestination != tab.destination) {
+                                analytics.mainTabSelected(tab.analyticsScreen)
+                            }
+                            navigator.navigateTopLevel(tab.destination)
+                        },
                     )
                 }
             }
@@ -129,6 +139,10 @@ fun MobTTApp(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
+            // Cross-fade for every transition, including the back swipe, instead of the default slide.
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            popTransitionSpec = { fadeIn() togetherWith fadeOut() },
+            predictivePopTransitionSpec = { fadeIn() togetherWith fadeOut() },
             entryProvider = entryProvider<NavKey> {
                 homeGraph(navigator)
                 clubGraph(navigator)

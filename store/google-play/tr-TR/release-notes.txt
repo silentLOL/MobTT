@@ -1,5 +1,6 @@
-1.1'de yeni:
-• Lig tablosunu, takımı, reyting geçmişini veya maçı resim olarak paylaş; bağlantı uygulamada açılır
-• Sekmeli lig ekranı: tablo, gelecek ve oynanan maçlar, oyuncu sıralaması
-• Yüklenirken yer tutucular ve internet yokken net bir mesaj
-• Ayarlar > Hakkında bölümünde Buy me a coffee ve Gizlilik politikası
+1.2'de yeni:
+• Ana Sayfa, Lig, Kulüp, Takım, Oyuncu, Oyuncular ve Maç ekranlarında çekerek yenile
+• Ana Sayfadaki her kartta sıradaki maç
+• Yenilenen Ayarlar
+• Lig maçlarla açılır, maçlar varsayılan olarak takımını gösterir, takımının oyuncuları işaretlidir
+• Geri kaydırma hareketi dahil daha akıcı ekran geçişleri

@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Daraltıldı</string>
     <string name="core_section_retry_button">Tekrar dene</string>
     <string name="core_snackbar_no_connection">İnternet bağlantısı yok</string>
+    <string name="core_snackbar_refresh_failed">Yenilenemedi</string>
     <string name="core_directory_associations_loading_cd">Federasyonlar yükleniyor</string>
     <string name="core_directory_clubs_loading_cd">Kulüpler yükleniyor</string>
     <string name="players_list_loading_cd">Oyuncular yükleniyor</string>
@@ -42,7 +43,6 @@
     <string name="core_search_placeholder">Ad veya kulüp</string>
     <string name="core_search_empty_body">Eşleşme yok</string>
     <string name="core_players_section_title">Oyuncular</string>
-    <string name="core_clubs_section_title">Kulüpler</string>
     <string name="core_drilldown_association_title">Federasyon seç</string>
     <string name="core_drilldown_league_title">Lig seç</string>
     <string name="core_drilldown_player_title">Oyuncu seç</string>
@@ -58,8 +58,6 @@
     <string name="home_favorites_title">Favoriler</string>
     <string name="home_favorites_add_button">Ekle</string>
     <string name="home_favorites_empty_body">Hızlı erişim için oyuncuları ve kulüpleri yer imlerine ekle.</string>
-    <string name="home_favorite_picker_title">Favori ekle</string>
-    <string name="home_favorite_picker_browse_players_button">Federasyon ve lige göre oyuncu bul</string>
     <string name="settings_my_player_title">Oyuncum</string>
     <string name="settings_my_club_title">Kulübüm</string>
     <string name="settings_choose_button">Seç</string>
@@ -89,6 +87,13 @@
     <string name="club_favorite_add_cd">Favorilere ekle: %1$s</string>
     <string name="club_favorite_remove_cd">Favorilerden kaldır: %1$s</string>
     <string name="home_loading_cd">Ana Sayfa yükleniyor</string>
+    <string name="home_next_fixture_overline_team">Sonraki karşılaşma · %1$s</string>
+    <string name="home_next_fixture_overline_club">Sonraki karşılaşma · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Sonraki karşılaşma · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Kulüp %1$s</string>
+    <string name="home_next_fixture_context_team">Takım %1$s</string>
+    <string name="home_next_fixture_cd">Sonraki karşılaşma, %1$s, %2$s. Karşılaşmayı açar.</string>
+    <string name="home_next_fixture_loading_cd">Sonraki karşılaşma yükleniyor</string>
     <string name="team_detail_hero_overline">Takım</string>
     <string name="team_detail_league_title">Lig</string>
     <string name="team_detail_league_empty_body">Bu takım henüz bir ligde değil.</string>
@@ -136,7 +141,6 @@
     <string name="league_detail_error_title">Bu lig yüklenemedi</string>
     <string name="league_detail_error_body">Bağlantını kontrol edip tekrar dene.</string>
     <string name="league_detail_error_retry_button">Tekrar dene</string>
-    <string name="league_detail_fixture_info_cd">Karşılaşma ayrıntıları: %1$s – %2$s</string>
     <string name="league_detail_ranking_title">Oyuncu sıralaması</string>
     <string name="league_detail_ranking_empty_body">Henüz sıralanmış oyuncu yok.</string>
     <string name="league_detail_ranking_unavailable_body">Oyuncu sıralaması şu anda yüklenemiyor.</string>

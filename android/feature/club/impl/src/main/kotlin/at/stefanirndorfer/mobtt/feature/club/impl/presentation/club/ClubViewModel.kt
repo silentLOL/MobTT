@@ -13,8 +13,11 @@ import at.stefanirndorfer.mobtt.core.analytics.screenView
 import at.stefanirndorfer.mobtt.core.ui.RetryTrigger
 import at.stefanirndorfer.mobtt.core.ui.catchUnavailable
 import at.stefanirndorfer.mobtt.core.ui.directory.AssociationClubPicker
+import at.stefanirndorfer.mobtt.core.ui.refresh.PullToRefreshRunner
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.showNoConnection
+import at.stefanirndorfer.mobtt.domain.club.ClubOverview
+import at.stefanirndorfer.mobtt.domain.club.DataUnavailable
 import at.stefanirndorfer.mobtt.domain.club.GetClubOverviewUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
@@ -82,8 +85,31 @@ class ClubViewModel(
         is ClubSource.Specific -> flowOf(source.clubId)
     }
 
-    val uiState: StateFlow<ClubUiState> = retry
-        .restarting { states() }
+    private val refresher = PullToRefreshRunner(
+        scope = viewModelScope,
+        screen = AnalyticsScreen.CLUB,
+        analytics = analytics,
+        snackbar = snackbar,
+        onRetry = { onAction(ClubAction.RefreshRequested) },
+    )
+
+    /** What the last successful Refresh read; it replaces what the load showed until the screen loads again. */
+    private val refreshed = MutableStateFlow<ClubOverview?>(null)
+
+    val uiState: StateFlow<ClubUiState> = combine(
+        retry.restarting { states() },
+        refreshed,
+        refresher.isRefreshing,
+    ) { state, refreshed, isRefreshing ->
+        if (state is ClubUiState.Content) {
+            state.copy(
+                overview = refreshed?.takeIf { it.club.id == state.overview.club.id } ?: state.overview,
+                isRefreshing = isRefreshing,
+            )
+        } else {
+            state
+        }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ClubUiState.Loading)
 
     // My Club resolves through XTTV too, so the stream can end at a DataUnavailable; a retry restarts it.
@@ -93,6 +119,7 @@ class ClubViewModel(
             if (id == null) {
                 picker.state.collect { emit(ClubUiState.NoClub(it)) }
             } else {
+                refreshed.value = null
                 emit(ClubUiState.Loading)
                 val state = load(id)
                 if (state is ClubUiState.Content) {
@@ -122,7 +149,20 @@ class ClubViewModel(
             is ClubAction.TeamClicked -> openTeam(action.teamId)
             is ClubAction.PlayerClicked -> openPlayer(action.player)
             ClubAction.RetryClicked -> retry.retry()
+            ClubAction.RefreshRequested -> refresh()
             ClubAction.FavoriteClicked -> toggleFavorite()
+        }
+    }
+
+    /**
+     * Reads the Club and its Teams again, bypassing the cache. A failed read keeps the content as it was. Loading, the
+     * error state and the picker ignore a pull.
+     */
+    private fun refresh() {
+        val content = uiState.value as? ClubUiState.Content ?: return
+        refresher.launch {
+            refreshed.value = getClubOverview(content.overview.club.id, forceRefresh = true)
+                ?: throw DataUnavailable("The Club is no longer known")
         }
     }
 

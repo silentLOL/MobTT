@@ -248,6 +248,42 @@ struct PlayersViewModelTests {
         #expect(event == .done)
     }
 
+    @Test func inFavoriteModeTappingAPlayerAddsThemAsAFavoriteAndFinishesWithoutChangingMyPlayer() async {
+        var added: [String] = []
+        var saved: [String] = []
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            mode: .favorite,
+            setMyPlayer: { saved.append($0) },
+            addFavorite: { favorite in added.append((favorite as? FavoritePlayer)?.id ?? "") }
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+        var iterator = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        let event = await iterator.next()
+
+        #expect(added == ["p2"])
+        #expect(saved.isEmpty)
+        #expect(event == .done)
+    }
+
+    @Test func inFavoriteModeTappingAnExistingFavoriteOnlyFinishes() async {
+        var added: [String] = []
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            mode: .favorite,
+            isFavoritePlayer: { _ in true },
+            addFavorite: { favorite in added.append((favorite as? FavoritePlayer)?.id ?? "") }
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+        var iterator = viewModel.events.makeAsyncIterator()
+
+        viewModel.onAction(.playerClicked(playerId: "p2", name: "Zoe Zeller"))
+        let event = await iterator.next()
+
+        #expect(added.isEmpty)
+        #expect(event == .done)
+    }
+
     @Test func inMyClubModeTheFlowEndsAtTheClubWithoutLoadingPlayers() async {
         var saved: [String] = []
         var playersLoaded = false
@@ -314,7 +350,7 @@ struct PlayersViewModelTests {
         await waitUntil { analytics.events.count == 2 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "players"]),
+            LoggedEvent("screen_view", ["firebase_screen": "players", "firebase_screen_class": "players"]),
             LoggedEvent("detail_opened", ["kind": "player", "id": "p1", "from": "players"]),
         ])
     }
@@ -329,7 +365,7 @@ struct PlayersViewModelTests {
         await waitUntil { analytics.events.count == 2 }
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "choose_player"]),
+            LoggedEvent("screen_view", ["firebase_screen": "choose_player", "firebase_screen_class": "choose_player"]),
             LoggedEvent("my_player_selected", ["source": "home"]),
         ])
     }
@@ -345,14 +381,245 @@ struct PlayersViewModelTests {
         #expect(analytics.events == [LoggedEvent("my_player_selected", ["source": "settings"])])
     }
 
+    // MARK: Refresh
+
+    private let freshLineup = [LineupPlayer(playerId: "p4", name: "Berta Aigner", rcPoints: nil, ageGroup: nil), LineupPlayer(playerId: "p1", name: "Anna Gruber", rcPoints: 1500, ageGroup: nil)]
+
+    private func pulls(_ analytics: RecordingAnalyticsTracker) -> [LoggedEvent] {
+        analytics.events.filter { $0.name == "pull_to_refresh" }
+    }
+
+    private func loadedViewModel(
+        loadPlayers: ((String) async throws -> DataResult)? = nil,
+        refreshPlayers: ((String) async throws -> DataResult)? = nil,
+        snackbar: SnackbarController? = nil,
+        analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
+    ) async -> PlayersViewModel {
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            loadPlayers: loadPlayers,
+            refreshPlayers: refreshPlayers,
+            snackbar: snackbar,
+            analytics: analytics
+        )))
+        await waitUntil { viewModel.uiState.list != .loading }
+        return viewModel
+    }
+
+    @Test func aPullKeepsTheListRaisesThenClearsTheRefreshingFlagAndReportsSuccess() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in
+            for await _ in gate { break }
+            return self.listed(self.freshLineup)
+        }, snackbar: snackbar, analytics: analytics)
+        let before = viewModel.uiState.list
+
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(viewModel.uiState.isRefreshing)
+        #expect(viewModel.uiState.list == before)
+        open.yield()
+        await pull.value
+
+        #expect(!viewModel.uiState.isRefreshing)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "players", "result": "success"])])
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aPullReplacesTheOldPlayersWithTheFreshOnesAndKeepsTheTypedName() async {
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in self.listed(self.freshLineup) })
+        viewModel.onAction(.queryChanged("a"))
+        #expect(playerIds(viewModel) == ["p1"])
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState.query == "a")
+        #expect(playerIds(viewModel) == ["p4", "p1"])
+    }
+
+    @Test func aPullAsksForTheChosenClub() async {
+        var refreshed: [String] = []
+        let viewModel = await loadedViewModel(refreshPlayers: { id in
+            refreshed.append(id)
+            return self.listed(self.freshLineup)
+        })
+
+        await viewModel.refresh()
+
+        #expect(refreshed == ["c1"])
+    }
+
+    @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheList() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in self.noConnection }, snackbar: snackbar, analytics: analytics)
+        let before = viewModel.uiState
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == before)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "players", "result": "failure"])])
+    }
+
+    @Test func aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheList() async {
+        let analytics = RecordingAnalyticsTracker()
+        let snackbar = SnackbarController()
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in self.unavailable }, snackbar: snackbar, analytics: analytics)
+        let before = viewModel.uiState
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == before)
+        #expect(snackbar.messages == [.refreshFailed()])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.isEmpty)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "players", "result": "failure"])])
+    }
+
+    @Test func aFailedPullCanBePulledAgainAtOnce() async {
+        var attempts = 0
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in
+            attempts += 1
+            return attempts == 1 ? self.noConnection : self.listed(self.freshLineup)
+        })
+        await viewModel.refresh()
+
+        await viewModel.refresh()
+
+        #expect(playerIds(viewModel) == ["p4", "p1"])
+        #expect(!viewModel.uiState.isRefreshing)
+    }
+
+    @Test func theOfflineSnackbarOfAPullPullsAgain() async {
+        let snackbar = SnackbarController()
+        var attempts = 0
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in
+            attempts += 1
+            return attempts == 1 ? self.noConnection : self.listed(self.freshLineup)
+        }, snackbar: snackbar)
+        await viewModel.refresh()
+
+        snackbar.performAction()
+        await waitUntil { playerIds(viewModel) == ["p4", "p1"] }
+
+        #expect(playerIds(viewModel) == ["p4", "p1"])
+    }
+
+    @Test func aPullWhileNoClubIsChosenDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(refreshPlayers: { _ in refreshes += 1; return self.listed(self.freshLineup) }, analytics: analytics)
+
+        await viewModel.refresh()
+
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+    }
+
+    @Test func aPullWhileLoadingDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, _) = AsyncStream<Void>.makeStream()
+        let viewModel = await chooseClub(await chooseAssociation(makeViewModel(
+            loadPlayers: { _ in
+                for await _ in gate { break }
+                return self.listed(self.lineup)
+            },
+            refreshPlayers: { _ in refreshes += 1; return self.listed(self.freshLineup) },
+            analytics: analytics
+        )))
+        for _ in 0..<20 { await Task.yield() }
+        #expect(viewModel.uiState.list == .loading)
+
+        await viewModel.refresh()
+
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+    }
+
+    @Test func aPullOnTheErrorStateDoesNothing() async {
+        var refreshes = 0
+        let snackbar = SnackbarController()
+        let viewModel = await loadedViewModel(
+            loadPlayers: { _ in self.unavailable },
+            refreshPlayers: { _ in refreshes += 1; return self.listed(self.freshLineup) },
+            snackbar: snackbar
+        )
+        #expect(viewModel.uiState.list == .error)
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState.list == .error)
+        #expect(refreshes == 0)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aPullOnAClubWithoutTeamsDoesNothing() async {
+        var refreshes = 0
+        let viewModel = await loadedViewModel(
+            loadPlayers: { _ in self.noTeams },
+            refreshPlayers: { _ in refreshes += 1; return self.listed(self.freshLineup) }
+        )
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState.list == .noTeams)
+        #expect(refreshes == 0)
+    }
+
+    @Test func aSecondPullWhileOneRunsIsIgnored() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in
+            refreshes += 1
+            for await _ in gate { break }
+            return self.listed(self.freshLineup)
+        }, analytics: analytics)
+
+        let first = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+        await viewModel.refresh()
+        open.yield()
+        await first.value
+
+        #expect(refreshes == 1)
+        #expect(pulls(analytics).count == 1)
+    }
+
+    @Test func aPullThatFinishesAfterAnotherClubWasChosenDoesNotReplaceItsList() async {
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = await loadedViewModel(refreshPlayers: { _ in
+            for await _ in gate { break }
+            return self.listed(self.freshLineup)
+        })
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        viewModel.onAction(.clubRowClicked)
+        viewModel.onAction(.sheetEntryClicked(id: "c2"))
+        await waitUntil { viewModel.uiState.list != .loading }
+        open.yield()
+        await pull.value
+
+        #expect(viewModel.uiState.clubName == "Zebra TTC")
+        #expect(playerIds(viewModel) == ["p1", "p2"])
+    }
+
     private func makeViewModel(
         mode: PlayersMode = .browse,
         source: String = AnalyticsSource.home,
         loadAssociations: (() async throws -> DataResult)? = nil,
         loadClubs: ((String) async throws -> DataResult)? = nil,
         loadPlayers: ((String) async throws -> DataResult)? = nil,
+        refreshPlayers: ((String) async throws -> DataResult)? = nil,
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         setMyPlayer: @escaping (String) async throws -> Void = { _ in },
+        isFavoritePlayer: @escaping (String) async -> Bool = { _ in false },
+        addFavorite: @escaping (Favorite) async throws -> Void = { _ in },
         setMyClub: @escaping (String) async throws -> Void = { _ in },
         snackbar: SnackbarController? = nil,
         analytics: any AnalyticsTracker = NoOpAnalyticsTracker()
@@ -363,8 +630,11 @@ struct PlayersViewModelTests {
             loadAssociations: loadAssociations ?? { self.success(self.associations) },
             loadClubs: loadClubs ?? { _ in self.success(self.clubs) },
             loadPlayers: loadPlayers ?? { _ in self.listed(self.lineup) },
+            refreshPlayers: refreshPlayers ?? { _ in self.unavailable },
             rememberPlayer: rememberPlayer,
             setMyPlayer: setMyPlayer,
+            isFavoritePlayer: isFavoritePlayer,
+            addFavorite: addFavorite,
             setMyClub: setMyClub,
             snackbar: snackbar ?? SnackbarController(),
             analytics: analytics

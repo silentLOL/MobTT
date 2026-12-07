@@ -91,6 +91,6 @@ class LicensesViewModelTest {
     fun reportsTheScreenView() = runTest {
         viewModel { TWO_LIBRARIES }
 
-        assertEquals(listOf(LoggedEvent("screen_view", mapOf("screen" to "licenses"))), analytics.events)
+        assertEquals(listOf(LoggedEvent("screen_view", mapOf("firebase_screen" to "licenses", "firebase_screen_class" to "licenses"))), analytics.events)
     }
 }

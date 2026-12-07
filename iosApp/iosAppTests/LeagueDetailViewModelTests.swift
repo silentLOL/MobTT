@@ -50,7 +50,7 @@ struct LeagueDetailViewModelTests {
         #expect(detail.standings.isEmpty)
     }
 
-    @Test func theLeagueOpensOnTheStandingsAndLoadsNoOtherTab() async {
+    @Test func theLeagueOpensOnTheFixturesAndLoadsNoOtherTab() async {
         var fixtureLoads = 0
         var rankingLoads = 0
         let viewModel = makeViewModel(
@@ -70,8 +70,8 @@ struct LeagueDetailViewModelTests {
             Issue.record("Expected content")
             return
         }
-        #expect(detail.selectedTab == .standings)
-        #expect(fixtureLoads == 0)
+        #expect(detail.selectedTab == .fixtures)
+        #expect(fixtureLoads == 1)
         #expect(rankingLoads == 0)
     }
 
@@ -84,7 +84,6 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.tabSelected(.fixtures))
         await settleFixtures(viewModel)
         viewModel.onAction(.tabSelected(.standings))
         viewModel.onAction(.tabSelected(.fixtures))
@@ -115,7 +114,7 @@ struct LeagueDetailViewModelTests {
         viewModel.loadIfNeeded()
         await settle(viewModel)
 
-        viewModel.onAction(.tabSelected(.standings))
+        viewModel.onAction(.tabSelected(.fixtures))
 
         #expect(analytics.events.isEmpty)
     }
@@ -578,7 +577,7 @@ struct LeagueDetailViewModelTests {
         viewModel.onAction(.teamClicked(teamId: "t1"))
 
         #expect(analytics.events == [
-            LoggedEvent("screen_view", ["screen": "league_detail"]),
+            LoggedEvent("screen_view", ["firebase_screen": "league_detail", "firebase_screen_class": "league_detail"]),
             LoggedEvent("detail_opened", ["kind": "team", "id": "t1", "from": "league_detail"]),
         ])
     }
@@ -687,6 +686,236 @@ struct LeagueDetailViewModelTests {
         )
     }
 
+    // MARK: Refresh
+
+    private func standings(_ count: Int) -> DataResult {
+        DataResultSuccess(value: LeagueDetail(
+            league: League(id: "l1", name: "Liga"),
+            standings: (1...count).map { Standing(position: Int32($0), teamId: "t\($0)", teamName: "Team \($0)", played: 2, points: 4) }
+        ))
+    }
+
+    private func content(_ viewModel: LeagueDetailViewModel) -> LeagueDetailUi? {
+        if case .content(let detail) = viewModel.uiState { detail } else { nil }
+    }
+
+    private func pulls(_ analytics: RecordingAnalyticsTracker) -> [LoggedEvent] {
+        analytics.events.filter { $0.name == "pull_to_refresh" }
+    }
+
+    private func loaded(_ viewModel: LeagueDetailViewModel) async {
+        viewModel.loadIfNeeded()
+        await settle(viewModel)
+    }
+
+    @Test func aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() async {
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false, refreshDetail: { _ in
+            for await _ in gate { break }
+            return self.standings(3)
+        }) { _ in self.standings(2) }
+        await loaded(viewModel)
+
+        let pull = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(content(viewModel)?.isRefreshing == true)
+        #expect(content(viewModel)?.standings.count == 2)
+        open.yield()
+        await pull.value
+
+        #expect(content(viewModel)?.isRefreshing == false)
+        #expect(content(viewModel)?.standings.count == 3)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league_detail", "result": "success"])])
+    }
+
+    @Test func aPullRefreshesOnlyThePagesAlreadyOpened() async {
+        var fixtureRefreshes = 0
+        var rankingRefreshes = 0
+        let viewModel = makeViewModel(
+            refreshRanking: { _ in
+                rankingRefreshes += 1
+                return DataResultSuccess(value: NSArray())
+            },
+            refreshFixtures: { _ in
+                fixtureRefreshes += 1
+                return DataResultSuccess(value: [self.fixture("fresh", home: "t1", away: "t2")] as NSArray)
+            }
+        ) { _ in self.twoTeamLeague() }
+        await loaded(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.visibleFixtures.map(\.id) == ["fresh"])
+        #expect(fixtureRefreshes == 1)
+        #expect(rankingRefreshes == 0)
+    }
+
+    @Test func aPullRefreshesTheRankingOnceItIsLoaded() async {
+        var fixtureRefreshes = 0
+        let viewModel = makeViewModel(
+            refreshRanking: { _ in DataResultSuccess(value: [PlayerRankingRow(ranked: self.ranked("p1", "Anna", rank: 1), teamName: "One")] as NSArray) },
+            refreshFixtures: { _ in
+                fixtureRefreshes += 1
+                return DataResultSuccess(value: NSArray())
+            }
+        ) { _ in self.twoTeamLeague() }
+        await loaded(viewModel)
+        viewModel.onAction(.tabSelected(.ranking))
+        await settleRanking(viewModel)
+
+        await viewModel.refresh()
+
+        guard case .loaded(let rows) = content(viewModel)?.ranking else {
+            Issue.record("Expected the ranking")
+            return
+        }
+        #expect(rows.map(\.name) == ["Anna"])
+        #expect(fixtureRefreshes == 1)
+    }
+
+    @Test func aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false, refreshDetail: { _ in self.offline }, snackbar: snackbar) { _ in self.standings(2) }
+        await loaded(viewModel)
+        await settleFixtures(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.noConnection(onRetry: {})])
+        #expect(analytics.events.filter { $0.name == "no_connection_shown" }.count == 1)
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league_detail", "result": "failure"])])
+    }
+
+    @Test func aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() async {
+        let snackbar = SnackbarController()
+        let analytics = RecordingAnalyticsTracker()
+        let viewModel = makeViewModel(
+            analytics: analytics,
+            reportsScreenView: false,
+            refreshDetail: { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) },
+            snackbar: snackbar
+        ) { _ in self.standings(2) }
+        await loaded(viewModel)
+        await settleFixtures(viewModel)
+        let before = content(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel) == before)
+        #expect(snackbar.messages == [.refreshFailed()])
+        #expect(!analytics.events.contains { $0.name == "no_connection_shown" })
+        #expect(pulls(analytics) == [LoggedEvent("pull_to_refresh", ["screen": "league_detail", "result": "failure"])])
+    }
+
+    @Test func aFailedPageKeepsTheOldDataOfEveryPage() async {
+        let viewModel = makeViewModel(
+            refreshFixtures: { _ in self.offline },
+            refreshDetail: { _ in self.standings(3) }
+        ) { _ in self.standings(2) }
+        await loaded(viewModel)
+        viewModel.onAction(.tabSelected(.fixtures))
+        await settleFixtures(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.standings.count == 2)
+    }
+
+    @Test func theOfflineSnackbarOfAPullPullsAgain() async {
+        let snackbar = SnackbarController()
+        var attempts = 0
+        let viewModel = makeViewModel(refreshDetail: { _ in
+            attempts += 1
+            return attempts == 1 ? self.offline : self.standings(3)
+        }, snackbar: snackbar) { _ in self.standings(2) }
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        snackbar.messages.first?.onAction?()
+        for _ in 0..<100 where content(viewModel)?.standings.count != 3 { await Task.yield() }
+
+        #expect(content(viewModel)?.standings.count == 3)
+    }
+
+    @Test func aPullWhileLoadingDoesNothing() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, _) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false, refreshDetail: { _ in
+            refreshes += 1
+            return self.standings(3)
+        }) { _ in
+            for await _ in gate { break }
+            return self.standings(2)
+        }
+        viewModel.loadIfNeeded()
+        for _ in 0..<20 { await Task.yield() }
+        #expect(viewModel.uiState == .loading)
+
+        await viewModel.refresh()
+
+        #expect(refreshes == 0)
+        #expect(pulls(analytics).isEmpty)
+    }
+
+    @Test func aPullOnTheErrorScreenDoesNothing() async {
+        var refreshes = 0
+        let snackbar = SnackbarController()
+        let viewModel = makeViewModel(refreshDetail: { _ in
+            refreshes += 1
+            return self.standings(3)
+        }, snackbar: snackbar) { _ in DataResultUnavailable(error: DataUnavailable(message: "down", cause: nil)) }
+        await loaded(viewModel)
+
+        await viewModel.refresh()
+
+        #expect(viewModel.uiState == .error)
+        #expect(refreshes == 0)
+        #expect(snackbar.messages.isEmpty)
+    }
+
+    @Test func aSecondPullWhileOneRunsIsIgnored() async {
+        var refreshes = 0
+        let analytics = RecordingAnalyticsTracker()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let viewModel = makeViewModel(analytics: analytics, reportsScreenView: false, refreshDetail: { _ in
+            refreshes += 1
+            for await _ in gate { break }
+            return self.standings(3)
+        }) { _ in self.standings(2) }
+        await loaded(viewModel)
+
+        let first = Task { await viewModel.refresh() }
+        for _ in 0..<50 { await Task.yield() }
+        await viewModel.refresh()
+        open.yield()
+        await first.value
+
+        #expect(refreshes == 1)
+        #expect(pulls(analytics).count == 1)
+    }
+
+    @Test func aFailedPullCanBePulledAgainAtOnce() async {
+        var attempts = 0
+        let viewModel = makeViewModel(refreshDetail: { _ in
+            attempts += 1
+            return attempts == 1 ? self.offline : self.standings(3)
+        }) { _ in self.standings(2) }
+        await loaded(viewModel)
+        await viewModel.refresh()
+
+        await viewModel.refresh()
+
+        #expect(content(viewModel)?.standings.count == 3)
+    }
+
     private func makeViewModel(
         highlightTeamId: String? = nil,
         openedFromTeamId: String? = nil,
@@ -699,6 +928,9 @@ struct LeagueDetailViewModelTests {
         rememberPlayer: @escaping (Player) async throws -> Void = { _ in },
         loadRanking: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
         loadFixtures: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
+        refreshRanking: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
+        refreshFixtures: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: NSArray()) },
+        refreshDetail: @escaping (String) async throws -> DataResult = { _ in DataResultSuccess(value: LeagueDetail(league: League(id: "l1", name: "Liga"), standings: [])) },
         snackbar: SnackbarController? = nil,
         loadDetail: @escaping (String) async throws -> DataResult
     ) -> LeagueDetailViewModel {
@@ -709,6 +941,9 @@ struct LeagueDetailViewModelTests {
             loadDetail: loadDetail,
             loadFixtures: loadFixtures,
             loadRanking: loadRanking,
+            refreshDetail: refreshDetail,
+            refreshFixtures: refreshFixtures,
+            refreshRanking: refreshRanking,
             observeUserContext: observeUserContext,
             rememberPlayer: rememberPlayer,
             snackbar: snackbar ?? SnackbarController(),

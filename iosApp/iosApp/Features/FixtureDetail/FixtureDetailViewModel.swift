@@ -14,6 +14,8 @@ final class FixtureDetailViewModel {
     var events: AsyncStream<FixtureDetailEvent> { eventStream.stream }
 
     private let loadDetail: (String) async throws -> DataResult
+    private let refreshDetail: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let sharingEnabled: Bool
     @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let snackbar: SnackbarController
@@ -23,6 +25,7 @@ final class FixtureDetailViewModel {
     init(
         fixtureId: String,
         loadDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadFixtureDetail(fixtureId: $0) },
+        refreshDetail: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshFixtureDetail(fixtureId: $0) },
         sharingEnabled: Bool = KoinHelper.shared.isFixtureSharingEnabled(),
         linkTo: @escaping (String) -> String? = { KoinHelper.shared.fixtureLink(fixtureId: $0) },
         snackbar: SnackbarController = .shared,
@@ -30,11 +33,13 @@ final class FixtureDetailViewModel {
     ) {
         self.fixtureId = fixtureId
         self.loadDetail = loadDetail
+        self.refreshDetail = refreshDetail
         self.sharingEnabled = sharingEnabled
         self.linkTo = linkTo
         self.snackbar = snackbar
         self.analytics = analytics
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: AnalyticsScreen.fixtureDetail)
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.fixtureDetail, analytics: analytics, snackbar: snackbar)
     }
 
     /// Reports the screen view, once per screen.
@@ -61,6 +66,41 @@ final class FixtureDetailViewModel {
         case .venueClicked:
             openVenue()
         }
+    }
+
+    /// A Refresh of the Fixture and its Matches, bypassing the cache. A failed read keeps everything as it was. Loading
+    /// and the error state ignore a pull, and so does a Refresh that is already running. Returns when the Refresh is
+    /// over, so the native spinner ends then.
+    func refresh() async {
+        guard case .content = uiState else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.setRefreshing(refreshing) },
+            work: { [weak self] in await self?.readFreshData() ?? .failed }
+        )
+    }
+
+    private func setRefreshing(_ refreshing: Bool) {
+        guard case .content(var detail) = uiState else { return }
+        detail.isRefreshing = refreshing
+        uiState = .content(detail)
+    }
+
+    private func readFreshData() async -> RefreshOutcome {
+        let result: DataResult
+        do {
+            result = try await refreshDetail(fixtureId)
+        } catch {
+            // Only cancellation can throw, and the Refresh is lost with it.
+            return .failed
+        }
+        if let failure = result.refreshFailure { return failure }
+        guard case .success(let success) = onEnum(of: result), let fresh = success.value as? FixtureDetail else { return .failed }
+        guard case .content(let current) = uiState else { return .refreshed }
+        var next = fresh.toUi(canShare: sharingEnabled)
+        next.isRefreshing = current.isRefreshing
+        uiState = .content(next)
+        return .refreshed
     }
 
     private func openVenue() {

@@ -3,6 +3,8 @@ package at.stefanirndorfer.mobtt.feature.club.impl.presentation.fixturedetail.mo
 sealed interface FixtureDetailAction {
     data object RetryClicked : FixtureDetailAction
 
+    data object RefreshRequested : FixtureDetailAction
+
     data class TeamClicked(val teamId: String) : FixtureDetailAction
 
     data object ShareClicked : FixtureDetailAction

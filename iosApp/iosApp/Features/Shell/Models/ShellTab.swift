@@ -15,6 +15,16 @@ enum ShellTab: Hashable, CaseIterable {
         }
     }
 
+    /// The `screen` value the main tab is reported with.
+    var analyticsScreen: String {
+        switch self {
+        case .home: AnalyticsScreen.home
+        case .league: AnalyticsScreen.league
+        case .club: AnalyticsScreen.club
+        case .players: AnalyticsScreen.players
+        }
+    }
+
     var label: LocalizedStringResource {
         switch self {
         case .home: "core_tab_home_label"

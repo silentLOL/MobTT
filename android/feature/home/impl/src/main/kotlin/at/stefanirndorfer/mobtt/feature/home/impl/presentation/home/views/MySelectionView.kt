@@ -23,6 +23,7 @@ import at.stefanirndorfer.mobtt.designsystem.ui.components.BatHeroPill
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatPrimaryButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatSecondaryButton
 import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.HomeSelectionUi
+import at.stefanirndorfer.mobtt.feature.home.impl.presentation.home.models.NextFixtureLineUi
 
 @Composable
 fun MySelectionView(
@@ -32,6 +33,7 @@ fun MySelectionView(
     onPlayerClick: (String) -> Unit,
     onClubClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    nextFixture: NextFixtureLineUi = NextFixtureLineUi.Hidden,
 ) {
     when (selection) {
         HomeSelectionUi.None -> ChoosePromptView(onChoosePlayerClick, onChooseClubClick, modifier)
@@ -42,6 +44,7 @@ fun MySelectionView(
             detail = "${selection.clubName} • ${selection.associationName}",
             kind = stringResource(R.string.home_favorite_kind_player),
             onClick = { onPlayerClick(selection.playerId) },
+            nextFixture = nextFixture,
             modifier = modifier,
         )
         is HomeSelectionUi.Club -> HeroView(
@@ -50,6 +53,7 @@ fun MySelectionView(
             detail = selection.associationName,
             kind = stringResource(R.string.home_favorite_kind_club),
             onClick = { onClubClick(selection.clubId) },
+            nextFixture = nextFixture,
             modifier = modifier,
         )
     }
@@ -62,29 +66,35 @@ private fun HeroView(
     detail: String,
     kind: String,
     onClick: () -> Unit,
+    nextFixture: NextFixtureLineUi,
     modifier: Modifier = Modifier,
 ) {
     val description = listOf(kind, name, detail).joinToString()
-    BatHeroCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = BatDesign.sizing.minTouchTarget)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
-            BatHeroPill(text = overline)
-            Text(
-                text = name,
-                color = BatDesign.colors.onHero,
-                style = BatDesign.typography.display,
-            )
-            Text(
-                text = detail,
-                color = BatDesign.colors.onHero,
-                style = BatDesign.typography.body,
-            )
+    // The Next Fixture panel is attached to the card's bottom edge, so the two read as one card; with no panel the card is whole.
+    Column(modifier = modifier.fillMaxWidth()) {
+        BatHeroCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = BatDesign.sizing.minTouchTarget)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            attachedBelow = nextFixture != NextFixtureLineUi.Hidden,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
+                BatHeroPill(text = overline)
+                Text(
+                    text = name,
+                    color = BatDesign.colors.onHero,
+                    style = BatDesign.typography.display,
+                )
+                Text(
+                    text = detail,
+                    color = BatDesign.colors.onHero,
+                    style = BatDesign.typography.body,
+                )
+            }
         }
+        HeroNextFixturePanelView(line = nextFixture, onClick = onClick)
     }
 }
 

@@ -82,4 +82,16 @@ class XttvLeagueRepositoryTest {
         assertFailsWith<DataUnavailable> { repository.getLeague("70") }
         assertFailsWith<DataUnavailable> { repository.getStandings("70") }
     }
+
+    @Test
+    fun forcedStandingsAskXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+        repository.getStandings("70")
+        repository.getStandings("70", forceRefresh = true)
+
+        assertEquals(2, xttv.requests.count { it == XttvSamples.STANDINGS_70_URL })
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getStandings("70", forceRefresh = true) }
+    }
 }

@@ -124,4 +124,16 @@ class XttvPlayerRepositoryTest {
 
         assertEquals(listOf("27808", null), recorded.getPlayerRanking("70").map { it.ratingsCentralId })
     }
+
+    @Test
+    fun aForcedRankingAsksXttvAgainAndAFailedOneThrowsInsteadOfServingStale() = runTest {
+        repository.getPlayerRanking("70")
+        repository.getPlayerRanking("70", forceRefresh = true)
+
+        assertEquals(listOf(STANDINGS_70_URL, STANDINGS_70_URL), xttv.requests)
+
+        xttv.failing = true
+
+        assertFailsWith<DataUnavailable> { repository.getPlayerRanking("70", forceRefresh = true) }
+    }
 }

@@ -16,4 +16,7 @@ sealed interface PlayersAction {
     data class PlayerClicked(val playerId: String) : PlayersAction
 
     data object RetryClicked : PlayersAction
+
+    /** The user pulled the loaded list down to Refresh it. */
+    data object RefreshRequested : PlayersAction
 }

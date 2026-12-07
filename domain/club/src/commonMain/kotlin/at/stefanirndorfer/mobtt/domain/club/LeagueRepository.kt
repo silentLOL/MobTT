@@ -6,5 +6,5 @@ interface LeagueRepository {
     suspend fun getLeagues(associationId: String): List<League>
 
     /** Ordered by [Standing.position]. */
-    suspend fun getStandings(leagueId: String): List<Standing>
+    suspend fun getStandings(leagueId: String, forceRefresh: Boolean = false): List<Standing>
 }

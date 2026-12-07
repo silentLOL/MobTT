@@ -23,7 +23,7 @@ private class Rankings(
 
     override suspend fun getLeaguePlayers(leagueId: String): List<Player> = emptyList()
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> {
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> {
         asked += leagueId
         if (leagueId in failing) {
             throw DataUnavailable("XTTV unreachable")
@@ -33,7 +33,7 @@ private class Rankings(
 }
 
 private class Histories(val byId: Map<String, RatingHistory>) : RatingHistoryRepository {
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory = byId[ratingsCentralId] ?: throw DataUnavailable("Ratings Central unreachable")
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory = byId[ratingsCentralId] ?: throw DataUnavailable("Ratings Central unreachable")
 }
 
 class RatingHistoryTest {

@@ -4,10 +4,12 @@ import at.stefanirndorfer.mobtt.core.analytics.LoggedEvent
 import at.stefanirndorfer.mobtt.core.analytics.RecordingAnalyticsTracker
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarController
 import at.stefanirndorfer.mobtt.core.ui.snackbar.SnackbarMessage
+import at.stefanirndorfer.mobtt.domain.club.Club
 import at.stefanirndorfer.mobtt.domain.club.GetClubOverviewUseCase
 import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationClubsUseCase
 import at.stefanirndorfer.mobtt.domain.club.ListAssociationsUseCase
+import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
 import at.stefanirndorfer.mobtt.domain.user.Favorite
 import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
@@ -18,6 +20,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.FakeClubData
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.models.ClubAction
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.models.ClubSource
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.club.models.ClubUiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -211,12 +214,186 @@ class ClubViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "club")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "club", "firebase_screen_class" to "club")),
                 LoggedEvent("favorite_toggled", mapOf("kind" to "club", "enabled" to "true")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "club")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "club")),
             ),
             analytics.events,
         )
+    }
+
+    private fun ClubViewModel.pull() = onAction(ClubAction.RefreshRequested)
+
+    private fun ClubViewModel.content() = assertIs<ClubUiState.Content>(uiState.value)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedClubGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isRefreshing)
+        assertEquals(before.overview, viewModel.content().overview)
+        gate.complete(Unit)
+        assertFalse(viewModel.content().isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "club", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheOldDataWithTheFreshData() = runTest {
+        val viewModel = viewModel()
+
+        data.club = Club("c1", "TTC Olympic Linz", "a1")
+        data.teams = data.teams + Team("t2", "Olympic 2", "c1", "l1")
+        viewModel.pull()
+
+        assertEquals("TTC Olympic Linz", viewModel.content().overview.club.name)
+        assertEquals(listOf("t1", "t2"), viewModel.content().overview.teams.map { it.team.id })
+    }
+
+    @Test
+    fun aPullReadsTheClubItsLineupsAndItsLeagueFromXttvAgain() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        // The Club, the lineup of its one Team, and that Team's League standings and Fixtures.
+        assertEquals(4, data.forcedReads)
+    }
+
+    @Test
+    fun aPullKeepsTheFavoriteStar() = runTest {
+        data.favorites.value = setOf(Favorite.Club("c1"))
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isFavorite)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "club", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "club", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aFailedPullCanBePulledAgainAtOnce() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        viewModel.pull()
+        assertFalse(viewModel.content().isRefreshing)
+
+        data.unavailable = false
+        data.club = Club("c1", "TTC Olympic Linz", "a1")
+        viewModel.pull()
+
+        assertEquals("TTC Olympic Linz", viewModel.content().overview.club.name)
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.club = Club("c1", "TTC Olympic Linz", "a1")
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals("TTC Olympic Linz", viewModel.content().overview.club.name)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        data.standingsGate = CompletableDeferred()
+        val viewModel = viewModel()
+        assertEquals(ClubUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheErrorScreenDoesNothing() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(ClubUiState.Error, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnThePickerDoesNothing() = runTest {
+        val viewModel = viewModel(ClubSource.Mine)
+
+        viewModel.pull()
+
+        assertIs<ClubUiState.NoClub>(viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val viewModel = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedClubGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(4, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun retryAfterAPullReloadsFromTheCache() = runTest {
+        val viewModel = viewModel()
+        data.club = Club("c1", "TTC Olympic Linz", "a1")
+        viewModel.pull()
+
+        data.club = Club("c1", "TTC Olympic", "a1")
+        viewModel.onAction(ClubAction.RetryClicked)
+
+        assertEquals("TTC Olympic", viewModel.content().overview.club.name)
     }
 }

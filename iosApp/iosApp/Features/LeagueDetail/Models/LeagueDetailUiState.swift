@@ -36,8 +36,8 @@ struct PlayerRankingRowUi: Identifiable, Equatable {
 
 /// The pages of the League screen, in the order of the tab strip.
 enum LeagueDetailTab: CaseIterable, Equatable {
-    case standings
     case fixtures
+    case standings
     case ranking
 }
 
@@ -51,7 +51,7 @@ struct LeagueDetailUi: Equatable {
     let leagueName: String
     let standings: [StandingRowUi]
     /// The League opens on the standings; Fixtures and ranking load the first time their tab is selected.
-    var selectedTab = LeagueDetailTab.standings
+    var selectedTab = LeagueDetailTab.fixtures
     var fixtures = SectionUiState<[FixtureRowUi]>.loading
     /// The Fixtures can only be narrowed to a Team when one is highlighted.
     var canFilterToTeam = false
@@ -65,11 +65,16 @@ struct LeagueDetailUi: Equatable {
     var ranking = SectionUiState<[PlayerRankingRowUi]>.loading
     /// Marks My Player in the ranking.
     var myPlayerId: String?
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 
     /// Sharing is on and at least one Team is in the table, so never while loading, failed or empty.
     var canShare: Bool { shareEnabled && !standings.isEmpty }
 
     func isMyPlayer(_ playerId: String) -> Bool { playerId == myPlayerId }
+
+    /// Whether the Team is the highlighted one, read off the standings that mark it.
+    func isThisTeam(_ teamId: String) -> Bool { standings.contains { $0.id == teamId && $0.isThisTeam } }
 
     /// The user's choice, else Upcoming, or Played when the League has played Fixtures and none left to play.
     var shownFixtureList: LeagueFixtureList {

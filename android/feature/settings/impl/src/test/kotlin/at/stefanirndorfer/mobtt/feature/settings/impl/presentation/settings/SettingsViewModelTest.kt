@@ -59,7 +59,7 @@ private class FakeData :
 
     var unavailable = false
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (unavailable) {
             throw DataUnavailable("XTTV is unavailable")
         }
@@ -88,7 +88,7 @@ private class FakeData :
 
     override suspend fun getLeagues(associationId: String): List<League> = listOf(League("l1", "1. Landesliga"))
 
-    override suspend fun getStandings(leagueId: String): List<Standing> = emptyList()
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean): List<Standing> = emptyList()
 
     override suspend fun getPlayer(id: String): Player? = players.firstOrNull { it.id == id }
 
@@ -279,7 +279,7 @@ class SettingsViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "settings")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "settings", "firebase_screen_class" to "settings")),
                 LoggedEvent("setting_changed", mapOf("setting" to "appearance", "value" to "dark")),
                 LoggedEvent("consent_changed", mapOf("enabled" to "true", "source" to "settings")),
             ),

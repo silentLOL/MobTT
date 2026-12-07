@@ -18,6 +18,7 @@ sealed interface PlayerDetailUiState {
     /**
      * The Player is known, so the screen draws at once. [club] and [teams] load on their own; a loaded [club] is null
      * when XTTV no longer resolves the Club. The stat row rides on [teams]. [ratingHistory] is null while hidden; [ratingInfoShown] while its explanation is open.
+     * [isRefreshing] is whether the user's pull to refresh is running: the content stays and only the native spinner shows.
      */
     data class Content(
         val player: Player,
@@ -26,6 +27,7 @@ sealed interface PlayerDetailUiState {
         val teams: SectionUi<PlayerTeams> = SectionUi.Loading,
         val ratingHistory: RatingHistorySectionUi? = null,
         val ratingInfoShown: Boolean = false,
+        val isRefreshing: Boolean = false,
     ) : PlayerDetailUiState
 }
 

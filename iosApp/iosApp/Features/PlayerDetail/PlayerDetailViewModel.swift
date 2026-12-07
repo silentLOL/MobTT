@@ -26,6 +26,10 @@ final class PlayerDetailViewModel {
     @ObservationIgnored private let linkTo: (String) -> String?
     @ObservationIgnored private let loadRatingsCentralId: (String, [String]) async throws -> DataResult
     @ObservationIgnored private let loadRatingHistory: (String) async throws -> DataResult
+    @ObservationIgnored private let refreshClub: (Player) async throws -> DataResult
+    @ObservationIgnored private let refreshTeams: (Player) async throws -> DataResult
+    @ObservationIgnored private let refreshRatingHistory: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let ratingExplanationUrl: URL?
     @ObservationIgnored private let observeFavorites: any AsyncSequence<Set<AnyHashable>, Never>
@@ -47,6 +51,9 @@ final class PlayerDetailViewModel {
         linkTo: @escaping (String) -> String? = { KoinHelper.shared.playerLink(playerId: $0) },
         loadRatingsCentralId: @escaping (String, [String]) async throws -> DataResult = { try await KoinHelper.shared.loadRatingsCentralId(playerId: $0, leagueIds: $1) },
         loadRatingHistory: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.loadRatingHistory(ratingsCentralId: $0) },
+        refreshClub: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.refreshPlayerClub(player: $0) },
+        refreshTeams: @escaping (Player) async throws -> DataResult = { try await KoinHelper.shared.refreshPlayerTeams(player: $0) },
+        refreshRatingHistory: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshRatingHistory(ratingsCentralId: $0) },
         now: @escaping () -> Date = Date.init,
         ratingExplanationUrl: URL? = URL(string: KoinHelper.shared.ratingHistoryExplanationUrl()),
         observeFavorites: any AsyncSequence<Set<AnyHashable>, Never> = KoinHelper.shared.getObserveFavoritesUseCase().invoke(),
@@ -65,6 +72,10 @@ final class PlayerDetailViewModel {
         self.linkTo = linkTo
         self.loadRatingsCentralId = loadRatingsCentralId
         self.loadRatingHistory = loadRatingHistory
+        self.refreshClub = refreshClub
+        self.refreshTeams = refreshTeams
+        self.refreshRatingHistory = refreshRatingHistory
+        self.refresher = PullToRefreshRunner(screen: AnalyticsScreen.playerDetail, analytics: analytics, snackbar: snackbar)
         self.now = now
         self.ratingExplanationUrl = ratingExplanationUrl
         self.observeFavorites = observeFavorites
@@ -141,6 +152,58 @@ final class PlayerDetailViewModel {
             updateContent {
                 $0.ratingHistory?.span = span
                 $0.ratingHistory?.since = firstDay(of: span)
+            }
+        }
+    }
+
+    /// A Refresh of the Club, the Teams and the Rating history that have loaded, bypassing the cache. Sections still
+    /// loading or unavailable are left alone, and a failed read keeps everything as it was. The Player comes from the
+    /// picked Players on this device, so it is not read again. Loading and the unavailable state ignore a pull, and so
+    /// does a Refresh that is already running. Returns when the Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard case .content = uiState else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.updateContent { $0.isRefreshing = refreshing } },
+            work: { [weak self] in await self?.readFreshData() ?? .failed }
+        )
+    }
+
+    private func readFreshData() async -> RefreshOutcome {
+        guard let player, case .content(let detail) = uiState else { return .failed }
+        let refreshClub: ((Player) async throws -> DataResult)?
+        if case .loaded = detail.club { refreshClub = self.refreshClub } else { refreshClub = nil }
+        let refreshTeams: ((Player) async throws -> DataResult)?
+        if case .loaded = detail.teams { refreshTeams = self.refreshTeams } else { refreshTeams = nil }
+        let refreshHistory: ((String) async throws -> DataResult)?
+        let historyId: String
+        if let ratingsCentralId, let history = detail.ratingHistory?.history, case .loaded = history {
+            refreshHistory = refreshRatingHistory
+            historyId = ratingsCentralId
+        } else {
+            refreshHistory = nil
+            historyId = ""
+        }
+        async let clubRead = FreshRead(refreshClub, player)
+        async let teamsRead = FreshRead(refreshTeams, player)
+        async let historyRead = FreshRead(refreshHistory, historyId)
+        let (club, teams, history) = await (clubRead, teamsRead, historyRead)
+        let outcome = [club, teams, history].compactMap(\.failure).combined
+        guard outcome == .refreshed else { return outcome }
+        apply(club: club.result, teams: teams.result, history: history.result)
+        return .refreshed
+    }
+
+    private func apply(club: DataResult?, teams: DataResult?, history: DataResult?) {
+        updateContent { detail in
+            if let club, case .success(let success) = onEnum(of: club) {
+                detail.club = .loaded((success.value as? PlayerClub)?.toUi())
+            }
+            if let teams, case .success(let success) = onEnum(of: teams), let value = success.value as? PlayerTeams {
+                detail.teams = .loaded(value.toUi())
+            }
+            if let history, case .success(let success) = onEnum(of: history), detail.ratingHistory != nil {
+                detail.ratingHistory?.history = .loaded((success.value as? RatingHistory)?.toUi() ?? RatingHistoryUi(updates: []))
             }
         }
     }
@@ -316,6 +379,37 @@ final class PlayerDetailViewModel {
         } catch {
             // Only cancellation can throw now.
             return nil
+        }
+    }
+}
+
+/// One read of a Refresh: skipped for a section that has not loaded, and lost when it threw, which only a cancellation does.
+private enum FreshRead {
+    case skipped
+    case read(DataResult)
+    case lost
+
+    init<Argument>(_ load: ((Argument) async throws -> DataResult)?, _ argument: Argument) async {
+        guard let load else {
+            self = .skipped
+            return
+        }
+        do {
+            self = .read(try await load(argument))
+        } catch {
+            self = .lost
+        }
+    }
+
+    var result: DataResult? {
+        if case .read(let result) = self { result } else { nil }
+    }
+
+    var failure: RefreshOutcome? {
+        switch self {
+        case .skipped: nil
+        case .read(let result): result.refreshFailure
+        case .lost: .failed
         }
     }
 }

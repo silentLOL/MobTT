@@ -7,6 +7,9 @@ sealed interface FixtureDetailUiState {
 
     data object Error : FixtureDetailUiState
 
-    /** [canShare] is false until sharing Fixtures is switched on for this build. */
-    data class Content(val detail: FixtureDetail, val canShare: Boolean = false) : FixtureDetailUiState
+    /**
+     * [canShare] is false until sharing Fixtures is switched on for this build. [isRefreshing] is whether the user's
+     * pull to refresh is running: the content stays and only the native spinner shows.
+     */
+    data class Content(val detail: FixtureDetail, val canShare: Boolean = false, val isRefreshing: Boolean = false) : FixtureDetailUiState
 }

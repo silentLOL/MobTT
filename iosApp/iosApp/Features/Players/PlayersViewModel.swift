@@ -30,14 +30,19 @@ final class PlayersViewModel {
     private var associations: Loaded<[Choice]> = .idle
     private var clubs: Loaded<[Choice]> = .idle
     private var players: Loaded<ClubPlayers> = .idle
+    private var isRefreshing = false
 
     @ObservationIgnored private var sheetTask: Task<Void, Never>?
     @ObservationIgnored private var playersTask: Task<Void, Never>?
     @ObservationIgnored private let loadAssociations: () async throws -> DataResult
     @ObservationIgnored private let loadClubs: (String) async throws -> DataResult
     @ObservationIgnored private let loadPlayers: (String) async throws -> DataResult
+    @ObservationIgnored private let refreshPlayers: (String) async throws -> DataResult
+    @ObservationIgnored private let refresher: PullToRefreshRunner
     @ObservationIgnored private let rememberPlayer: (Player) async throws -> Void
     @ObservationIgnored private let setMyPlayer: (String) async throws -> Void
+    @ObservationIgnored private let isFavoritePlayer: (String) async -> Bool
+    @ObservationIgnored private let addFavorite: (Favorite) async throws -> Void
     @ObservationIgnored private let setMyClub: (String) async throws -> Void
     @ObservationIgnored private let snackbar: SnackbarController
     @ObservationIgnored private let analytics: any AnalyticsTracker
@@ -54,8 +59,16 @@ final class PlayersViewModel {
         loadAssociations: @escaping () async throws -> DataResult = { try await KoinHelper.shared.listAssociations() },
         loadClubs: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listAssociationClubs(associationId: $0) },
         loadPlayers: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.listClubPlayers(clubId: $0) },
+        refreshPlayers: @escaping (String) async throws -> DataResult = { try await KoinHelper.shared.refreshClubPlayers(clubId: $0) },
         rememberPlayer: @escaping (Player) async throws -> Void = { try await KoinHelper.shared.getRememberPlayerUseCase().invoke(player: $0) },
         setMyPlayer: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyPlayerUseCase().invoke(playerId: $0) },
+        isFavoritePlayer: @escaping (String) async -> Bool = { playerId in
+            for await favorites in KoinHelper.shared.getObserveFavoritesUseCase().invoke() {
+                return favorites.contains { ($0 as? FavoritePlayer)?.id == playerId }
+            }
+            return false
+        },
+        addFavorite: @escaping (Favorite) async throws -> Void = { try await KoinHelper.shared.getAddFavoriteUseCase().invoke(favorite: $0) },
         setMyClub: @escaping (String) async throws -> Void = { try await KoinHelper.shared.getSetMyClubUseCase().invoke(clubId: $0) },
         snackbar: SnackbarController = .shared,
         analytics: any AnalyticsTracker = AppAnalytics.tracker,
@@ -66,17 +79,21 @@ final class PlayersViewModel {
         self.loadAssociations = loadAssociations
         self.loadClubs = loadClubs
         self.loadPlayers = loadPlayers
+        self.refreshPlayers = refreshPlayers
         self.rememberPlayer = rememberPlayer
         self.setMyPlayer = setMyPlayer
+        self.isFavoritePlayer = isFavoritePlayer
+        self.addFavorite = addFavorite
         self.setMyClub = setMyClub
         self.snackbar = snackbar
         self.analytics = analytics
         let screen = switch mode {
         case .browse: AnalyticsScreen.players
-        case .myPlayer: AnalyticsScreen.choosePlayer
+        case .myPlayer, .favorite: AnalyticsScreen.choosePlayer
         case .myClub, .pickClub: AnalyticsScreen.chooseClub
         }
         self.screen = screen
+        self.refresher = PullToRefreshRunner(screen: screen, analytics: analytics, snackbar: snackbar)
         self.screenViews = ScreenViewReporter(tracker: analytics, screen: screen)
         self.searchEvents = SearchEvents(tracker: analytics, screen: screen, settle: searchSettle)
     }
@@ -93,7 +110,8 @@ final class PlayersViewModel {
             query: query,
             list: listUi,
             showsPlayers: mode.showsPlayers,
-            sheet: sheetKind.map { PlayersSheetUi(kind: $0, query: sheetQuery, content: sheetContent($0)) }
+            sheet: sheetKind.map { PlayersSheetUi(kind: $0, query: sheetQuery, content: sheetContent($0)) },
+            isRefreshing: isRefreshing
         )
     }
 
@@ -113,6 +131,39 @@ final class PlayersViewModel {
         case .playerClicked(let playerId, let name): openPlayer(playerId: playerId, name: name)
         case .retryClicked: if let club { loadClubPlayers(club) }
         }
+    }
+
+    /// A Refresh of the Club's Players, bypassing the cache. A failed read keeps the list as it was. Only a loaded list
+    /// responds to a pull; loading, the error, the empty states and a Refresh already running ignore it. Returns when
+    /// the Refresh is over, so the native spinner ends then.
+    func refresh() async {
+        guard let club, canRefresh else { return }
+        await refresher.run(
+            onRetry: { [weak self] in Task { await self?.refresh() } },
+            setRefreshing: { [weak self] refreshing in self?.isRefreshing = refreshing },
+            work: { [weak self] in await self?.readFreshPlayers(club: club) ?? .failed }
+        )
+    }
+
+    private var canRefresh: Bool {
+        if case .players = listUi { true } else { false }
+    }
+
+    private func readFreshPlayers(club: Choice) async -> RefreshOutcome {
+        let result: DataResult
+        do {
+            result = try await refreshPlayers(club.id)
+        } catch {
+            // Only a cancellation throws, and the Refresh did not finish.
+            return .failed
+        }
+        if let failure = result.refreshFailure { return failure }
+        guard case .success(let success) = onEnum(of: result), let fresh = success.value as? ClubPlayers else { return .failed }
+        // Another Club may have been chosen while the Refresh ran; its list is not this one.
+        if self.club?.id == club.id {
+            players = .ready(fresh)
+        }
+        return .refreshed
     }
 
     private var listUi: PlayersListUi {
@@ -240,6 +291,15 @@ final class PlayersViewModel {
                 guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil,
                       (try? await setMyPlayer(playerId)) != nil else { return }
                 analytics.myPlayerSelected(source: source)
+                eventStream.yield(.done)
+            } else if mode == .favorite {
+                // A failed save keeps the screen open so the Player can be tapped again. A Player who already is a Favorite only closes the flow.
+                guard (try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))) != nil else { return }
+                let favorite = FavoritePlayer(id: playerId)
+                if await !isFavoritePlayer(playerId) {
+                    guard (try? await addFavorite(favorite)) != nil else { return }
+                    analytics.favoriteToggled(kind: AnalyticsKind.player, id: playerId, enabled: true)
+                }
                 eventStream.yield(.done)
             } else {
                 try? await rememberPlayer(Player(id: playerId, name: name, clubId: club.id))

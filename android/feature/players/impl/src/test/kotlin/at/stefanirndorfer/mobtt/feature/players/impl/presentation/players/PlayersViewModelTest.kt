@@ -20,6 +20,10 @@ import at.stefanirndorfer.mobtt.domain.club.Team
 import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
 import at.stefanirndorfer.mobtt.domain.player.PlayerRepository
+import at.stefanirndorfer.mobtt.domain.user.AddFavoriteUseCase
+import at.stefanirndorfer.mobtt.domain.user.Favorite
+import at.stefanirndorfer.mobtt.domain.user.FavoritesRepository
+import at.stefanirndorfer.mobtt.domain.user.ObserveFavoritesUseCase
 import at.stefanirndorfer.mobtt.domain.user.RememberPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.SetMyPlayerUseCase
 import at.stefanirndorfer.mobtt.domain.user.UserSelection
@@ -28,11 +32,14 @@ import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.models
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.models.PlayersEvent
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.models.PlayersListUi
 import at.stefanirndorfer.mobtt.feature.players.impl.presentation.players.models.PlayersMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -41,20 +48,33 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private class FakeDirectory :
     ClubRepository,
     AssociationRepository,
     TeamRepository,
     PlayerRepository,
-    UserSelectionRepository {
+    UserSelectionRepository,
+    FavoritesRepository {
+    val favorites = MutableStateFlow<Set<Favorite>>(emptySet())
     var unavailable = false
     var offline = false
     val clubsWithoutTeams = mutableSetOf<String>()
     val remembered = mutableListOf<Player>()
     val saved = mutableListOf<UserSelection>()
+
+    /** How many reads asked XTTV again. */
+    var forcedReads = 0
+
+    /** While set, a forced read of the Club's Teams waits for it. */
+    var forcedTeamsGate: CompletableDeferred<Unit>? = null
+
+    /** The lineup of Club c1's Team. */
+    var lineupOfC1 = listOf(LineupPlayer("p2", "Zoe Zeller"), LineupPlayer("p1", "Anna Gruber", 1992))
 
     private val clubs = listOf(Club("c1", "TTC Olympic", "a1"), Club("c2", "Nussdorf TTC", "a1"), Club("c3", "Linz AG", "a2"))
 
@@ -68,7 +88,7 @@ private class FakeDirectory :
         return value
     }
 
-    override suspend fun getClub(id: String): Club? = clubs.firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = clubs.firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String): List<Club> = clubs
 
@@ -76,15 +96,30 @@ private class FakeDirectory :
 
     override suspend fun getAssociations(): List<Association> = listOf(Association("a1", "Wiener Verband", "WTTV"), Association("a2", "OÖ Verband", "OÖTTV"))
 
-    override suspend fun getTeam(id: String): Team? = null
+    override suspend fun getTeam(id: String, forceRefresh: Boolean): Team? = null
 
-    override suspend fun getTeams(clubId: String): List<Team> = read(teamsOf(clubId))
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
+        if (forceRefresh) {
+            forcedReads++
+            forcedTeamsGate?.await()
+        }
+        return read(teamsOf(clubId))
+    }
 
     private fun teamsOf(clubId: String) = listOf(Team("t-$clubId", "Team", clubId, "l1")).filter { clubId !in clubsWithoutTeams }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> = read(
-        if (teamId == "t-c1") listOf(LineupPlayer("p2", "Zoe Zeller"), LineupPlayer("p1", "Anna Gruber", 1992)) else listOf(LineupPlayer("p3", "Max Mustermann")),
-    )
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
+        if (forceRefresh) {
+            forcedReads++
+        }
+        return read(
+            if (teamId == "t-c1") {
+                lineupOfC1
+            } else {
+                listOf(LineupPlayer("p3", "Max Mustermann"))
+            },
+        )
+    }
 
     override suspend fun getPlayer(id: String): Player? = null
 
@@ -93,6 +128,12 @@ private class FakeDirectory :
     override suspend fun remember(player: Player) {
         remembered += player
     }
+
+    override fun observeFavorites(): Flow<Set<Favorite>> = favorites
+
+    override suspend fun add(favorite: Favorite) = favorites.update { it + favorite }
+
+    override suspend fun remove(favorite: Favorite) = favorites.update { it - favorite }
 
     override fun observeSelection(): Flow<UserSelection> = flowOf(UserSelection.None)
 
@@ -121,6 +162,8 @@ class PlayersViewModelTest {
         listClubPlayers = ListClubPlayersUseCase(data),
         rememberPlayer = RememberPlayerUseCase(data),
         setMyPlayer = SetMyPlayerUseCase(data, data),
+        observeFavorites = ObserveFavoritesUseCase(data),
+        addFavorite = AddFavoriteUseCase(data, data),
         snackbar = snackbar,
         analytics = analytics,
     )
@@ -316,6 +359,30 @@ class PlayersViewModelTest {
     }
 
     @Test
+    fun whenChoosingAFavoriteTappingAPlayerAddsThemAndFinishesWithoutChangingMyPlayer() = runTest {
+        val viewModel = viewModel(PlayersMode.ChooseFavorite)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(setOf<Favorite>(Favorite.Player("p1")), data.favorites.value)
+        assertTrue(data.saved.isEmpty())
+        assertEquals(PlayersEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
+    fun whenChoosingAFavoriteTappingAnExistingFavoriteKeepsItAndFinishes() = runTest {
+        data.favorites.value = setOf(Favorite.Player("p1"))
+        val viewModel = viewModel(PlayersMode.ChooseFavorite)
+        viewModel.pickClub()
+
+        viewModel.onAction(PlayersAction.PlayerClicked("p1"))
+
+        assertEquals(setOf<Favorite>(Favorite.Player("p1")), data.favorites.value)
+        assertEquals(PlayersEvent.Chosen, viewModel.events.first())
+    }
+
+    @Test
     fun browsingNeverChangesMyPlayer() = runTest {
         val viewModel = viewModel()
         viewModel.pickClub()
@@ -334,7 +401,7 @@ class PlayersViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "players")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "players", "firebase_screen_class" to "players")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "players")),
             ),
             analytics.events,
@@ -350,7 +417,7 @@ class PlayersViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "choose_player")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "choose_player", "firebase_screen_class" to "choose_player")),
                 LoggedEvent("my_player_selected", mapOf("source" to "home")),
             ),
             analytics.events,
@@ -365,5 +432,183 @@ class PlayersViewModelTest {
         viewModel.onAction(PlayersAction.PlayerClicked("p1"))
 
         assertEquals(LoggedEvent("my_player_selected", mapOf("source" to "settings")), analytics.events.last())
+    }
+
+    private fun PlayersViewModel.pull() = onAction(PlayersAction.RefreshRequested)
+
+    private fun PlayersViewModel.names() = assertIs<PlayersListUi.Loaded>(uiState.value.list).entries.map { it.name }
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    @Test
+    fun aPullKeepsTheListRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        val before = viewModel.uiState.value.list
+        val gate = CompletableDeferred<Unit>()
+        data.forcedTeamsGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.uiState.value.isRefreshing)
+        assertEquals(before, viewModel.uiState.value.list)
+        gate.complete(Unit)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "players", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheOldPlayersWithTheFreshOnesAndKeepsTheTypedName() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        viewModel.onAction(PlayersAction.QueryChanged("a"))
+        assertEquals(listOf("Anna Gruber"), viewModel.names())
+
+        data.lineupOfC1 = listOf(LineupPlayer("p4", "Berta Aigner"), LineupPlayer("p1", "Anna Gruber", 1992))
+        viewModel.pull()
+
+        assertEquals("a", viewModel.uiState.value.query)
+        assertEquals(listOf("Anna Gruber", "Berta Aigner"), viewModel.names())
+    }
+
+    @Test
+    fun aPullReadsTheClubsTeamsAndLineupsFromXttvAgain() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+
+        viewModel.pull()
+
+        // The Club's Teams and the lineup of its one Team.
+        assertEquals(2, data.forcedReads)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheList() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        val before = viewModel.uiState.value
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "players", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheList() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        val before = viewModel.uiState.value
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.uiState.value)
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "players", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aFailedPullCanBePulledAgainAtOnce() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        data.unavailable = true
+        viewModel.pull()
+        assertFalse(viewModel.uiState.value.isRefreshing)
+
+        data.unavailable = false
+        data.lineupOfC1 = listOf(LineupPlayer("p4", "Berta Aigner"))
+        viewModel.pull()
+
+        assertEquals(listOf("Berta Aigner"), viewModel.names())
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.lineupOfC1 = listOf(LineupPlayer("p4", "Berta Aigner"))
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(listOf("Berta Aigner"), viewModel.names())
+    }
+
+    @Test
+    fun aPullWhileNoClubIsChosenDoesNothing() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(PlayersListUi.PickClub, viewModel.uiState.value.list)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheUnavailableStateDoesNothing() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+
+        viewModel.pull()
+
+        assertEquals(PlayersListUi.Unavailable, viewModel.uiState.value.list)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnAClubWithoutTeamsDoesNothing() = runTest {
+        data.clubsWithoutTeams += "c1"
+        val viewModel = viewModel()
+        viewModel.pickClub()
+
+        viewModel.pull()
+
+        assertEquals(PlayersListUi.NoTeams, viewModel.uiState.value.list)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedTeamsGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(2, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun aPullThatFinishesAfterAnotherClubWasChosenDoesNotReplaceItsList() = runTest {
+        val viewModel = viewModel()
+        viewModel.pickClub()
+        val gate = CompletableDeferred<Unit>()
+        data.forcedTeamsGate = gate
+        viewModel.pull()
+
+        viewModel.pick(PlayersAction.ClubRowClicked, "c2")
+        gate.complete(Unit)
+
+        assertEquals(listOf("Max Mustermann"), viewModel.names())
+        assertFalse(viewModel.uiState.value.isRefreshing)
     }
 }

@@ -83,6 +83,6 @@ struct LicensesViewModelTests {
         viewModel.screenShown()
         viewModel.screenShown()
 
-        #expect(analytics.events == [LoggedEvent("screen_view", ["screen": "licenses"])])
+        #expect(analytics.events == [LoggedEvent("screen_view", ["firebase_screen": "licenses", "firebase_screen_class": "licenses"])])
     }
 }

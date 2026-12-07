@@ -6,9 +6,9 @@ The single source of truth for the events both apps send to Firebase Analytics (
 
 - Names and parameter keys are `snake_case`.
 - Parameters carry enum values only. Never an ID of a Player, Club, Team, League or Fixture (it could reveal a Favorite), a user ID, a name, or free text. `search_performed` sends the query *length*, never the text.
-- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The one exception is `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
+- Events fire from a ViewModel's `onAction` handler (Android) or the matching Swift ViewModel method (iOS), never from composables, views or shared code. The exceptions are `main_tab_selected` and `no_connection_shown` with `stale_data`, which the app shell fires because no ViewModel owns the tab bar, and `review_prompt_requested`, which fires when Player detail is popped (Android `onCleared`, iOS `deinit`), because a pop is not an action (ADR-0013).
 - Nothing is sent before Usage Consent is allowed, and nothing is sent from `deb` (its tracker is a no-op).
-- Automatic Firebase screen reporting is off, so `screen_view` is sent by hand.
+- Automatic Firebase screen reporting is off, so `screen_view` is sent by hand, with Firebase's own `firebase_screen` and `firebase_screen_class` parameters (both set to the `screen` value). Register `screen`, `kind`, `from`, `tab`, `source` and `result` as event-scoped custom dimensions in GA4 to break other events down by them.
 - Booleans are sent as the strings `true` and `false`, because Firebase accepts only strings and numbers.
 
 ## Values
@@ -22,16 +22,18 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `status` | `scheduled`, `finished` |
 | `start` | `cold`, `running` |
 | `tab` | `standings`, `fixtures`, `ranking` |
+| `result` | `success`, `failure` |
 
 ## Events
 
 | Event | Parameters | Sent when |
 |---|---|---|
-| `screen_view` | `screen` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. |
+| `screen_view` | `firebase_screen`, `firebase_screen_class` | A screen's ViewModel is created, so a screen kept alive on a tab is counted once per session. | Both carry the `screen` value, so Firebase's "Pages and screens" report lists it; a custom `screen` parameter would not appear there. |
+| `main_tab_selected` | `screen` (`home`, `league`, `club`, `players`) | The user switches to another bottom tab. Tapping the tab already showing, and a link that switches tabs, are not reported. Fired from the app shell (Android `MobTTApp`, iOS `ShellScreen`), which has no ViewModel. |
 | `my_player_selected` | `source` (`home`, `settings`) | The user saves a Player as My Player. `settings` when the choose screen was opened from Settings. |
 | `my_club_selected` | `source` (`home`, `settings`) | The user saves a Club as My Club. `settings` when the choose screen was opened from Settings. |
 | `favorite_toggled` | `kind` (`player`, `club`, `team`), `enabled` | A Favorite is added (`true`) or removed (`false`). |
-| `detail_opened` | `kind`, `from` | A Player, Team, League or Club screen is opened from another screen. |
+| `detail_opened` | `kind`, `from` | A Player, Team, League, Club or Fixture screen is opened from another screen, including a Fixture opened from the Next Fixture line on a Home card. |
 | `search_performed` | `screen`, `query_length` | The user stopped typing in a search field for a moment and the query is not blank. |
 | `consent_changed` | `enabled`, `source` (`prompt`, `settings`) | The user answers the consent step or flips the Settings toggle. Only an allow can reach Firebase (collection is off after a decline), and it can be lost if it is logged before collection switches on. |
 | `rating_info_opened` | none | The user opens the explanation of the Rating history from its info button. |
@@ -49,6 +51,7 @@ The single source of truth for the events both apps send to Firebase Analytics (
 | `team_link_opened` | `start` | The app opens a Team from a Team link, started by it (`cold`) or already running (`running`). |
 | `league_detail_tab_selected` | `tab` | The user picks a tab on the League screen, by tap or swipe. The tab it opens on is not reported. |
 | `no_connection_shown` | `screen` | A load failed because the device has no internet connection and the screen showed the "No internet connection" snackbar. Sent once per snackbar, not per failed section. With `screen` `stale_data` it is the app-wide snackbar for a refresh that failed behind cached data (the screen showed data, so no screen raised it); that one has no Retry. |
+| `pull_to_refresh` | `screen`, `result` (`success`, `failure`) | The user pulls a screen down and the Refresh ends: `success` when fresh data replaced the content, `failure` when the read failed and the old content stayed (ADR-0016). A pull ignored because the screen was loading, failed or already refreshing is not reported. |
 | `setting_changed` | `setting`, `value` | A setting is changed. `setting` is `appearance` with `value` `system`, `light` or `dark` (Android only: iOS has no in-app setting yet). |
 
 ## Where each platform fires them

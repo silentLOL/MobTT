@@ -5,6 +5,8 @@ import at.stefanirndorfer.mobtt.domain.club.LineupPlayer
 sealed interface TeamDetailAction {
     data object RetryClicked : TeamDetailAction
 
+    data object RefreshRequested : TeamDetailAction
+
     data object FavoriteClicked : TeamDetailAction
 
     data object ShareClicked : TeamDetailAction

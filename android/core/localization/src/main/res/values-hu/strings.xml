@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Összecsukva</string>
     <string name="core_section_retry_button">Próbáld újra</string>
     <string name="core_snackbar_no_connection">Nincs internetkapcsolat</string>
+    <string name="core_snackbar_refresh_failed">A frissítés nem sikerült</string>
     <string name="core_directory_associations_loading_cd">Szövetségek betöltése</string>
     <string name="core_directory_clubs_loading_cd">Klubok betöltése</string>
     <string name="players_list_loading_cd">Játékosok betöltése</string>
@@ -42,7 +43,6 @@
     <string name="core_search_placeholder">Név vagy klub</string>
     <string name="core_search_empty_body">Nincs találat</string>
     <string name="core_players_section_title">Játékosok</string>
-    <string name="core_clubs_section_title">Klubok</string>
     <string name="core_drilldown_association_title">Válassz szövetséget</string>
     <string name="core_drilldown_league_title">Válassz ligát</string>
     <string name="core_drilldown_player_title">Válassz játékost</string>
@@ -58,8 +58,6 @@
     <string name="home_favorites_title">Kedvencek</string>
     <string name="home_favorites_add_button">Hozzáadás</string>
     <string name="home_favorites_empty_body">Jelöld meg a játékosokat és klubokat a gyors eléréshez.</string>
-    <string name="home_favorite_picker_title">Kedvencek hozzáadása</string>
-    <string name="home_favorite_picker_browse_players_button">Játékos keresése szövetség és liga szerint</string>
     <string name="settings_my_player_title">Saját játékos</string>
     <string name="settings_my_club_title">Saját klub</string>
     <string name="settings_choose_button">Kiválasztás</string>
@@ -89,6 +87,13 @@
     <string name="club_favorite_add_cd">Hozzáadás a kedvencekhez: %1$s</string>
     <string name="club_favorite_remove_cd">Eltávolítás a kedvencek közül: %1$s</string>
     <string name="home_loading_cd">Kezdőlap betöltése</string>
+    <string name="home_next_fixture_overline_team">Következő találkozó · %1$s</string>
+    <string name="home_next_fixture_overline_club">Következő találkozó · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Következő találkozó · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Klub: %1$s</string>
+    <string name="home_next_fixture_context_team">Csapat: %1$s</string>
+    <string name="home_next_fixture_cd">Következő találkozó, %1$s, %2$s. Megnyitja a találkozót.</string>
+    <string name="home_next_fixture_loading_cd">Következő találkozó betöltése</string>
     <string name="team_detail_hero_overline">Csapat</string>
     <string name="team_detail_league_title">Liga</string>
     <string name="team_detail_league_empty_body">Ez a csapat még nincs ligában.</string>
@@ -136,7 +141,6 @@
     <string name="league_detail_error_title">A liga nem tölthető be</string>
     <string name="league_detail_error_body">Ellenőrizd a kapcsolatot, és próbáld újra.</string>
     <string name="league_detail_error_retry_button">Próbáld újra</string>
-    <string name="league_detail_fixture_info_cd">A találkozó részletei: %1$s – %2$s</string>
     <string name="league_detail_ranking_title">Játékosranglista</string>
     <string name="league_detail_ranking_empty_body">Még nincs rangsorolt játékos.</string>
     <string name="league_detail_ranking_unavailable_body">A játékosranglista jelenleg nem tölthető be.</string>

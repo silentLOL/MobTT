@@ -99,14 +99,16 @@ struct ShellScreen: View {
             // The system tab bar: the floating Liquid Glass bar on iOS 26, the standard translucent one before. Not the
             // page style with a custom bar, which let a page's scroll view run below the bar, so the end of a long screen
             // could not be scrolled into view.
-            TabView(selection: $selectedTab) {
+            TabView(selection: userSelectedTab) {
                 NavigationStack(path: $homePath) {
                     HomeRoute(
                         onChooseMyPlayer: { homePath.append(ChooseHeroDestination(mode: .myPlayer)) },
                         onChooseMyClub: { homePath.append(ChooseHeroDestination(mode: .myClub)) },
+                        onChooseFavorite: { homePath.append(ChooseHeroDestination(mode: .favorite)) },
                         onOpenClub: { homePath.append(ClubDetailRoute(clubId: $0)) },
                         onOpenTeam: { homePath.append(TeamDestination(teamId: $0)) },
-                        onOpenPlayer: { homePath.append(PlayerDestination(playerId: $0)) }
+                        onOpenPlayer: { homePath.append(PlayerDestination(playerId: $0)) },
+                        onOpenFixture: { homePath.append(FixtureDestination(fixtureId: $0)) }
                     )
                     .toolbar(.hidden, for: .navigationBar)
                     .navigationDestination(for: SettingsDestination.self) { _ in settingsDetail() }
@@ -302,6 +304,17 @@ extension ShellScreen {
         Label { Text(tab.label) } icon: { tab.icon.image }
     }
 
+    /// The tab selection as the user changes it; a link switching tabs sets `selectedTab` directly and is not reported.
+    private var userSelectedTab: Binding<ShellTab> {
+        Binding(
+            get: { selectedTab },
+            set: { tab in
+                if tab != selectedTab { AppAnalytics.tracker.mainTabSelected(tab.analyticsScreen) }
+                selectedTab = tab
+            }
+        )
+    }
+
     private var isSettingsOpen: Bool { !openSettingsIds.isEmpty }
 
     private func openSettings() {
@@ -358,7 +371,7 @@ extension ShellScreen {
                 }
             }
         )
-        .navigationTitle(String(localized: route.mode == .myPlayer ? "home_choose_player_title" : "home_choose_club_title"))
+        .navigationTitle(String(localized: route.mode.chooseTitleKey))
         .navigationBarTitleDisplayMode(.inline)
         .batBackground()
     }
@@ -434,4 +447,15 @@ extension ShellScreen {
     let _ = PreviewKoin.started
     ShellScreen(appearance: $appearance)
         .preferredColorScheme(.dark)
+}
+
+private extension PlayersMode {
+    /// The title of the screen when it is put to this use.
+    var chooseTitleKey: String.LocalizationValue {
+        switch self {
+        case .myPlayer: "home_choose_player_title"
+        case .favorite: "home_choose_favorite_title"
+        case .browse, .myClub, .pickClub: "home_choose_club_title"
+        }
+    }
 }

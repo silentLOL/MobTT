@@ -1,6 +1,7 @@
 /// Event names, parameter keys and values of `docs/ANALYTICS.md`. Keep this file and that catalog in step.
 enum AnalyticsEvent {
     static let screenView = "screen_view"
+    static let mainTabSelected = "main_tab_selected"
     static let myPlayerSelected = "my_player_selected"
     static let myClubSelected = "my_club_selected"
     static let favoriteToggled = "favorite_toggled"
@@ -23,10 +24,13 @@ enum AnalyticsEvent {
     static let privacyPolicyOpened = "privacy_policy_opened"
     static let leagueDetailTabSelected = "league_detail_tab_selected"
     static let noConnectionShown = "no_connection_shown"
+    static let pullToRefresh = "pull_to_refresh"
 }
 
 enum AnalyticsParam {
     static let screen = "screen"
+    static let firebaseScreen = "firebase_screen"
+    static let firebaseScreenClass = "firebase_screen_class"
     static let source = "source"
     static let kind = "kind"
     static let id = "id"
@@ -38,6 +42,7 @@ enum AnalyticsParam {
     static let status = "status"
     static let start = "start"
     static let tab = "tab"
+    static let result = "result"
 }
 
 enum AnalyticsScreen {
@@ -74,6 +79,11 @@ enum AnalyticsFixtureStatus {
     static let finished = "finished"
 }
 
+enum AnalyticsResult {
+    static let success = "success"
+    static let failure = "failure"
+}
+
 enum AnalyticsStart {
     static let cold = "cold"
     static let running = "running"
@@ -97,7 +107,14 @@ extension AnalyticsTracker {
     }
 
     func screenView(_ screen: String) {
-        logEvent(AnalyticsEvent.screenView, parameters: [AnalyticsParam.screen: screen])
+        logEvent(
+            AnalyticsEvent.screenView,
+            parameters: [AnalyticsParam.firebaseScreen: screen, AnalyticsParam.firebaseScreenClass: screen]
+        )
+    }
+
+    func mainTabSelected(_ screen: String) {
+        logEvent(AnalyticsEvent.mainTabSelected, parameters: [AnalyticsParam.screen: screen])
     }
 
     func myPlayerSelected(source: String) {
@@ -134,6 +151,13 @@ extension AnalyticsTracker {
 
     func noConnectionShown(screen: String) {
         logEvent(AnalyticsEvent.noConnectionShown, parameters: [AnalyticsParam.screen: screen])
+    }
+
+    func pullToRefresh(screen: String, success: Bool) {
+        logEvent(AnalyticsEvent.pullToRefresh, parameters: [
+            AnalyticsParam.screen: screen,
+            AnalyticsParam.result: success ? AnalyticsResult.success : AnalyticsResult.failure,
+        ])
     }
 
     func ratingInfoOpened() {

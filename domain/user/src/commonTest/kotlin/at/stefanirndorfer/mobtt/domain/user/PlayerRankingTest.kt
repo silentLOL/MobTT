@@ -19,13 +19,13 @@ private class RankingDirectory(
 
     override suspend fun getLeaguePlayers(leagueId: String) = ranking.map { it.player }
 
-    override suspend fun getPlayerRanking(leagueId: String) = ranking
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean) = ranking
 
     override suspend fun getLeague(id: String) = League(id, "Liga")
 
     override suspend fun getLeagues(associationId: String) = emptyList<League>()
 
-    override suspend fun getStandings(leagueId: String) = standings
+    override suspend fun getStandings(leagueId: String, forceRefresh: Boolean) = standings
 }
 
 class PlayerRankingTest {

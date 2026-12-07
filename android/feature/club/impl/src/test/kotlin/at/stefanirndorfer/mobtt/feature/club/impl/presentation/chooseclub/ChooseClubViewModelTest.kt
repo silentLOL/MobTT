@@ -103,7 +103,7 @@ class ChooseClubViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "choose_club")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "choose_club", "firebase_screen_class" to "choose_club")),
                 LoggedEvent("my_club_selected", mapOf("source" to "home")),
             ),
             analytics.events,

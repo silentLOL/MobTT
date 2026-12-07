@@ -30,5 +30,11 @@ class SnackbarMessage(
             actionRes = onRetry?.let { R.string.core_section_retry_button },
             onAction = onRetry,
         )
+
+        /** A user's pull to refresh failed for a reason other than having no connection; the old content stays. */
+        fun refreshFailed() = SnackbarMessage(
+            textRes = R.string.core_snackbar_refresh_failed,
+            variant = BatSnackbarVariant.Error,
+        )
     }
 }

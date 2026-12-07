@@ -32,7 +32,7 @@ private class Directory :
 
     override suspend fun getLeaguePlayers(leagueId: String) = listOf(anna)
 
-    override suspend fun getClub(id: String) = listOf(olympic).firstOrNull { it.id == id }
+    override suspend fun getClub(id: String, forceRefresh: Boolean) = listOf(olympic).firstOrNull { it.id == id }
 
     override suspend fun searchClubs(query: String) = listOf(olympic)
 
@@ -40,11 +40,11 @@ private class Directory :
 
     override suspend fun getAssociations() = listOf(wttv)
 
-    override suspend fun getTeam(id: String) = listOf(olympic1).firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = listOf(olympic1).firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String) = listOf(olympic1)
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean) = listOf(olympic1)
 
-    override suspend fun getLineup(teamId: String) = emptyList<LineupPlayer>()
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean) = emptyList<LineupPlayer>()
 }
 
 private class Favorites(initial: Set<Favorite>) : FavoritesRepository {
@@ -111,7 +111,7 @@ class ResolvedFavoritesTest {
     @Test
     fun leaguePlayersStayListedWhenTheirClubNameIsUnavailable() = runTest {
         val clubsDown = object : ClubRepository by directory {
-            override suspend fun getClub(id: String): Club? = throw DataUnavailable("XTTV unreachable")
+            override suspend fun getClub(id: String, forceRefresh: Boolean): Club? = throw DataUnavailable("XTTV unreachable")
         }
 
         val results = ListLeaguePlayersUseCase(directory, clubsDown)("l1")

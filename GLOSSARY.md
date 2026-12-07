@@ -35,6 +35,10 @@ _Avoid_: Begegnung, game, encounter, event
 **Upcoming Fixture** / **Played Fixture**:
 A Fixture is played once its result is posted, and upcoming until then, so one whose start has passed without a result is still upcoming. The League screen lists them apart: upcoming soonest first, played latest first.
 
+**Next Fixture**:
+The earliest Upcoming Fixture of a Team, shown on Home beside that Team. A Team with none has a free week. For a Club it is the earliest across the Club's Teams, and for a Player it is that of the lowest Team (the one the Club lists last) whose lineup names the Player, or the Club's when none does.
+_Avoid_: Upcoming game, next game, next encounter
+
 **Match**:
 A single game inside a Fixture, between individual Players or doubles pairs (German: Einzelspiel or Doppel). Its score counts Sets won, e.g. 3:1.
 _Avoid_: Spiel, game
@@ -102,12 +106,18 @@ The Club the user follows when they have no Player to choose. Their Association 
 _Avoid_: Home club, Stammverein
 
 **Favorite**:
-A Player, Team or Club the user has bookmarked for quick access. Independent of My Player and My Club.
+A Player, Team or Club the user has bookmarked for quick access. Independent of My Player and My Club. A Player is added by finding them the same way My Player is chosen.
 _Avoid_: Bookmark, pin, Quick Link
 
 **Usage Consent**:
 The user's answer to whether anonymous usage statistics and crash reports may be collected. It is unanswered until the user chooses, then allowed or declined; nothing is collected unless it is allowed. Independent of My Player and My Club.
 _Avoid_: Tracking permission, analytics opt-in, privacy setting
+
+### Data
+
+**Refresh**:
+The user asking a screen for newer data, by pulling it down. It reads the data the screen shows from XTTV again, skipping the cache, keeps the old content on screen meanwhile, and says so when it fails. A Refresh is the user's own request. A Retry is the button after a first load failed, and a load that runs by itself is neither.
+_Avoid_: Reload, sync, update, Retry
 
 ### Feedback
 

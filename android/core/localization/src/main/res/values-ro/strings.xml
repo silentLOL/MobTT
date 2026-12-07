@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Restrâns</string>
     <string name="core_section_retry_button">Încearcă din nou</string>
     <string name="core_snackbar_no_connection">Nu există conexiune la internet</string>
+    <string name="core_snackbar_refresh_failed">Nu s-a putut actualiza</string>
     <string name="core_directory_associations_loading_cd">Se încarcă asociațiile</string>
     <string name="core_directory_clubs_loading_cd">Se încarcă cluburile</string>
     <string name="players_list_loading_cd">Se încarcă jucătorii</string>
@@ -42,7 +43,6 @@
     <string name="core_search_placeholder">Nume sau club</string>
     <string name="core_search_empty_body">Niciun rezultat</string>
     <string name="core_players_section_title">Jucători</string>
-    <string name="core_clubs_section_title">Cluburi</string>
     <string name="core_drilldown_association_title">Alege o asociație</string>
     <string name="core_drilldown_league_title">Alege o ligă</string>
     <string name="core_drilldown_player_title">Alege un jucător</string>
@@ -58,8 +58,6 @@
     <string name="home_favorites_title">Favorite</string>
     <string name="home_favorites_add_button">Adaugă</string>
     <string name="home_favorites_empty_body">Salvează jucători și cluburi pentru acces rapid.</string>
-    <string name="home_favorite_picker_title">Adaugă favorite</string>
-    <string name="home_favorite_picker_browse_players_button">Găsește un jucător după asociație și ligă</string>
     <string name="settings_my_player_title">Jucătorul meu</string>
     <string name="settings_my_club_title">Clubul meu</string>
     <string name="settings_choose_button">Alege</string>
@@ -89,6 +87,13 @@
     <string name="club_favorite_add_cd">Adaugă la favorite: %1$s</string>
     <string name="club_favorite_remove_cd">Elimină din favorite: %1$s</string>
     <string name="home_loading_cd">Se încarcă ecranul Acasă</string>
+    <string name="home_next_fixture_overline_team">Următorul meci · %1$s</string>
+    <string name="home_next_fixture_overline_club">Următorul meci · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Următorul meci · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Clubul %1$s</string>
+    <string name="home_next_fixture_context_team">Echipa %1$s</string>
+    <string name="home_next_fixture_cd">Următorul meci, %1$s, %2$s. Deschide meciul.</string>
+    <string name="home_next_fixture_loading_cd">Se încarcă următorul meci</string>
     <string name="team_detail_hero_overline">Echipă</string>
     <string name="team_detail_league_title">Ligă</string>
     <string name="team_detail_league_empty_body">Această echipă nu este încă într-o ligă.</string>
@@ -136,7 +141,6 @@
     <string name="league_detail_error_title">Liga nu a putut fi încărcată</string>
     <string name="league_detail_error_body">Verifică conexiunea și încearcă din nou.</string>
     <string name="league_detail_error_retry_button">Încearcă din nou</string>
-    <string name="league_detail_fixture_info_cd">Detalii: %1$s împotriva %2$s</string>
     <string name="league_detail_ranking_title">Clasamentul jucătorilor</string>
     <string name="league_detail_ranking_empty_body">Încă niciun jucător clasat.</string>
     <string name="league_detail_ranking_unavailable_body">Clasamentul jucătorilor nu poate fi încărcat acum.</string>

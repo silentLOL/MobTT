@@ -67,11 +67,99 @@ class XttvApiTest {
 
     private suspend fun clubNames() = api.get(url, ttl, SampleClubsXml.serializer()).club.map { it.name }
 
+    private suspend fun forcedClubNames() = api.get(url, ttl, SampleClubsXml.serializer(), forceRefresh = true).club.map { it.name }
+
     @Test
     fun repeatReadWithinTtlMakesNoSecondRequest() = runTest {
         assertEquals(listOf("TTC Olympic"), clubNames())
         assertEquals(listOf("TTC Olympic"), clubNames())
         assertEquals(1, requests)
+    }
+
+    @Test
+    fun forcedReadFetchesEvenWhenTheEntryIsFresh() = runTest {
+        clubNames()
+        xml = "<clubs><club><name>UTTC Wien</name></club></clubs>"
+
+        assertEquals(listOf("UTTC Wien"), forcedClubNames())
+        assertEquals(2, requests)
+    }
+
+    @Test
+    fun forcedReadThatFailsOfflineThrowsNoConnectionInsteadOfServingTheStaleEntry() = runTest {
+        clubNames()
+        failure = OfflineFailure()
+
+        assertFailsWith<NoConnection> { forcedClubNames() }
+    }
+
+    @Test
+    fun forcedReadThatFailsForAnotherReasonThrowsDataUnavailable() = runTest {
+        clubNames()
+        status = HttpStatusCode.InternalServerError
+
+        val thrown = assertFailsWith<DataUnavailable> { forcedClubNames() }
+        assertEquals(false, thrown is NoConnection)
+    }
+
+    @Test
+    fun afterAFailedForcedReadTheFreshEntryIsStillServedWithoutARequest() = runTest {
+        clubNames()
+        failure = OfflineFailure()
+        assertFailsWith<NoConnection> { forcedClubNames() }
+        failure = null
+        xml = "<clubs><club><name>Should not be read</name></club></clubs>"
+        requests = 0
+
+        assertEquals(listOf("TTC Olympic"), clubNames())
+        assertEquals(0, requests)
+    }
+
+    @Test
+    fun afterAFailedForcedReadAnExpiredEntryIsRefreshedAtOnceWithoutABackoff() = runTest {
+        clubNames()
+        timeSource += ttl + 1.minutes
+        status = HttpStatusCode.InternalServerError
+        assertFailsWith<DataUnavailable> { forcedClubNames() }
+        status = HttpStatusCode.OK
+        xml = "<clubs><club><name>UTTC Wien</name></club></clubs>"
+
+        assertEquals(listOf("UTTC Wien"), clubNames())
+    }
+
+    @Test
+    fun failedForcedReadDoesNotReportTheStaleEntryAsHidingAFailure() = runTest {
+        val seen = reported()
+        clubNames()
+        failure = OfflineFailure()
+
+        assertFailsWith<NoConnection> { forcedClubNames() }
+
+        assertEquals(0, seen.size)
+    }
+
+    @Test
+    fun forcedReadIgnoresThePauseAfterAFailedPassiveRead() = runTest {
+        clubNames()
+        timeSource += ttl + 1.minutes
+        status = HttpStatusCode.InternalServerError
+        clubNames()
+        status = HttpStatusCode.OK
+        xml = "<clubs><club><name>UTTC Wien</name></club></clubs>"
+
+        assertEquals(listOf("UTTC Wien"), forcedClubNames())
+    }
+
+    @Test
+    fun successfulForcedReadReplacesTheEntryForLaterPassiveReads() = runTest {
+        clubNames()
+        xml = "<clubs><club><name>UTTC Wien</name></club></clubs>"
+        forcedClubNames()
+        xml = "<clubs><club><name>Should not be read</name></club></clubs>"
+        requests = 0
+
+        assertEquals(listOf("UTTC Wien"), clubNames())
+        assertEquals(0, requests)
     }
 
     @Test
@@ -194,6 +282,34 @@ class XttvApiTest {
 
         assertEquals(List(3) { listOf("TTC Olympic") }, reads.awaitAll())
         assertEquals(1, requests)
+    }
+
+    @Test
+    fun aForcedReadSharesTheRequestAlreadyInFlight() = runTest {
+        val release = CompletableDeferred<Unit>().also { gate = it }
+
+        val reads = listOf(async { clubNames() }, async { forcedClubNames() }, async { forcedClubNames() })
+        runCurrent()
+        release.complete(Unit)
+
+        assertEquals(List(3) { listOf("TTC Olympic") }, reads.awaitAll())
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun aPassiveReadSharingAFailedForcedRequestStillGetsTheStaleEntry() = runTest {
+        clubNames()
+        timeSource += ttl + 1.minutes
+        val release = CompletableDeferred<Unit>().also { gate = it }
+        failure = IllegalStateException("boom")
+
+        val forced = async { runCatching { forcedClubNames() } }
+        val passive = async { clubNames() }
+        runCurrent()
+        release.complete(Unit)
+
+        assertEquals(true, forced.await().exceptionOrNull() is DataUnavailable)
+        assertEquals(listOf("TTC Olympic"), passive.await())
     }
 
     @Test

@@ -8,6 +8,7 @@ import at.stefanirndorfer.mobtt.domain.club.TeamRepository
 import at.stefanirndorfer.mobtt.domain.player.Player
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 
 /** My Teams: the Teams whose lineup names My Player. Their Leagues fill the League tab. */
@@ -46,6 +47,19 @@ class ObserveMyTeamsUseCase(
             }
             is UserContext.MyClub, UserContext.None -> MyTeams.NoMyPlayer
         }
+    }
+
+    /**
+     * A Refresh of [invoke]: asks XTTV again for the Club's Teams, each lineup, and the standing and Fixtures of My
+     * Player's Teams, and throws [DataUnavailable] when any read fails, so a Team never silently drops out. The Teams'
+     * Leagues come from the cached directory. [MyTeams.NoMyPlayer] when no My Player is chosen any more.
+     */
+    suspend fun refresh(): MyTeams {
+        val player = (observeUserContext().first() as? UserContext.MyPlayer)?.player ?: return MyTeams.NoMyPlayer
+        val teams = teamRepository.lineupEntriesOf(player, forceRefresh = true).mapNotNull { (team, _) ->
+            getTeamDetail(team.id, forceRefresh = true)?.takeIf { it.league != null }
+        }
+        return MyTeams.Found(player, teams)
     }
 
     private suspend fun teamsOf(player: Player): List<TeamDetail> = teamRepository.lineupEntriesOf(player).mapNotNull { (team, _) ->

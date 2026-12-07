@@ -14,7 +14,7 @@ struct FixtureDetailRoute: View {
     }
 
     var body: some View {
-        FixtureDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction)
+        FixtureDetailScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh)
             .onAppear { viewModel.screenShown() }
             .onAppear { viewModel.loadIfNeeded() }
             .task {
@@ -47,6 +47,8 @@ extension FixtureDetailRoute {
 struct FixtureDetailScreen: View {
     let state: FixtureDetailUiState
     let onAction: (FixtureDetailAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
 
     var body: some View {
         switch state {
@@ -68,7 +70,7 @@ struct FixtureDetailScreen: View {
             }
             .onAppear { AccessibilityNotification.Announcement(String(localized: "fixture_detail_error_body")).post() }
         case .content(let detail):
-            ContentView(detail: detail, onAction: onAction)
+            ContentView(detail: detail, onAction: onAction, onRefresh: onRefresh)
         }
     }
 }
@@ -76,6 +78,7 @@ struct FixtureDetailScreen: View {
 private struct ContentView: View {
     let detail: FixtureDetailUi
     let onAction: (FixtureDetailAction) -> Void
+    let onRefresh: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -100,6 +103,8 @@ private struct ContentView: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
     }
 
     /// The pairing with each Team opening its Team, then the score, or "Not played yet" for a scheduled Fixture, and when and where it is played.

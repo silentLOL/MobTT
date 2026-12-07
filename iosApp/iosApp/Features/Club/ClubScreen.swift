@@ -26,7 +26,7 @@ struct ClubRoute: View {
     }
 
     var body: some View {
-        ClubScreen(state: viewModel.uiState, onAction: viewModel.onAction, noClubContent: noClubContent)
+        ClubScreen(state: viewModel.uiState, onAction: viewModel.onAction, onRefresh: viewModel.refresh, noClubContent: noClubContent)
             .onAppear { viewModel.screenShown() }
             .task(id: viewModel.retryCount) { await viewModel.observe() }
             .task {
@@ -44,6 +44,8 @@ struct ClubRoute: View {
 struct ClubScreen: View {
     let state: ClubUiState
     let onAction: (ClubAction) -> Void
+    /// Returns when the Refresh is over, so the native spinner ends then.
+    var onRefresh: () async -> Void = {}
     var noClubContent: AnyView?
 
     var body: some View {
@@ -68,7 +70,7 @@ struct ClubScreen: View {
             )
             .onAppear { AccessibilityNotification.Announcement(String(localized: "club_error_body")).post() }
         case .content(let overview):
-            ContentView(overview: overview, onAction: onAction)
+            ContentView(overview: overview, onAction: onAction, onRefresh: onRefresh)
         }
     }
 }
@@ -93,6 +95,7 @@ private struct MessageView: View {
 private struct ContentView: View {
     let overview: ClubOverviewUi
     let onAction: (ClubAction) -> Void
+    let onRefresh: () async -> Void
 
     var body: some View {
         ScrollView {
@@ -153,6 +156,8 @@ private struct ContentView: View {
             }
             .padding(BatSpacing.lg)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable { await onRefresh() }
     }
 }
 

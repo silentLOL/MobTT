@@ -32,6 +32,10 @@ enum PlayersListUi: Equatable {
     /// XTTV lists no Teams for the Club, so there is no Player list to search.
     case noTeams
     case players([PlayerRowUi])
+
+    var isPlayers: Bool {
+        if case .players = self { true } else { false }
+    }
 }
 
 struct PlayersUiState: Equatable {
@@ -42,6 +46,8 @@ struct PlayersUiState: Equatable {
     /// False when the flow ends at the Club, so there is no Player list below the two rows.
     var showsPlayers = true
     var sheet: PlayersSheetUi?
+    /// Whether the user's pull to refresh is running: the list stays and only the native spinner shows.
+    var isRefreshing = false
 
     var isClubEnabled: Bool { associationName != nil }
 }

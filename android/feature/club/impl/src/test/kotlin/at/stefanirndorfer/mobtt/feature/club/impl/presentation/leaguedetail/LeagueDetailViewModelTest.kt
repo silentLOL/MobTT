@@ -157,11 +157,11 @@ class LeagueDetailViewModelTest {
     }
 
     @Test
-    fun theScreenOpensOnTheStandingsAndFixturesAndRankingAreNotLoaded() = runTest {
+    fun theScreenOpensOnTheFixturesAndTheRankingIsNotLoaded() = runTest {
         val state = viewModel().content()
 
-        assertEquals(LeagueDetailTab.Standings, state.selectedTab)
-        assertEquals(0, data.leagueFixtureReads)
+        assertEquals(LeagueDetailTab.Fixtures, state.selectedTab)
+        assertEquals(1, data.leagueFixtureReads)
         assertEquals(0, data.rankingReads)
     }
 
@@ -170,6 +170,7 @@ class LeagueDetailViewModelTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"))
         val viewModel = viewModel()
 
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
         assertEquals(LeagueDetailTab.Fixtures, viewModel.content().selectedTab)
         assertEquals(listOf("mine"), viewModel.content().visibleFixtures.map { it.id })
@@ -199,7 +200,6 @@ class LeagueDetailViewModelTest {
 
         assertIs<SectionUi.Loaded<*>>(viewModel.content().ranking)
         assertEquals(1, data.rankingReads)
-        assertEquals(0, data.leagueFixtureReads)
     }
 
     @Test
@@ -207,13 +207,13 @@ class LeagueDetailViewModelTest {
         data.leagueFixtures = listOf(fixture("mine", "t1", "t2"), fixture("other", "t2", "t3"))
         val viewModel = viewModel()
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
-        assertEquals(listOf("mine", "other"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
-
-        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
         assertEquals(listOf("mine"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
 
         viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(false))
-        assertEquals(2, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.size)
+        assertEquals(listOf("mine", "other"), assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.map { it.id })
+
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(true))
+        assertEquals(1, assertIs<LeagueDetailUiState.Content>(viewModel.uiState.value).visibleFixtures.size)
     }
 
     @Test
@@ -230,7 +230,7 @@ class LeagueDetailViewModelTest {
     fun selectingTheTabAlreadyShownReportsNothing() = runTest {
         val viewModel = viewModel()
 
-        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Standings))
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
 
         assertTrue(analytics.events.none { it.name == "league_detail_tab_selected" })
     }
@@ -272,6 +272,7 @@ class LeagueDetailViewModelTest {
         )
         val viewModel = viewModel()
         viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+        viewModel.onAction(LeagueDetailAction.OnlyTeamFixturesToggled(false))
 
         val state = viewModel.content()
         assertEquals(LeagueFixtureList.Upcoming, state.shownFixtureList)
@@ -427,7 +428,7 @@ class LeagueDetailViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "league_detail")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "league_detail", "firebase_screen_class" to "league_detail")),
                 LoggedEvent("detail_opened", mapOf("kind" to "team", "from" to "league_detail")),
             ),
             analytics.events,
@@ -579,5 +580,177 @@ class LeagueDetailViewModelTest {
         viewModel.onAction(LeagueDetailAction.PlayerClicked("p2"))
 
         assertEquals(listOf<LeagueDetailEvent>(LeagueDetailEvent.OpenPlayer("p2")), events)
+    }
+
+    private fun LeagueDetailViewModel.pull() = onAction(LeagueDetailAction.RefreshRequested)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        data.standings = table
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isRefreshing)
+        assertEquals(table, viewModel.content().detail.standings)
+        gate.complete(Unit)
+        assertFalse(viewModel.content().isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league_detail", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheOldDataWithTheFreshData() = runTest {
+        data.standings = table.take(1)
+        val viewModel = viewModel()
+
+        data.standings = table
+        viewModel.pull()
+
+        assertEquals(table, viewModel.content().detail.standings)
+        assertEquals(2, data.forcedReads)
+    }
+
+    @Test
+    fun aPullRefreshesOnlyThePagesAlreadyOpened() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Fixtures))
+
+        data.leagueFixtures = listOf(fixture("fresh", "t1", "t2"))
+        viewModel.pull()
+
+        assertEquals(listOf("fresh"), viewModel.content().visibleFixtures.map { it.id })
+        assertEquals(2, data.forcedReads)
+        assertEquals(0, data.rankingReads)
+    }
+
+    @Test
+    fun aPullRefreshesTheRankingOnceItIsLoaded() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(LeagueDetailAction.TabSelected(LeagueDetailTab.Ranking))
+
+        data.ranking = listOf(ranked("p1", "Anna", 1))
+        viewModel.pull()
+
+        val ranking = assertIs<SectionUi.Loaded<List<PlayerRankingRow>>>(viewModel.content().ranking)
+        assertEquals(listOf("Anna"), ranking.value.map { it.ranked.player.name })
+        assertEquals(2, data.leagueFixtureReads)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        data.standings = table
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        data.standings = table
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "league_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aFailedPullCanBePulledAgainAtOnce() = runTest {
+        data.standings = table.take(1)
+        val viewModel = viewModel()
+        data.unavailable = true
+        viewModel.pull()
+        assertFalse(viewModel.content().isRefreshing)
+
+        data.unavailable = false
+        data.standings = table
+        viewModel.pull()
+
+        assertEquals(table, viewModel.content().detail.standings)
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        data.standings = table.take(1)
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.standings = table
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(table, viewModel.content().detail.standings)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        data.standingsGate = CompletableDeferred()
+        val viewModel = viewModel()
+        assertEquals(LeagueDetailUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheErrorScreenDoesNothing() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(LeagueDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(2, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun retryAfterAPullReloadsFromTheCache() = runTest {
+        data.standings = table.take(1)
+        val viewModel = viewModel()
+        data.standings = table
+        viewModel.pull()
+
+        data.standings = table.take(1)
+        viewModel.onAction(LeagueDetailAction.RetryClicked)
+
+        assertEquals(table.take(1), viewModel.content().detail.standings)
     }
 }

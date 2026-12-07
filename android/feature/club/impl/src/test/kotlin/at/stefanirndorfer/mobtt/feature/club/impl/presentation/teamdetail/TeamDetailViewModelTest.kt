@@ -19,6 +19,7 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailEvent
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamDetailUiState
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.teamdetail.models.TeamShare
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -210,7 +211,7 @@ class TeamDetailViewModelTest {
 
         assertEquals(
             listOf(
-                LoggedEvent("screen_view", mapOf("screen" to "team_detail")),
+                LoggedEvent("screen_view", mapOf("firebase_screen" to "team_detail", "firebase_screen_class" to "team_detail")),
                 LoggedEvent("favorite_toggled", mapOf("kind" to "team", "enabled" to "true")),
                 LoggedEvent("detail_opened", mapOf("kind" to "league", "from" to "team_detail")),
                 LoggedEvent("detail_opened", mapOf("kind" to "player", "from" to "team_detail")),
@@ -288,5 +289,157 @@ class TeamDetailViewModelTest {
 
         assertTrue(events.isEmpty())
         assertTrue(analytics.events.none { it.name == "team_share_tapped" })
+    }
+
+    private fun TeamDetailViewModel.content() = assertIs<TeamDetailUiState.Content>(uiState.value)
+
+    private fun TeamDetailViewModel.pull() = onAction(TeamDetailAction.RefreshRequested)
+
+    private fun pulls() = analytics.events.filter { it.name == "pull_to_refresh" }
+
+    private val standing = Standing(position = 2, teamId = "t1", teamName = "Olympic 1", played = 6, points = 9)
+    private val anna = LineupPlayer("p1", "Anna", rcPoints = 1500)
+
+    @Test
+    fun aPullKeepsTheContentRaisesThenClearsTheRefreshingFlagAndReportsSuccess() = runTest {
+        data.standings = listOf(standing)
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isRefreshing)
+        assertEquals(standing, viewModel.content().detail.standing)
+        gate.complete(Unit)
+        assertFalse(viewModel.content().isRefreshing)
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "team_detail", "result" to "success"))), pulls())
+        assertEquals(emptyList(), snackbar.messages)
+    }
+
+    @Test
+    fun aPullReplacesTheStandingAndTheLineupWithFreshReads() = runTest {
+        val viewModel = viewModel()
+        assertNull(viewModel.content().detail.standing)
+
+        data.standings = listOf(standing)
+        data.lineups = mapOf("t1" to listOf(anna))
+        viewModel.pull()
+
+        assertEquals(standing, viewModel.content().detail.standing)
+        assertEquals(listOf(anna), viewModel.content().detail.lineup)
+        assertEquals(3, data.forcedReads)
+    }
+
+    @Test
+    fun aPullKeepsTheFavoriteStateAndFavoriteChangesAfterwardsStillShow() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAction(TeamDetailAction.FavoriteClicked)
+        data.standings = listOf(standing)
+
+        viewModel.pull()
+
+        assertTrue(viewModel.content().isFavorite)
+        viewModel.onAction(TeamDetailAction.FavoriteClicked)
+        assertFalse(viewModel.content().isFavorite)
+        assertEquals(standing, viewModel.content().detail.standing)
+    }
+
+    @Test
+    fun aPullThatFailsWithNoConnectionShowsTheOfflineSnackbarOnceAndKeepsTheContent() = runTest {
+        data.standings = listOf(standing)
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+        data.offline = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.noConnection(onRetry = {})), snackbar.messages)
+        assertEquals(1, analytics.events.count { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "team_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun aPullThatFailsForAnotherReasonShowsCouldntRefreshAndKeepsTheContent() = runTest {
+        data.standings = listOf(standing)
+        val viewModel = viewModel()
+        val before = viewModel.content()
+        data.unavailable = true
+
+        viewModel.pull()
+
+        assertEquals(before, viewModel.content())
+        assertEquals(listOf(SnackbarMessage.refreshFailed()), snackbar.messages)
+        assertTrue(analytics.events.none { it.name == "no_connection_shown" })
+        assertEquals(listOf(LoggedEvent("pull_to_refresh", mapOf("screen" to "team_detail", "result" to "failure"))), pulls())
+    }
+
+    @Test
+    fun theOfflineSnackbarOfAPullRetriesThePull() = runTest {
+        val viewModel = viewModel()
+        data.unavailable = true
+        data.offline = true
+        viewModel.pull()
+
+        data.unavailable = false
+        data.standings = listOf(standing)
+        snackbar.messages.single().onAction?.invoke()
+
+        assertEquals(standing, viewModel.content().detail.standing)
+    }
+
+    @Test
+    fun aPullWhileLoadingDoesNothing() = runTest {
+        data.standingsGate = CompletableDeferred()
+        val viewModel = viewModel()
+        assertEquals(TeamDetailUiState.Loading, viewModel.uiState.value)
+
+        viewModel.pull()
+
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aPullOnTheErrorScreenDoesNothing() = runTest {
+        data.unavailable = true
+        val viewModel = viewModel()
+
+        viewModel.pull()
+
+        assertEquals(TeamDetailUiState.Error, viewModel.uiState.value)
+        assertEquals(0, data.forcedReads)
+        assertEquals(emptyList(), snackbar.messages)
+        assertEquals(emptyList(), pulls())
+    }
+
+    @Test
+    fun aSecondPullWhileOneRunsIsIgnored() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val viewModel = viewModel()
+        data.forcedStandingsGate = gate
+
+        viewModel.pull()
+        viewModel.pull()
+        gate.complete(Unit)
+
+        assertEquals(3, data.forcedReads)
+        assertEquals(1, pulls().size)
+    }
+
+    @Test
+    fun retryAfterAPullReloadsFromTheCache() = runTest {
+        data.standings = listOf(standing)
+        val viewModel = viewModel()
+        data.standings = emptyList()
+        viewModel.pull()
+        assertNull(viewModel.content().detail.standing)
+
+        data.standings = listOf(standing)
+        viewModel.onAction(TeamDetailAction.RetryClicked)
+
+        assertEquals(standing, viewModel.content().detail.standing)
     }
 }

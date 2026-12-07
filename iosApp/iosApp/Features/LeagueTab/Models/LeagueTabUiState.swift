@@ -16,5 +16,6 @@ enum LeagueTabUiState: Equatable {
     /// The League of My Player's only Team, shown as the tab's root with that Team highlighted.
     case league(leagueId: String, teamId: String)
     /// My Player plays in two or more Teams: one card each.
-    case teams([LeagueTeamCardUi])
+    /// `isRefreshing`: the user's pull to refresh is running; the cards stay and only the native spinner shows.
+    case teams([LeagueTeamCardUi], isRefreshing: Bool)
 }

@@ -33,7 +33,7 @@ private class PlayerDirectory(
 
     override suspend fun getLeaguePlayers(leagueId: String) = players
 
-    override suspend fun getClub(id: String): Club? {
+    override suspend fun getClub(id: String, forceRefresh: Boolean): Club? {
         if (clubsFail) {
             throw DataUnavailable("XTTV unreachable")
         }
@@ -46,16 +46,16 @@ private class PlayerDirectory(
 
     override suspend fun getAssociations() = associations
 
-    override suspend fun getTeam(id: String) = teams.firstOrNull { it.id == id }
+    override suspend fun getTeam(id: String, forceRefresh: Boolean) = teams.firstOrNull { it.id == id }
 
-    override suspend fun getTeams(clubId: String): List<Team> {
+    override suspend fun getTeams(clubId: String, forceRefresh: Boolean): List<Team> {
         if (teamsFail) {
             throw DataUnavailable("XTTV unreachable")
         }
         return teams.filter { it.clubId == clubId }
     }
 
-    override suspend fun getLineup(teamId: String): List<LineupPlayer> {
+    override suspend fun getLineup(teamId: String, forceRefresh: Boolean): List<LineupPlayer> {
         if (teamId in failingLineups) {
             throw DataUnavailable("XTTV unreachable")
         }
@@ -162,5 +162,16 @@ class PlayerDetailTest {
     @Test
     fun unreachableTeamListFailsThePlayerTeams() = runTest {
         assertFailsWith<DataUnavailable> { getPlayerTeams(directory(teamsFail = true))(anna) }
+    }
+
+    @Test
+    fun aForcedReadLetsAFailingLineupFailInsteadOfDroppingItsTeam() = runTest {
+        val directory = directory(
+            teams = listOf(first, second),
+            lineups = mapOf("t1" to inLineup, "t2" to inLineup),
+            failingLineups = setOf("t1"),
+        )
+
+        assertFailsWith<DataUnavailable> { getPlayerTeams(directory)(anna, forceRefresh = true) }
     }
 }

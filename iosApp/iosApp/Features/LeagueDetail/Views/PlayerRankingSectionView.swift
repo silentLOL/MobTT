@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// The League's Player ranking, the page of its tab. Each row opens its Player; My Player's row is marked.
+/// The League's Player ranking, the page of its tab. Each row opens its Player; My Player's row and the rows of the
+/// highlighted Team's Players are marked.
 struct PlayerRankingSectionView: View {
     let ranking: SectionUiState<[PlayerRankingRowUi]>
     let isMyPlayer: (_ playerId: String) -> Bool
     let onPlayerTap: (_ playerId: String) -> Void
+    var isThisTeam: (_ teamId: String) -> Bool = { _ in false }
+    var teamBadge = ""
 
     var body: some View {
         SectionStateView(
@@ -18,21 +21,21 @@ struct PlayerRankingSectionView: View {
             } else {
                 BatListView {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        rankingRow(row, isMine: isMyPlayer(row.playerId), isStriped: !index.isMultiple(of: 2))
+                        rankingRow(row, isMine: isMyPlayer(row.playerId), isTeam: isThisTeam(row.teamId), isStriped: !index.isMultiple(of: 2))
                     }
                 }
             }
         }
     }
 
-    private func rankingRow(_ row: PlayerRankingRowUi, isMine: Bool, isStriped: Bool) -> some View {
+    private func rankingRow(_ row: PlayerRankingRowUi, isMine: Bool, isTeam: Bool, isStriped: Bool) -> some View {
         let stats = String(localized: "league_detail_ranking_stats_label \(row.matchesWon) \(row.matchesLost) \(row.gamesPlayed)")
-        let badge = String(localized: "league_detail_my_player_badge")
+        let badge: String? = isMine ? String(localized: "league_detail_my_player_badge") : (isTeam ? teamBadge : nil)
         let rankText = row.rank.map { String(localized: "league_detail_ranking_rank_cd \($0)") } ?? String(localized: "league_detail_ranking_unranked_cd")
         let description = [
             rankText,
             row.name,
-            isMine ? badge : nil,
+            badge,
             row.teamName,
             String(localized: "league_detail_ranking_stats_cd \(row.matchesWon) \(row.matchesLost) \(row.gamesPlayed)"),
         ].compactMap { $0 }.joined(separator: ", ")
@@ -40,9 +43,9 @@ struct PlayerRankingSectionView: View {
             title: row.name,
             leadingText: row.rank.map { "\($0)" } ?? String(localized: "league_detail_ranking_unranked_label"),
             supportingText: [row.teamName, stats].compactMap { $0 }.joined(separator: " · "),
-            badge: isMine ? badge : nil,
+            badge: badge,
             isStriped: isStriped,
-            isHighlighted: isMine,
+            isHighlighted: isMine || isTeam,
             accessibilityText: description,
             action: { onPlayerTap(row.playerId) }
         )

@@ -23,6 +23,13 @@ struct SnackbarMessage: Equatable {
     }
 }
 
+extension SnackbarMessage {
+    /// A user's pull to refresh failed for a reason other than having no connection; the old content stays.
+    static func refreshFailed() -> SnackbarMessage {
+        SnackbarMessage(text: String(localized: "core_snackbar_refresh_failed"), variant: .error)
+    }
+}
+
 /// The app-wide queue of snackbar messages (ADR-0015). Any ViewModel calls `show`; the shell's host renders `current`.
 /// A message equal to the one on screen, or to the last one waiting, is dropped, so several sections failing together,
 /// or a retry that fails again while the message is still up, produce one snackbar.

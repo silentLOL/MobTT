@@ -7,7 +7,7 @@ interface PlayerRepository {
     suspend fun getLeaguePlayers(leagueId: String): List<Player>
 
     /** The League's Player ranking, in XTTV's order. Read from the same source as [getLeaguePlayers]. */
-    suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> = emptyList()
+    suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean = false): List<RankedPlayer> = emptyList()
 
     /** Called once the user picked the Player with [id] from a League's list, so [getPlayer] can resolve them later. */
     suspend fun keepPicked(id: String) = Unit

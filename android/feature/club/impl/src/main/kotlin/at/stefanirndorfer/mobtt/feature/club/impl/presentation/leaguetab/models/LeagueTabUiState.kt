@@ -17,5 +17,5 @@ sealed interface LeagueTabUiState {
     data class League(val leagueId: String, val teamId: String) : LeagueTabUiState
 
     /** My Player plays in two or more Teams: one card each, every one with a League. */
-    data class Teams(val teams: List<TeamDetail>) : LeagueTabUiState
+    data class Teams(val teams: List<TeamDetail>, val isRefreshing: Boolean = false) : LeagueTabUiState
 }

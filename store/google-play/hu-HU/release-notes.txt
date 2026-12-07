@@ -1,5 +1,6 @@
-Újdonságok az 1.1-ben:
-• Ligatáblázat, csapat, értékszámtörténet vagy találkozó megosztása képként, az alkalmazásban megnyíló linkkel
-• Ligaképernyő fülekkel: táblázat, közelgő és lejátszott találkozók, játékosrangsor
-• Betöltési helyőrzők és egyértelmű üzenet internet nélkül
-• Buy me a coffee és Adatvédelmi szabályzat a Beállítások > Névjegy alatt
+Újdonságok az 1.2-ben:
+• Húzd le a frissítéshez a Kezdőlapon, valamint a Liga, Klub, Csapat, Játékos, Játékosok és Találkozó képernyőn
+• Következő találkozó a Kezdőlap minden kártyáján
+• Újratervezett Beállítások
+• A Liga a találkozókkal nyílik, a találkozók alapból a csapatodat mutatják, a csapatod játékosai meg vannak jelölve
+• Gördülékenyebb képernyőátmenetek, a visszalépő csúsztatással együtt

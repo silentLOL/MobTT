@@ -24,6 +24,8 @@ struct FixtureDetailUi: Equatable {
     let matches: [MatchRowUi]
     /// False until sharing Fixtures is switched on for this build.
     var canShare = false
+    /// Whether the user's pull to refresh is running: the content stays and only the native spinner shows.
+    var isRefreshing = false
 }
 
 enum FixtureDetailUiState: Equatable {

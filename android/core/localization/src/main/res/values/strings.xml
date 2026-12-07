@@ -19,6 +19,7 @@
     <string name="core_section_collapsed_cd">Collapsed</string>
     <string name="core_section_retry_button">Try again</string>
     <string name="core_snackbar_no_connection">No internet connection</string>
+    <string name="core_snackbar_refresh_failed">Couldn\'t refresh</string>
     <string name="core_directory_associations_loading_cd">Loading Associations</string>
     <string name="core_directory_clubs_loading_cd">Loading Clubs</string>
     <string name="players_list_loading_cd">Loading Players</string>
@@ -50,7 +51,6 @@
     <string name="core_search_placeholder">Name or Club</string>
     <string name="core_search_empty_body">No matches</string>
     <string name="core_players_section_title">Players</string>
-    <string name="core_clubs_section_title">Clubs</string>
     <string name="core_drilldown_association_title">Choose an Association</string>
     <string name="core_drilldown_league_title">Choose a League</string>
     <string name="core_drilldown_player_title">Choose a Player</string>
@@ -66,8 +66,6 @@
     <string name="home_favorites_title">Favorites</string>
     <string name="home_favorites_add_button">Add</string>
     <string name="home_favorites_empty_body">Bookmark Players and Clubs for quick access.</string>
-    <string name="home_favorite_picker_title">Add Favorites</string>
-    <string name="home_favorite_picker_browse_players_button">Find a Player by Association and League</string>
     <string name="settings_my_player_title">My Player</string>
     <string name="settings_my_club_title">My Club</string>
     <string name="settings_choose_button">Choose</string>
@@ -97,6 +95,13 @@
     <string name="club_favorite_add_cd">Add %1$s to Favorites</string>
     <string name="club_favorite_remove_cd">Remove %1$s from Favorites</string>
     <string name="home_loading_cd">Loading Home</string>
+    <string name="home_next_fixture_overline_team">Next Fixture · %1$s</string>
+    <string name="home_next_fixture_overline_club">Next Fixture · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Next Fixture · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Club %1$s</string>
+    <string name="home_next_fixture_context_team">Team %1$s</string>
+    <string name="home_next_fixture_cd">Next Fixture, %1$s, %2$s. Opens the Fixture.</string>
+    <string name="home_next_fixture_loading_cd">Loading Next Fixture</string>
     <string name="team_detail_hero_overline">Team</string>
     <string name="team_detail_league_title">League</string>
     <string name="team_detail_league_empty_body">This Team isn\'t in a League yet.</string>
@@ -144,7 +149,6 @@
     <string name="league_detail_error_title">Couldn\'t load this League</string>
     <string name="league_detail_error_body">Check your connection and try again.</string>
     <string name="league_detail_error_retry_button">Try again</string>
-    <string name="league_detail_fixture_info_cd">Details for %1$s against %2$s</string>
     <string name="league_detail_ranking_title">Player ranking</string>
     <string name="league_detail_ranking_empty_body">No Players ranked yet.</string>
     <string name="league_detail_ranking_unavailable_body">The Player ranking can\'t be loaded right now.</string>

@@ -9,12 +9,7 @@ enum HomeAction {
     case favoriteClubClicked(id: String)
     case favoriteTeamClicked(id: String)
     case favoritePlayerClicked(id: String)
-    case pickerQueryChanged(String)
-    case browsePlayersClicked
-    case pickerDrillDownEntryClicked(id: String)
-    case pickerDrillDownBackClicked
-    case pickerClubClicked(id: String)
-    case pickerDismissed
+    case nextFixtureClicked(fixtureId: String)
 }
 
 enum HomeEvent {
@@ -22,7 +17,10 @@ enum HomeEvent {
     case chooseMyPlayer
     /// The user wants to choose My Club: open the Association, Club flow.
     case chooseMyClub
+    /// The user wants to add a Favorite: open the Players flow in its favorite mode.
+    case chooseFavorite
     case openClub(clubId: String)
     case openTeam(teamId: String)
     case openPlayer(playerId: String)
+    case openFixture(fixtureId: String)
 }

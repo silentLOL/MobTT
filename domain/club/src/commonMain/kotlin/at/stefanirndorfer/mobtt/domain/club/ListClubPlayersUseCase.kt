@@ -11,13 +11,14 @@ sealed interface ClubPlayers {
 
 /** XTTV has no Player list per Club, so the Players are those on any of the Club's lineups, once each, ordered by name. */
 class ListClubPlayersUseCase(private val teamRepository: TeamRepository) {
-    suspend operator fun invoke(clubId: String): ClubPlayers {
-        val teams = teamRepository.getTeams(clubId)
+    /** A [forceRefresh] asks XTTV again for the Club's Teams and every lineup, and throws when any of them fails. */
+    suspend operator fun invoke(clubId: String, forceRefresh: Boolean = false): ClubPlayers {
+        val teams = teamRepository.getTeams(clubId, forceRefresh)
         if (teams.isEmpty()) {
             return ClubPlayers.NoTeams
         }
         return ClubPlayers.Listed(
-            teams.flatMap { teamRepository.getLineup(it.id) }
+            teams.flatMap { teamRepository.getLineup(it.id, forceRefresh) }
                 .distinctBy { it.playerId }
                 .sortedBy { it.name.lowercase() },
         )

@@ -15,6 +15,9 @@ sealed interface ClubAction {
 
     data object RetryClicked : ClubAction
 
+    /** The user pulled the content down. */
+    data object RefreshRequested : ClubAction
+
     data object FavoriteClicked : ClubAction
 
     data class TeamClicked(val teamId: String) : ClubAction

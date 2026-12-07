@@ -3,6 +3,7 @@ package at.stefanirndorfer.mobtt.core.analytics
 /** Event names, parameter keys and values of `docs/ANALYTICS.md`. Keep this file and that catalog in step. */
 object AnalyticsEvent {
     const val SCREEN_VIEW = "screen_view"
+    const val MAIN_TAB_SELECTED = "main_tab_selected"
     const val MY_PLAYER_SELECTED = "my_player_selected"
     const val MY_CLUB_SELECTED = "my_club_selected"
     const val FAVORITE_TOGGLED = "favorite_toggled"
@@ -25,10 +26,13 @@ object AnalyticsEvent {
     const val LEAGUE_DETAIL_TAB_SELECTED = "league_detail_tab_selected"
     const val REVIEW_PROMPT_REQUESTED = "review_prompt_requested"
     const val NO_CONNECTION_SHOWN = "no_connection_shown"
+    const val PULL_TO_REFRESH = "pull_to_refresh"
 }
 
 object AnalyticsParam {
     const val SCREEN = "screen"
+    const val FIREBASE_SCREEN = "firebase_screen"
+    const val FIREBASE_SCREEN_CLASS = "firebase_screen_class"
     const val SOURCE = "source"
     const val KIND = "kind"
     const val ENABLED = "enabled"
@@ -39,6 +43,7 @@ object AnalyticsParam {
     const val STATUS = "status"
     const val START = "start"
     const val TAB = "tab"
+    const val RESULT = "result"
 }
 
 object AnalyticsScreen {
@@ -82,6 +87,11 @@ object AnalyticsTab {
     const val RANKING = "ranking"
 }
 
+object AnalyticsResult {
+    const val SUCCESS = "success"
+    const val FAILURE = "failure"
+}
+
 object AnalyticsStart {
     const val COLD = "cold"
     const val RUNNING = "running"
@@ -93,7 +103,12 @@ object AnalyticsSource {
     const val PROMPT = "prompt"
 }
 
-fun AnalyticsTracker.screenView(screen: String) = logEvent(AnalyticsEvent.SCREEN_VIEW, mapOf(AnalyticsParam.SCREEN to screen))
+fun AnalyticsTracker.screenView(screen: String) = logEvent(
+    AnalyticsEvent.SCREEN_VIEW,
+    mapOf(AnalyticsParam.FIREBASE_SCREEN to screen, AnalyticsParam.FIREBASE_SCREEN_CLASS to screen),
+)
+
+fun AnalyticsTracker.mainTabSelected(screen: String) = logEvent(AnalyticsEvent.MAIN_TAB_SELECTED, mapOf(AnalyticsParam.SCREEN to screen))
 
 fun AnalyticsTracker.myPlayerSelected(source: String) = logEvent(AnalyticsEvent.MY_PLAYER_SELECTED, mapOf(AnalyticsParam.SOURCE to source))
 
@@ -112,6 +127,11 @@ fun AnalyticsTracker.detailOpened(kind: String, from: String) = logEvent(
 fun AnalyticsTracker.leagueDetailTabSelected(tab: String) = logEvent(AnalyticsEvent.LEAGUE_DETAIL_TAB_SELECTED, mapOf(AnalyticsParam.TAB to tab))
 
 fun AnalyticsTracker.noConnectionShown(screen: String) = logEvent(AnalyticsEvent.NO_CONNECTION_SHOWN, mapOf(AnalyticsParam.SCREEN to screen))
+
+fun AnalyticsTracker.pullToRefresh(screen: String, success: Boolean) = logEvent(
+    AnalyticsEvent.PULL_TO_REFRESH,
+    mapOf(AnalyticsParam.SCREEN to screen, AnalyticsParam.RESULT to if (success) AnalyticsResult.SUCCESS else AnalyticsResult.FAILURE),
+)
 
 fun AnalyticsTracker.ratingInfoOpened() = logEvent(AnalyticsEvent.RATING_INFO_OPENED, emptyMap())
 

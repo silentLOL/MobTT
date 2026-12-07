@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// One Fixture of a League: the pairing, when and where it is played, and the score once finished. The info button is the row's one action and opens the Fixture; Teams are opened from the standings.
+/// One Fixture of a League: the pairing, when and where it is played, and the score once finished. The whole row is the one action and opens the Fixture; Teams are opened from the standings.
 struct FixtureRowView: View {
     let row: FixtureRowUi
     var isStriped = false
     /// Off when only the Team's own Fixtures are listed: marking every row would mark none.
     var showsThisTeam = true
     var highlightBadge = String(localized: "team_detail_this_team_badge")
-    let onInfoTap: () -> Void
+    let onTap: () -> Void
 
     var body: some View {
+        Button(action: onTap) { rowContent }
+            .buttonStyle(.plain)
+    }
+
+    private var rowContent: some View {
         BatListItemView(isStriped: isStriped, isHighlighted: showsThisTeam && row.isThisTeam) {
             HStack(spacing: BatSpacing.sm) {
                 VStack(alignment: .leading, spacing: BatSpacing.xs) {
@@ -36,13 +41,10 @@ struct FixtureRowView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                BatIconButtonView(
-                    icon: .info,
-                    accessibilityText: String(localized: "league_detail_fixture_info_cd \(row.homeTeamName) \(row.awayTeamName)"),
-                    action: onInfoTap
-                )
             }
         }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private func teamName(_ name: String) -> some View {
@@ -62,10 +64,10 @@ struct FixtureRowView: View {
     BatPreviewMatrix {
         BatListView {
             ForEach(Array(LeagueDetailPreviewData.highlightedFixtureRows.enumerated()), id: \.element.id) { index, row in
-                FixtureRowView(row: row, isStriped: !index.isMultiple(of: 2), onInfoTap: {})
+                FixtureRowView(row: row, isStriped: !index.isMultiple(of: 2), onTap: {})
             }
             ForEach(Array(LeagueDetailPreviewData.longNamesFixtureRows.enumerated()), id: \.element.id) { index, row in
-                FixtureRowView(row: row, isStriped: !index.isMultiple(of: 2), onInfoTap: {})
+                FixtureRowView(row: row, isStriped: !index.isMultiple(of: 2), onTap: {})
             }
         }
     }

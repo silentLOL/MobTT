@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Sažeto</string>
     <string name="core_section_retry_button">Pokušaj ponovo</string>
     <string name="core_snackbar_no_connection">Nema internetske veze</string>
+    <string name="core_snackbar_refresh_failed">Osvježavanje nije uspjelo</string>
     <string name="core_directory_associations_loading_cd">Učitavanje saveza</string>
     <string name="core_directory_clubs_loading_cd">Učitavanje klubova</string>
     <string name="players_list_loading_cd">Učitavanje igrača</string>
@@ -42,7 +43,6 @@
     <string name="core_search_placeholder">Ime ili klub</string>
     <string name="core_search_empty_body">Nema rezultata</string>
     <string name="core_players_section_title">Igrači</string>
-    <string name="core_clubs_section_title">Klubovi</string>
     <string name="core_drilldown_association_title">Odaberi savez</string>
     <string name="core_drilldown_league_title">Odaberi ligu</string>
     <string name="core_drilldown_player_title">Odaberi igrača</string>
@@ -58,8 +58,6 @@
     <string name="home_favorites_title">Favoriti</string>
     <string name="home_favorites_add_button">Dodaj</string>
     <string name="home_favorites_empty_body">Označi igrače i klubove za brz pristup.</string>
-    <string name="home_favorite_picker_title">Dodaj favorite</string>
-    <string name="home_favorite_picker_browse_players_button">Pronađi igrača prema savezu i ligi</string>
     <string name="settings_my_player_title">Moj igrač</string>
     <string name="settings_my_club_title">Moj klub</string>
     <string name="settings_choose_button">Odaberi</string>
@@ -89,6 +87,13 @@
     <string name="club_favorite_add_cd">Dodaj u favorite: %1$s</string>
     <string name="club_favorite_remove_cd">Ukloni iz favorita: %1$s</string>
     <string name="home_loading_cd">Učitavanje početne</string>
+    <string name="home_next_fixture_overline_team">Sljedeći susret · %1$s</string>
+    <string name="home_next_fixture_overline_club">Sljedeći susret · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Sljedeći susret · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Klub %1$s</string>
+    <string name="home_next_fixture_context_team">Ekipa %1$s</string>
+    <string name="home_next_fixture_cd">Sljedeći susret, %1$s, %2$s. Otvara susret.</string>
+    <string name="home_next_fixture_loading_cd">Učitavanje sljedećeg susreta</string>
     <string name="team_detail_hero_overline">Ekipa</string>
     <string name="team_detail_league_title">Liga</string>
     <string name="team_detail_league_empty_body">Ova ekipa još nije u ligi.</string>
@@ -136,7 +141,6 @@
     <string name="league_detail_error_title">Liga se nije mogla učitati</string>
     <string name="league_detail_error_body">Provjeri vezu i pokušaj ponovo.</string>
     <string name="league_detail_error_retry_button">Pokušaj ponovo</string>
-    <string name="league_detail_fixture_info_cd">Pojedinosti: %1$s protiv %2$s</string>
     <string name="league_detail_ranking_title">Poredak igrača</string>
     <string name="league_detail_ranking_empty_body">Još nema rangiranih igrača.</string>
     <string name="league_detail_ranking_unavailable_body">Poredak igrača trenutačno se ne može učitati.</string>

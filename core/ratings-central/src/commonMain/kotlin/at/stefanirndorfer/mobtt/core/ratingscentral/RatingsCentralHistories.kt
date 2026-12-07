@@ -28,6 +28,9 @@ import kotlin.time.TimeSource
  * Rating histories from Ratings Central's history export (ADR-0010), asked for one Player at a time and only when the
  * user opens the section. Each history is held in memory for [freshFor]; a failed refresh serves the held one, and
  * identical concurrent requests share one call. With nothing held, a failure throws [DataUnavailable], or [NoConnection] when the device is offline.
+ *
+ * A `forceRefresh` read is the user's own request for newer data (ADR-0016): it skips the freshness check and, when it
+ * fails, throws as above even with a history held. It never serves the held history and leaves it, and its freshness, untouched.
  */
 class RatingsCentralHistories(
     private val client: HttpClient,
@@ -44,10 +47,10 @@ class RatingsCentralHistories(
     private val held = mutableMapOf<String, Held>()
     private val inFlight = mutableMapOf<String, CompletableDeferred<RatingHistory>>()
 
-    override suspend fun getRatingHistory(ratingsCentralId: String): RatingHistory {
+    override suspend fun getRatingHistory(ratingsCentralId: String, forceRefresh: Boolean): RatingHistory {
         val (cached, pending, isOwner) = lock.withLock {
             val entry = held[ratingsCentralId]
-            if (entry != null && entry.storedAt.elapsedNow() < freshFor) {
+            if (!forceRefresh && entry != null && entry.storedAt.elapsedNow() < freshFor) {
                 return entry.history
             }
             val existing = inFlight[ratingsCentralId]
@@ -59,7 +62,7 @@ class RatingsCentralHistories(
             } catch (e: CancellationException) {
                 // The request's owner was cancelled, not this caller: ask again.
                 currentCoroutineContext().ensureActive()
-                getRatingHistory(ratingsCentralId)
+                getRatingHistory(ratingsCentralId, forceRefresh)
             }
         }
         return try {
@@ -72,8 +75,13 @@ class RatingsCentralHistories(
             throw e
         } catch (e: Exception) {
             val fallback = cached?.history
-            log.w(e) { "Rating history of Ratings Central ID $ratingsCentralId failed; ${fallback?.let { "serving the held one" } ?: "nothing held"}" }
-            if (fallback == null) {
+            val outcome = when {
+                forceRefresh -> "forced, not serving the held one"
+                fallback != null -> "serving the held one"
+                else -> "nothing held"
+            }
+            log.w(e) { "Rating history of Ratings Central ID $ratingsCentralId failed; $outcome" }
+            if (forceRefresh || fallback == null) {
                 val message = "Ratings Central is unavailable for $ratingsCentralId"
                 val unavailable = when {
                     isOffline(e) -> NoConnection(message, e)

@@ -6,6 +6,7 @@ import at.stefanirndorfer.mobtt.core.analytics.AnalyticsSource
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToClubDetail
 import at.stefanirndorfer.mobtt.feature.club.api.navigateToTeamDetail
 import at.stefanirndorfer.mobtt.feature.navigation.GlobalNavigator
+import at.stefanirndorfer.mobtt.feature.players.api.ChooseFavoriteDestination
 import at.stefanirndorfer.mobtt.feature.players.api.ChoosePlayerDestination
 import at.stefanirndorfer.mobtt.feature.players.api.PlayerDetailDestination
 import at.stefanirndorfer.mobtt.feature.players.api.PlayersDestination
@@ -23,6 +24,14 @@ fun EntryProviderScope<NavKey>.playersGraph(navigator: GlobalNavigator) {
             onOpenPlayer = navigator::navigateToPlayerDetail,
             mode = PlayersMode.ChooseMine,
             source = if (destination.fromSettings) AnalyticsSource.SETTINGS else AnalyticsSource.HOME,
+            onChosen = navigator::goBack,
+        )
+    }
+    entry<ChooseFavoriteDestination> {
+        PlayersRoute(
+            onOpenPlayer = navigator::navigateToPlayerDetail,
+            mode = PlayersMode.ChooseFavorite,
+            source = AnalyticsSource.HOME,
             onChosen = navigator::goBack,
         )
     }

@@ -27,19 +27,19 @@ class XttvPlayerRepository(
 
     override suspend fun getPlayer(id: String): Player? = pickedPlayers.get(id)
 
-    override suspend fun getLeaguePlayers(leagueId: String): List<Player> = singleStandings(leagueId)
+    override suspend fun getLeaguePlayers(leagueId: String): List<Player> = singleStandings(leagueId, forceRefresh = false)
         .map { it.toDomain() }
         .distinctBy { it.id }
         .sortedBy { it.name.lowercase() }
         .also { latestResults = it }
 
-    override suspend fun getPlayerRanking(leagueId: String): List<RankedPlayer> = singleStandings(leagueId).map { it.toRanked() }
+    override suspend fun getPlayerRanking(leagueId: String, forceRefresh: Boolean): List<RankedPlayer> = singleStandings(leagueId, forceRefresh).map { it.toRanked() }
 
-    private suspend fun singleStandings(leagueId: String): List<SinglePlayerXml> {
+    private suspend fun singleStandings(leagueId: String, forceRefresh: Boolean): List<SinglePlayerXml> {
         if (!XttvEndpoints.isXttvId(leagueId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.singleStandings(host, leagueId), STANDINGS_TTL, SingleStandingsXml.serializer()).rows
+        return api.get(XttvEndpoints.singleStandings(host, leagueId), STANDINGS_TTL, SingleStandingsXml.serializer(), forceRefresh).rows
     }
 
     override suspend fun remember(player: Player) = pickedPlayers.save(player)

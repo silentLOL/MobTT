@@ -17,24 +17,24 @@ class XttvFixtureRepository(
     private val host: String,
     private val teams: TeamRepository,
 ) : FixtureRepository {
-    override suspend fun getFixtures(teamId: String): List<Fixture> {
+    override suspend fun getFixtures(teamId: String, forceRefresh: Boolean): List<Fixture> {
         val team = teams.getTeam(teamId) ?: return emptyList()
-        return getLeagueFixtures(team.leagueId).filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
+        return getLeagueFixtures(team.leagueId, forceRefresh).filter { it.homeTeamId == teamId || it.awayTeamId == teamId }
     }
 
-    override suspend fun getLeagueFixtures(leagueId: String): List<Fixture> {
+    override suspend fun getLeagueFixtures(leagueId: String, forceRefresh: Boolean): List<Fixture> {
         if (!XttvEndpoints.isXttvId(leagueId)) {
             return emptyList()
         }
-        return api.get(XttvEndpoints.leagueGames(host, leagueId), FIXTURE_TTL, GamesXml.serializer()).game
+        return api.get(XttvEndpoints.leagueGames(host, leagueId), FIXTURE_TTL, GamesXml.serializer(), forceRefresh).game
             .mapNotNull { it.toDomain() }
             .sortedBy { it.startsAt }
     }
 
-    override suspend fun getFixtureDetail(fixtureId: String): FixtureDetail? {
+    override suspend fun getFixtureDetail(fixtureId: String, forceRefresh: Boolean): FixtureDetail? {
         if (!XttvEndpoints.isXttvId(fixtureId)) {
             return null
         }
-        return api.get(XttvEndpoints.gameDetails(host, fixtureId), FIXTURE_TTL, GameDetailsXml.serializer()).toDomain()
+        return api.get(XttvEndpoints.gameDetails(host, fixtureId), FIXTURE_TTL, GameDetailsXml.serializer(), forceRefresh).toDomain()
     }
 }

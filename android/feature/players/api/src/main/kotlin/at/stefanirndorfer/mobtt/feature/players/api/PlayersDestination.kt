@@ -18,6 +18,10 @@ data class PlayerDetailDestination(val playerId: String) : GlobalAppDestination
 @Serializable
 data class ChoosePlayerDestination(val fromSettings: Boolean = false) : GlobalAppDestination
 
+/** The same Players search where tapping a Player adds them as a Favorite; pushed from Home's add Favorite button. */
+@Serializable
+data object ChooseFavoriteDestination : GlobalAppDestination
+
 fun GlobalNavigator.navigateToPlayers() = navigateTopLevel(PlayersDestination)
 
 fun GlobalNavigator.navigateToPlayerDetail(playerId: String) = navigate(PlayerDetailDestination(playerId))
@@ -26,3 +30,5 @@ fun GlobalNavigator.navigateToPlayerDetail(playerId: String) = navigate(PlayerDe
 fun GlobalNavigator.navigateToPlayerFromLink(playerId: String) = navigateFromStart(PlayerDetailDestination(playerId))
 
 fun GlobalNavigator.navigateToChoosePlayer(fromSettings: Boolean = false) = navigate(ChoosePlayerDestination(fromSettings))
+
+fun GlobalNavigator.navigateToChooseFavorite() = navigate(ChooseFavoriteDestination)

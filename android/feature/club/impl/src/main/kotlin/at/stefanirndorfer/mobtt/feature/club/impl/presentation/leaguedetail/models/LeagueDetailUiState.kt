@@ -16,7 +16,8 @@ sealed interface LeagueDetailUiState {
      * narrowed to that Team with [onlyTeamFixtures]. [openedFromTeamId] is the Team whose screen the user came from;
      * its row does not open it again. [myPlayerId] marks My Player in the [ranking]. [selectedTab] is the page shown.
      * [fixtures] and [ranking] load the first time their tab is selected. [chosenFixtureList] is the list the user
-     * picked on the Fixtures page, if any. [shareEnabled] is whether sharing the table is switched on.
+     * picked on the Fixtures page, if any. [shareEnabled] is whether sharing the table is switched on. [isRefreshing] is
+     * whether the user's pull to refresh is running: the content stays and only the native spinner shows.
      */
     data class Content(
         val detail: LeagueDetail,
@@ -25,10 +26,11 @@ sealed interface LeagueDetailUiState {
         val openedFromTeamId: String? = highlightTeamId,
         val fixtures: SectionUi<List<Fixture>> = SectionUi.Loading,
         val ranking: SectionUi<List<PlayerRankingRow>> = SectionUi.Loading,
-        val selectedTab: LeagueDetailTab = LeagueDetailTab.Standings,
+        val selectedTab: LeagueDetailTab = LeagueDetailTab.Fixtures,
         val myPlayerId: String? = null,
         val chosenFixtureList: LeagueFixtureList? = null,
         val shareEnabled: Boolean = false,
+        val isRefreshing: Boolean = false,
     ) : LeagueDetailUiState {
         /** Sharing is on and there is a table to share: not while loading, failed, or with no Team in the table. */
         val canShare: Boolean

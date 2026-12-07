@@ -11,6 +11,7 @@
     <string name="core_section_collapsed_cd">Згорнуто</string>
     <string name="core_section_retry_button">Спробувати ще раз</string>
     <string name="core_snackbar_no_connection">Немає з’єднання з інтернетом</string>
+    <string name="core_snackbar_refresh_failed">Не вдалося оновити</string>
     <string name="core_directory_associations_loading_cd">Завантаження асоціацій</string>
     <string name="core_directory_clubs_loading_cd">Завантаження клубів</string>
     <string name="players_list_loading_cd">Завантаження гравців</string>
@@ -42,7 +43,6 @@
     <string name="core_search_placeholder">Ім’я або клуб</string>
     <string name="core_search_empty_body">Нічого не знайдено</string>
     <string name="core_players_section_title">Гравці</string>
-    <string name="core_clubs_section_title">Клуби</string>
     <string name="core_drilldown_association_title">Обери асоціацію</string>
     <string name="core_drilldown_league_title">Обери лігу</string>
     <string name="core_drilldown_player_title">Обери гравця</string>
@@ -58,8 +58,6 @@
     <string name="home_favorites_title">Улюблені</string>
     <string name="home_favorites_add_button">Додати</string>
     <string name="home_favorites_empty_body">Додай гравців і клуби в закладки для швидкого доступу.</string>
-    <string name="home_favorite_picker_title">Додати улюблених</string>
-    <string name="home_favorite_picker_browse_players_button">Знайти гравця за асоціацією та лігою</string>
     <string name="settings_my_player_title">Мій гравець</string>
     <string name="settings_my_club_title">Мій клуб</string>
     <string name="settings_choose_button">Обрати</string>
@@ -89,6 +87,13 @@
     <string name="club_favorite_add_cd">Додати до улюблених: %1$s</string>
     <string name="club_favorite_remove_cd">Видалити з улюблених: %1$s</string>
     <string name="home_loading_cd">Завантаження головної</string>
+    <string name="home_next_fixture_overline_team">Наступна зустріч · %1$s</string>
+    <string name="home_next_fixture_overline_club">Наступна зустріч · %1$s</string>
+    <string name="home_next_fixture_overline_club_team">Наступна зустріч · %1$s · %2$s</string>
+    <string name="home_next_fixture_context_club">Клуб %1$s</string>
+    <string name="home_next_fixture_context_team">Команда %1$s</string>
+    <string name="home_next_fixture_cd">Наступна зустріч, %1$s, %2$s. Відкриває зустріч.</string>
+    <string name="home_next_fixture_loading_cd">Завантаження наступної зустрічі</string>
     <string name="team_detail_hero_overline">Команда</string>
     <string name="team_detail_league_title">Ліга</string>
     <string name="team_detail_league_empty_body">Ця команда ще не в лізі.</string>
@@ -136,7 +141,6 @@
     <string name="league_detail_error_title">Не вдалося завантажити цю лігу</string>
     <string name="league_detail_error_body">Перевір з’єднання та спробуй ще раз.</string>
     <string name="league_detail_error_retry_button">Спробувати ще раз</string>
-    <string name="league_detail_fixture_info_cd">Подробиці: %1$s проти %2$s</string>
     <string name="league_detail_ranking_title">Рейтинг гравців</string>
     <string name="league_detail_ranking_empty_body">Ще немає гравців у рейтингу.</string>
     <string name="league_detail_ranking_unavailable_body">Рейтинг гравців зараз не вдається завантажити.</string>

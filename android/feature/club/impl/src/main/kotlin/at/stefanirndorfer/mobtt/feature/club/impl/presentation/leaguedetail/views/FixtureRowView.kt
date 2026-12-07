@@ -11,12 +11,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import at.stefanirndorfer.mobtt.core.localization.R
 import at.stefanirndorfer.mobtt.core.ui.fixture.formatKickoff
-import at.stefanirndorfer.mobtt.designsystem.icon.BatIcon
 import at.stefanirndorfer.mobtt.designsystem.preview.BatPreviewSurface
 import at.stefanirndorfer.mobtt.designsystem.preview.BatScreenPreview
 import at.stefanirndorfer.mobtt.designsystem.theme.BatDesign
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatBadge
-import at.stefanirndorfer.mobtt.designsystem.ui.components.BatIconButton
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatList
 import at.stefanirndorfer.mobtt.designsystem.ui.components.BatListItem
 import at.stefanirndorfer.mobtt.domain.club.Fixture
@@ -25,8 +23,8 @@ import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.prev
 import at.stefanirndorfer.mobtt.feature.club.impl.presentation.leaguedetail.preview.leagueFixturesPreview
 
 /**
- * One Fixture of a League: the pairing, when and where it is played, and the score once finished. The info button
- * is the row's one action and opens the Fixture; Teams are opened from the standings.
+ * One Fixture of a League: the pairing, when and where it is played, and the score once finished. The whole row
+ * is the one action and opens the Fixture; Teams are opened from the standings.
  */
 @Composable
 fun FixtureRowView(
@@ -34,11 +32,11 @@ fun FixtureRowView(
     isThisTeam: Boolean,
     striped: Boolean,
     highlightBadge: String,
-    onInfoClick: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val kickoff = formatKickoff(fixture.startsAt)
-    BatListItem(modifier = modifier, striped = striped, highlighted = isThisTeam) {
+    BatListItem(modifier = modifier, striped = striped, highlighted = isThisTeam, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BatDesign.spacing.sm)) {
@@ -67,11 +65,6 @@ fun FixtureRowView(
                     BatBadge(text = highlightBadge)
                 }
             }
-            BatIconButton(
-                icon = BatIcon.Info,
-                contentDescription = stringResource(R.string.league_detail_fixture_info_cd, fixture.homeTeamName, fixture.awayTeamName),
-                onClick = onInfoClick,
-            )
         }
     }
 }
@@ -87,11 +80,11 @@ private fun FixtureRowViewPreview() {
     BatPreviewSurface {
         BatList {
             leagueFixturesPreview.forEachIndexed { index, fixture ->
-                FixtureRowView(fixture, isThisTeam = false, striped = index % 2 == 1, highlightBadge = stringResource(R.string.team_detail_this_team_badge), onInfoClick = {})
+                FixtureRowView(fixture, isThisTeam = false, striped = index % 2 == 1, highlightBadge = stringResource(R.string.team_detail_this_team_badge), onClick = {})
             }
-            FixtureRowView(leagueFixturesPreview[1], isThisTeam = true, striped = false, highlightBadge = stringResource(R.string.league_detail_my_team_badge), onInfoClick = {})
+            FixtureRowView(leagueFixturesPreview[1], isThisTeam = true, striped = false, highlightBadge = stringResource(R.string.league_detail_my_team_badge), onClick = {})
             leagueFixturesLongNamesPreview.forEach {
-                FixtureRowView(it, isThisTeam = true, striped = true, highlightBadge = stringResource(R.string.team_detail_this_team_badge), onInfoClick = {})
+                FixtureRowView(it, isThisTeam = true, striped = true, highlightBadge = stringResource(R.string.team_detail_this_team_badge), onClick = {})
             }
         }
     }
