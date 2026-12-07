@@ -1,5 +1,6 @@
-Noutăți în 1.1:
-• Distribuie clasamentul ligii, echipa, istoricul de rating sau meciul ca imagine, cu un link care se deschide în aplicație
-• Ecranul ligii cu file: clasament, meciuri viitoare și jucate, clasamentul jucătorilor
-• Indicatoare de încărcare și mesaj clar când ești offline
-• Buy me a coffee și Politica de confidențialitate în Setări > Despre
+Noutăți în 1.2:
+• Trage pentru reîmprospătare pe ecranele Acasă, Ligă, Club, Echipă, Jucător, Jucători și Meci
+• Următorul meci pe fiecare card din Acasă
+• Setări reproiectate
+• Liga se deschide pe meciuri, meciurile arată implicit echipa ta, jucătorii echipei tale sunt marcați
+• Tranziții mai fluide între ecrane, inclusiv gestul de revenire

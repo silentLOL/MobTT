@@ -1,5 +1,6 @@
-Neu in 1.1:
-• Ligatabelle, Team, Ratingverlauf oder Begegnung als Bild teilen, mit Link, der in der App öffnet
-• Liga-Bildschirm mit Tabs: Tabelle, Kommende und Gespielte Begegnungen, Spielerranking
-• Platzhalter beim Laden und klarer Hinweis ohne Internet
-• Buy me a coffee und Datenschutzerklärung unter Einstellungen > Über
+Neu in 1.2:
+• Zum Aktualisieren ziehen auf Start, Liga, Verein, Team, Spieler, Spielerliste und Begegnung
+• Nächste Begegnung auf jeder Karte der Startseite
+• Überarbeitete Einstellungen
+• Liga öffnet mit den Begegnungen, Begegnungen zeigen standardmäßig dein Team, die Spieler deines Teams sind markiert
+• Sanftere Übergänge zwischen Bildschirmen, auch bei der Zurück-Wischgeste

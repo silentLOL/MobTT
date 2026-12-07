@@ -1,5 +1,6 @@
-Novo u 1.1:
-• Podijeli tablicu lige, momčad, povijest rejtinga ili susret kao sliku, s poveznicom koja se otvara u aplikaciji
-• Zaslon lige s karticama: tablica, nadolazeći i odigrani susreti, ljestvica igrača
-• Rezervirana mjesta tijekom učitavanja i jasna poruka bez interneta
-• Buy me a coffee i Pravila privatnosti u Postavke > O aplikaciji
+Novo u 1.2:
+• Povuci za osvježavanje na zaslonima Početna, Liga, Klub, Momčad, Igrač, Igrači i Susret
+• Sljedeći susret na svakoj kartici na Početnoj
+• Novi izgled postavki
+• Liga se otvara na susretima, susreti prema zadanim postavkama prikazuju tvoju momčad, igrači tvoje momčadi su označeni
+• Glađi prijelazi među zaslonima, uključujući povratni potez prstom
